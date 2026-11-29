@@ -58,8 +58,8 @@ export const cases = [
 	{ slug: "signup-form-pill-dark", fixture: "signup-forms", scheme: "dark", alt: "The same sign-up pills in dark mode", sel: ".subscription-widget-wrap-editor, [data-calm-signup]", extraBelow: 520, maxH: 900 },
 	{ slug: "link-card-quiet", fixture: "link-cards", alt: "A Ghost bookmark card on iPhone: before, a bold display title and three lines, like a second headline; after, the title in the body's weight and two muted lines", sel: ".kg-bookmark-card", extraBelow: 120 },
 	{ slug: "link-card-quiet-dark", fixture: "link-cards", scheme: "dark", alt: "The same link card in dark mode", sel: ".kg-bookmark-card", extraBelow: 120 },
-	{ slug: "quote-upright", id: "platforms/daringfireball-1", alt: "A long quoted passage on Daring Fireball, on iPhone: before, muted italic; after, upright in the text colour, still set off by its rule", sel: "blockquote", hasText: "This can feel frustrating", maxH: 900 },
-	{ slug: "quote-upright-dark", id: "platforms/daringfireball-1", scheme: "dark", alt: "The same quote in dark mode", sel: "blockquote", hasText: "This can feel frustrating", maxH: 900 },
+	{ slug: "quote-italic", id: "platforms/daringfireball-1", alt: "A long quoted passage on Daring Fireball, on iPhone: before (1.5.0), upright; after, italic again, still in the full text colour and set off by its rule", sel: "blockquote", hasText: "This can feel frustrating", maxH: 900 },
+	{ slug: "quote-italic-dark", id: "platforms/daringfireball-1", scheme: "dark", alt: "The same quote in dark mode", sel: "blockquote", hasText: "This can feel frustrating", maxH: 900 },
 	{ slug: "heading-steps", fixture: "headings", alt: "Headings on iPhone: before, an h2 and an h3 that read as the same level; after, a clearly larger h2 over a smaller h3", sel: "h2", extraBelow: 820, maxH: 1100 },
 	{ slug: "heading-steps-dark", fixture: "headings", scheme: "dark", alt: "The same headings in dark mode", sel: "h2", extraBelow: 820, maxH: 1100 },
 	{ slug: "paragraph-gaps-large-text", fixture: "paragraphs", textSize: "xxlargeText", alt: "Short paragraphs at NetNewsWire's largest text size on iPhone: before, the default-size gap between them; after, the gap grows with the text (the default size is unchanged)", sel: "p", extraBelow: 560, maxH: 1300 },
@@ -77,6 +77,11 @@ export const cases = [
 	{ slug: "quote-bold", fixture: "design-pass", alt: "Bold words in a quote on iPhone: before, speaker names and emphasis jump to the heading colour; after, they keep the quote's quiet colour and stand out by weight", sel: "blockquote" },
 	{ slug: "quote-bold-dark", fixture: "design-pass", scheme: "dark", alt: "The same quote in dark mode, where the bold words were brightest", sel: "blockquote" },
 	{ slug: "caption-bold", fixture: "platform-captions", alt: "A caption with a bold phrase: before, the phrase in near-black inside the grey caption; after, the caption's own colour", sel: ".thecap", para: false, extraBelow: 0, maxH: 400 },
+	{ slug: "ghost-quote-alt", fixture: "check-fixes", alt: "Ghost's alternate quote style on iPhone: before, a plain quote with a side rule; after, a pull-quote between two hairlines", sel: ".kg-blockquote-alt", extraBelow: 40 },
+	{ slug: "float-small-picture", fixture: "check-fixes", alt: "A small drawing a newsletter floats beside its text, on iPhone: before, stretched across the column and blurred; after, at its own size", sel: "img[style*='float']", extraBelow: 120, maxH: 1100 },
+	{ slug: "float-small-picture-mac", fixture: "check-fixes", alt: "The same drawing on the Mac: before, stretched to half the column; after, at its own size beside the text", sel: "img[style*='float']", width: 900, extraBelow: 120, maxH: 900 },
+	{ slug: "code-one-line-narrow", fixture: "check-fixes", alt: "A one-line R command in a narrow Mac pane, scrolled to its end, on hover: before, the language and Copy cap covered the last words; after, the cap sits after the line, so the end scrolls into view uncovered", sel: "pre", width: 520, act: "hover", actBoth: true, scrollEnd: true },
+	{ slug: "code-line-numbers-muted", fixture: "platform-code-lines", scheme: "dark", alt: "Jekyll line numbers in dark mode: before, as bright as the code; after, in the muted colour", sel: "figure.highlight", extraBelow: 20 },
 ];
 
 const theme = (dir) => join(dir, "Calm.nnwtheme");
@@ -106,7 +111,8 @@ async function shoot(c, which) {
 		// (a full-page capture resizes the page and drops hover).
 		await el.evaluate((node, pad) => window.scrollTo(0, node.getBoundingClientRect().top + scrollY - pad), pad);
 		await page.waitForTimeout(200);
-		if (which === "after" && c.act === "hover") { await el.hover(); await page.waitForTimeout(400); }
+		if ((which === "after" || c.actBoth) && c.act === "hover") { await el.hover(); await page.waitForTimeout(400); }
+		if (c.scrollEnd) { await el.evaluate((node) => { node.scrollLeft = node.scrollWidth; }); await page.waitForTimeout(100); }
 		if ((which === "after" || c.both) && c.act === "click") { await el.click(); await page.waitForTimeout(600); }
 		const box = await el.evaluate((node, para) => { const t = para ? node.closest("p, li") || node : node; const r = t.getBoundingClientRect(); return { y: r.top, h: r.height }; }, !!c.para);
 		clip = { x: 0, y: Math.max(0, box.y - pad), width, height: Math.min(box.h + pad * 2 + (c.extraBelow || 0), c.maxH || 900) };

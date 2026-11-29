@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.1 - 2026-11-29
+
+Fixes found by the 1.5.0 check in NetNewsWire
+
+- A small floated picture, like Prof G's drawings, keeps its own size
+  instead of stretching across the column on iPhone and iPad (and half of
+  it on a narrow Mac pane).
+- On the Mac, Six Colors' screenshots and other pictures sent with several
+  sizes open in the viewer, at their largest size.
+- Line numbers in Jekyll's Rouge code are muted, not as bright as the code.
+- Ghost's alternate quote style reads as a pull quote, between two thin
+  rules.
+- On a one-line command, the language and Copy cap sits after the line
+  instead of covering its last words in a narrow pane.
+
+Reading
+
+- Block quotes are italic again, still in the full text colour. A writer's
+  own italics inside a quote turn upright so they still stand out.
+- On iPhone and iPad a footnote number takes a tap a little above and below
+  it. It looks the same, and a link next to it keeps its own tap.
+- Social posts that arrive as a quote (X, Bluesky, Mastodon, Instagram,
+  TikTok, Threads) stay upright.
+
 ## 1.5.0 - 2026-11-28
 
 Footnotes
@@ -75,8 +99,8 @@ Mac
   it. On a one-line block both sit in a cap at the line's end.
 - Line-numbered code from Jekyll's Rouge is one block with muted
   numbers, on every device.
-- Clicking a large picture opens it larger. Escape, Space or a click closes
-  it and focus returns.
+- Clicking a large picture opens it larger. Escape or a click closes it.
+  Space doesn't, since NetNewsWire takes that key first.
 
 Known limits
 

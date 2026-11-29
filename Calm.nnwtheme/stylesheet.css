@@ -455,10 +455,22 @@ article {
 	margin: 1.6em 0;
 	padding: 0 0 0 1em;
 	border-left: 2px solid var(--reader-faint);
-	/* Upright, in the text colour: the rule and indent already say "quoted",
-	   and a quote can run for paragraphs (Daring Fireball), where muted
-	   italic tires the eye. */
+	/* Italic in the text colour: the italic says "quoted" at a glance, and
+	   full contrast keeps a paragraph-long quote (Daring Fireball) easy to
+	   read, which muted italic was not. */
 	color: var(--reader-text);
+	font-style: italic;
+}
+
+/* The writer's own italics inside a quote turn upright, so they still stand out. */
+.articleBody blockquote :is(em, i) {
+	font-style: normal;
+}
+
+/* Social posts arrive as a <blockquote> until their script draws them (or for
+   good, offline). They are posts, not quotes, so they stay upright. */
+.articleBody blockquote:is(.twitter-tweet, .twitter-video, .bluesky-embed, .mastodon-embed, .instagram-media, .tiktok-embed, .threads-embed, .text-post-media) {
+	font-style: normal;
 }
 
 .articleBody blockquote > :first-child {
@@ -578,6 +590,14 @@ article {
 
 .articleBody :is(figure, div):is(.alignleft, .alignright) img {
 	margin: 0;
+}
+
+/* NetNewsWire strips an inline max-width and keeps the width, so a small
+   floated picture sized as "max-width: 150px; width: 100%" (Prof G) filled
+   the column, or half of it, blurred. A floated picture keeps its own size,
+   up to its cap. */
+.articleBody img:is([align="left"], [align="right"], .alignleft, .alignright, [style*="float"]):is([style*="width: 100%"], [style*="width:100%"]) {
+	width: auto !important;
 }
 
 .articleBody :is(h1, h2, h3, hr, figure:not(.alignleft):not(.alignright)) {
@@ -850,6 +870,12 @@ pre code {
 	text-align: right;
 }
 
+/* The numbers sit in a <pre> of their own (Rouge's pre.lineno), which takes
+   the code colour from the pre rule; it inherits the gutter's muted tone. */
+.articleBody pre td:first-child:not(:last-child) :is(pre, code) {
+	color: inherit;
+}
+
 kbd {
 	padding: 0.12em 0.4em;
 	border: 1px solid var(--reader-rule);
@@ -988,6 +1014,23 @@ sub {
 .articleBody .newsfoot-footnote-popover + a.footnote {
 	background: none;
 	color: var(--reader-heading);
+}
+
+/* On a touch screen the small number is hard to hit. An empty box a little
+   taller than the number takes the tap; the number looks the same. It stays
+   within the number's own width and half a line above and below, so a link
+   right before it, a link on the line above and the next number keep their
+   own taps. A 44 pt box took all three. */
+@media (any-pointer: coarse) {
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"]) {
+		position: relative;
+	}
+
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"])::after {
+		content: "";
+		position: absolute;
+		inset: -0.45em 0;
+	}
 }
 
 /* Substack's number is a bare link with no <sup> around it: raise it and
@@ -1867,10 +1910,11 @@ sub {
 /*
  * Pull-quotes repeat a line from the text, so they get a quieter turn than a
  * magazine's: the line in the heading colour between two hairlines, upright,
- * a little larger. A feed's <aside> is a side note: a tinted box in smaller,
+ * a little larger. Ghost's alternate quote style (.kg-blockquote-alt) is its
+ * pull-quote. A feed's <aside> is a side note: a tinted box in smaller,
  * muted text.
  */
-.articleBody :is(figure.wp-block-pullquote, div.pullquote, p.pullquote, figure.pullquote, aside.pullquote, blockquote.pullquote, blockquote.pull-quote) {
+.articleBody :is(figure.wp-block-pullquote, div.pullquote, p.pullquote, figure.pullquote, aside.pullquote, blockquote.pullquote, blockquote.pull-quote, blockquote.kg-blockquote-alt) {
 	margin: 2em 0;
 	padding: 0.85em 0;
 	border: 0;
@@ -1981,12 +2025,35 @@ sub {
 	transition: opacity 120ms ease;
 }
 
-/* A one-line command scrolls under the button, so the button becomes a
-   full-height cap at the line's end and hides what runs beneath it. */
+/* A one-line command gets a full-height cap at the line's end. The cap
+   takes its own room in the block, after the line, rather than sitting over
+   it: over the line it hid the command's last words in a narrow pane. It
+   shows on hover, as on any block. */
+.calmCodeOneLine {
+	display: flex;
+	margin: calc(1.7em * 0.82) 0; /* the pre's own gap, which is set in its 0.82em size */
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+}
+
+.calmCodeOneLine > pre {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+
+/* In an opened note a block keeps the note's tighter spacing. */
+.articleBody .calmNote .calmCodeOneLine {
+	margin: 0 0 0.6em;
+}
+
+.articleBody .calmNote .calmCodeOneLine > pre {
+	margin: 0;
+}
+
 .calmCodeOneLine .calmCodeTools {
-	top: 0;
-	right: 0;
-	bottom: 0;
+	position: static;
+	flex: none;
 	align-items: stretch;
 	gap: 0;
 }
