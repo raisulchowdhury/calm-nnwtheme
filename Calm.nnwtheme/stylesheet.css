@@ -1010,6 +1010,24 @@ sub {
 	color: var(--reader-heading);
 }
 
+/* On a touch screen the small number is hard to hit (about 16 pt). An empty
+   44 pt box centred on it takes the tap; the number looks the same. */
+@media (any-pointer: coarse) {
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"]) {
+		position: relative;
+	}
+
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"])::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 44px;
+		height: 44px;
+		transform: translate(-50%, -50%);
+	}
+}
+
 /* Substack's number is a bare link with no <sup> around it: raise it and
    size it the way a <sup> would, so it doesn't sit on the line. NetNewsWire
    makes it an inline block, so its line height is its box: 1 keeps a box to

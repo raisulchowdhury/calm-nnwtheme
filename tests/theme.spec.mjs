@@ -1974,3 +1974,23 @@ test("@webkit opens a note in place inside emphasis, sets its lists in the note'
 	expect(await page.evaluate(() => window.scrollY), "a resize doesn't scroll to the note").toBe(0);
 	await expect(page.locator(".calmNote")).toHaveCount(1);
 });
+
+test.describe("on a touch screen", () => {
+	test.use({ hasTouch: true });
+
+	test("@webkit gives a footnote number a 44 pt tap area without changing how it looks", async ({ page }) => {
+		await loadCase(page, `<p>${paragraph}<sup id="fnr1"><a class="footnote" href="#fn1" id="m">1</a></sup> and more words after it.</p><ol><li id="fn1">A note.</li></ol>`);
+		const result = await page.evaluate(() => {
+			const marker = document.getElementById("m");
+			const box = marker.getBoundingClientRect();
+			const cx = box.left + box.width / 2;
+			const cy = box.top + box.height / 2;
+			const hit = (dx, dy) => document.elementFromPoint(cx + dx, cy + dy)?.closest("#m") === marker;
+			return { coarse: matchMedia("(any-pointer: coarse)").matches, width: box.width, height: box.height, hits: [hit(0, 0), hit(20, 0), hit(-20, 0), hit(0, 20), hit(0, -20)] };
+		});
+		expect(result.coarse).toBe(true);
+		expect(result.width).toBeLessThan(20);
+		expect(result.height).toBeLessThan(24);
+		expect(result.hits).toEqual([true, true, true, true, true]);
+	});
+});
