@@ -1,18 +1,18 @@
-# Handoff: Calm 1.5.1 release PR open (2026-11-29)
+# Handoff: Calm 1.5.1 released (2026-11-29); posts go out Monday Nov 30
 
 Start a fresh session here. Read `AGENTS.md` first: its rules bind every change.
 
 ## Where things are
 
-- **Released:** Calm 1.5.0 (theme version 16) on 2026-11-28, from PR #31 squashed onto `main`. raisul.xyz/calm offers 1.5.0.
-- **Next release:** Calm 1.5.1 (theme version 17, dated 2026-11-29) on branch `release-1.5.1`, a PR to `main`. Merging publishes it; Raisul chose on Nov 29 to ship it before Monday's posts. If it merges on another day, change the date in the `CHANGELOG.md` heading, the notes filename, `scripts/check-release-sync.mjs` and the README link, then run `node scripts/updates-json.mjs --write`. Since 1.5.0 it adds:
+- **Released:** Calm 1.5.0 (theme version 16) on 2026-11-28, from PR #31 squashed onto `main`. raisul.xyz/calm now offers 1.5.1.
+- **Released:** Calm 1.5.1 (theme version 17) on 2026-11-29 from PR #32. The release page has `Calm.nnwtheme.zip`; raisul.xyz/calm links to v1.5.1; the install link was checked on the Mac (Raisul's NetNewsWire now runs 1.5.1). The iPhone install link is not yet checked. The 1.5.0 release text was corrected for Space. Since 1.5.0 it adds:
   - the five fixes from the in-app check: small floated pictures keep their size (C19), srcset pictures open in the Mac viewer (M04), muted Rouge line numbers (M03), Ghost's `.kg-blockquote-alt` as a pull quote (C14), and the one-line code cap after the line (M02, confirmed in NetNewsWire on 2026-11-29);
   - italic block quotes in the text colour, with inner `<em>` upright (Raisul's ask on 2026-11-29, replacing his 2026-11-27 upright pick); social posts sent as a `<blockquote>` stay upright;
   - an easier footnote tap on touch screens: half a line above and below the number, no wider (WebKit touch tests only, not tried on a phone);
   - `scripts/check-vs-default.mjs`, run before each release.
 - **Release notes:** `docs/releases/2026-11-29-calm-1.5.1.md` leads with 1.5.1's fixes, then lists everything new in 1.5, so the posts link to `/releases/latest`. Pictures are `assets/releases/1.5.1-*.jpg`.
 - **Branch `calm-dynamic-type`:** the working branch the release was cut from; its tree matches the PR apart from the release bump.
-- **Launch plan:** `docs/launch/2026-11-30-calm-1.5-launch-plan.md`. Posts go out Monday Nov 30 and every post is Raisul's to send. Open question there: correcting the live 1.5.0 release text, which says Space closes the picture viewer.
+- **Launch plan:** `docs/launch/2026-11-30-calm-1.5-launch-plan.md`. Posts go out Monday Nov 30 and every post is Raisul's to send. Next steps there: the Monday posts (Raisul sends them), then replies.
 - **Tests:** `npm test`, then `npx playwright test --trace off --reporter=line`. On a Mac one `@visual` failure is expected because the reference image is Linux-only; delete the `*darwin*.png` it leaves.
 - **Live check of 1.5.0:** `docs/verification/2026-11-28-nnw-live/REPORT.md` (local only, untracked).
 - **Mac test install:** `CalmDev.nnwtheme` in NetNewsWire's Themes folder is theme version 15 from 2026-11-26, older than 1.5.0. Calm (1.5.0) is the selected theme.
