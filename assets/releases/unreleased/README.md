@@ -28,14 +28,6 @@ Made by `node scripts/before-after.mjs` against `v1.5.0`. At release, rename the
 
 ### quote-italic
 
-<img src="https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/assets/releases/unreleased/quote-italic.jpg" width="720" alt="A long quoted passage on Daring Fireball, on iPhone: before (1.5.0), upright; after, italic again, still in the full text colour and set off by its rule">
-
-### quote-italic-dark
-
-<img src="https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/assets/releases/unreleased/quote-italic-dark.jpg" width="720" alt="The same quote in dark mode">
-
-### quote-italic
-
 Against `v1.5.0`.
 
 <img src="https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/assets/releases/unreleased/quote-italic.jpg" width="720" alt="A long quoted passage on Daring Fireball, on iPhone: before (1.5.0), upright; after, italic again, still in the full text colour and set off by its rule, with the writer's own italics turned upright">
