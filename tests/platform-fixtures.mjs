@@ -267,6 +267,22 @@ export const quietBoldCases = [
 	{ platform: "Not quiet: WordPress pull-quote", html: `<figure class="wp-block-pullquote"><blockquote><p>${line}, <strong id="loud">repeated</strong>.</p></blockquote></figure>`, quiet: [], loud: ["loud"] },
 ];
 
+// Block quotes are italic in the text colour; a writer's own <em> inside turns
+// upright. `italic` ids must be italic, `upright` ids upright. Embedded posts sent
+// as a <blockquote> before their script draws them, and pull quotes, stay upright.
+export const quoteCases = [
+	{ platform: "WordPress / any blockquote", html: `<blockquote id="q"><p>${line}, <em id="e">stressed</em>.</p></blockquote>`, italic: ["q"], upright: ["e"] },
+	{ platform: "Substack blockquote", html: `<blockquote id="q"><p>${line}.</p><p>${line}.</p></blockquote>`, italic: ["q"], upright: [] },
+	{ platform: "Daring Fireball (MultiMarkdown)", html: `<blockquote id="q"><p>${line}, <i id="e">a title</i>.</p></blockquote>`, italic: ["q"], upright: ["e"] },
+	{ platform: "Not a quote: X post before its script", html: `<blockquote class="twitter-tweet" id="x"><p>${line}</p>&mdash; Someone (@someone)</blockquote>`, italic: [], upright: ["x"] },
+	{ platform: "Not a quote: Bluesky post", html: `<blockquote class="bluesky-embed" id="b"><p>${line}</p></blockquote>`, italic: [], upright: ["b"] },
+	{ platform: "Not a quote: Mastodon post", html: `<blockquote class="mastodon-embed" id="m"><p>${line}</p></blockquote>`, italic: [], upright: ["m"] },
+	{ platform: "Not a quote: Instagram post", html: `<blockquote class="instagram-media" id="i"><p>${line}</p></blockquote>`, italic: [], upright: ["i"] },
+	{ platform: "Not a quote: TikTok video", html: `<blockquote class="tiktok-embed" id="t"><p>${line}</p></blockquote>`, italic: [], upright: ["t"] },
+	{ platform: "Not a block quote: WordPress pull quote", html: `<figure class="wp-block-pullquote"><blockquote id="p"><p>${line}</p></blockquote></figure>`, italic: [], upright: ["p"] },
+	{ platform: "Not a block quote: Ghost alternate quote", html: `<blockquote class="kg-blockquote-alt" id="g">${line}</blockquote>`, italic: [], upright: ["g"] },
+];
+
 // Code drawn as a table of line numbers and lines inside the block (Jekyll's Rouge):
 // `inner` ids are the nested <pre>s, which must take no box of their own. `sample`
 // is a <pre> in an ordinary table cell, which keeps its box.

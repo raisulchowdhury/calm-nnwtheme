@@ -467,6 +467,12 @@ article {
 	font-style: normal;
 }
 
+/* Social posts arrive as a <blockquote> until their script draws them (or for
+   good, offline). They are posts, not quotes, so they stay upright. */
+.articleBody blockquote:is(.twitter-tweet, .twitter-video, .bluesky-embed, .mastodon-embed, .instagram-media, .tiktok-embed, .threads-embed, .text-post-media) {
+	font-style: normal;
+}
+
 .articleBody blockquote > :first-child {
 	margin-top: 0;
 }
@@ -1010,8 +1016,11 @@ sub {
 	color: var(--reader-heading);
 }
 
-/* On a touch screen the small number is hard to hit (about 16 pt). An empty
-   44 pt box centred on it takes the tap; the number looks the same. */
+/* On a touch screen the small number is hard to hit. An empty box a little
+   taller than the number takes the tap; the number looks the same. It stays
+   within the number's own width and half a line above and below, so a link
+   right before it, a link on the line above and the next number keep their
+   own taps. A 44 pt box took all three. */
 @media (any-pointer: coarse) {
 	.articleBody :is(a.footnote, a[id^="footnote-anchor-"]) {
 		position: relative;
@@ -1020,11 +1029,7 @@ sub {
 	.articleBody :is(a.footnote, a[id^="footnote-anchor-"])::after {
 		content: "";
 		position: absolute;
-		top: 50%;
-		left: 50%;
-		width: 44px;
-		height: 44px;
-		transform: translate(-50%, -50%);
+		inset: -0.45em 0;
 	}
 }
 

@@ -8,7 +8,7 @@ Fixes found by the 1.5.0 check in NetNewsWire
   instead of stretching across the column on iPhone and iPad (and half of
   it on a narrow Mac pane).
 - On the Mac, Six Colors' screenshots and other pictures sent with several
-  sizes open in the viewer again, at their largest size.
+  sizes open in the viewer, at their largest size.
 - Line numbers in Jekyll's Rouge code are muted, not as bright as the code.
 - Ghost's alternate quote style reads as a pull quote, between two thin
   rules.
@@ -19,8 +19,10 @@ Reading
 
 - Block quotes are italic again, still in the full text colour. A writer's
   own italics inside a quote turn upright so they still stand out.
-- On iPhone and iPad a footnote number takes a tap anywhere in a 44 pt box
-  around it. It looks the same.
+- On iPhone and iPad a footnote number takes a tap a little above and below
+  it. It looks the same, and a link next to it keeps its own tap.
+- Social posts that arrive as a quote (X, Bluesky, Mastodon, Instagram,
+  TikTok, Threads) stay upright.
 
 ## 1.5.0 - 2026-11-28
 

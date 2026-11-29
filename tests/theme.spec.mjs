@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { extractInlineScript } from "../scripts/extract-inline-script.mjs";
 import { componentArticle, componentSteps, instrumentScript, stressArticle } from "./stress-fixtures.mjs";
-import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, footnoteCases, layoutCases, quietBoldCases, lineArtCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
+import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, footnoteCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
 
 const stylesheet = readFileSync("Calm.nnwtheme/stylesheet.css", "utf8");
 const themeScript = extractInlineScript("Calm.nnwtheme/template.html");
@@ -1556,6 +1556,18 @@ test("@webkit gives video players a black box in dark mode from the first frame,
 	expect(corner.equals(beside)).toBe(true);
 });
 
+test("@webkit sets real quotes in italic on every platform, and leaves embedded posts and pull quotes upright", async ({ page }) => {
+	for (const item of quoteCases) {
+		await loadCase(page, item.html);
+		const state = await page.evaluate(({ italic, upright }) => {
+			const style = (id) => getComputedStyle(document.getElementById(id)).fontStyle;
+			return { italic: italic.map(style), upright: upright.map(style) };
+		}, item);
+		expect.soft(state.italic, `${item.platform}: italic`).toEqual(item.italic.map(() => "italic"));
+		expect.soft(state.upright, `${item.platform}: upright`).toEqual(item.upright.map(() => "normal"));
+	}
+});
+
 test("@webkit sets a block quote in italic in the text colour, its own italics upright, marked by its rule", async ({ page }) => {
 	await loadCase(page, `<blockquote id="q"><p>${paragraph} <em id="qe">stress</em></p></blockquote>`);
 	const text = await tokenColor(page, "--reader-text");
@@ -1978,7 +1990,7 @@ test("@webkit opens a note in place inside emphasis, sets its lists in the note'
 test.describe("on a touch screen", () => {
 	test.use({ hasTouch: true });
 
-	test("@webkit gives a footnote number a 44 pt tap area without changing how it looks", async ({ page }) => {
+	test("@webkit gives a footnote number a taller tap area without changing how it looks", async ({ page }) => {
 		await loadCase(page, `<p>${paragraph}<sup id="fnr1"><a class="footnote" href="#fn1" id="m">1</a></sup> and more words after it.</p><ol><li id="fn1">A note.</li></ol>`);
 		const result = await page.evaluate(() => {
 			const marker = document.getElementById("m");
@@ -1986,11 +1998,39 @@ test.describe("on a touch screen", () => {
 			const cx = box.left + box.width / 2;
 			const cy = box.top + box.height / 2;
 			const hit = (dx, dy) => document.elementFromPoint(cx + dx, cy + dy)?.closest("#m") === marker;
-			return { coarse: matchMedia("(any-pointer: coarse)").matches, width: box.width, height: box.height, hits: [hit(0, 0), hit(20, 0), hit(-20, 0), hit(0, 20), hit(0, -20)] };
+			return { coarse: matchMedia("(any-pointer: coarse)").matches, width: box.width, height: box.height, hits: [hit(0, 0), hit(0, box.height / 2 + 4), hit(0, -box.height / 2 - 4)] };
 		});
 		expect(result.coarse).toBe(true);
 		expect(result.width).toBeLessThan(20);
 		expect(result.height).toBeLessThan(24);
-		expect(result.hits).toEqual([true, true, true, true, true]);
+		expect(result.hits).toEqual([true, true, true]);
+	});
+
+	test("@webkit keeps taps for a link just before a footnote number, the line above, and a neighbouring number", async ({ page }) => {
+		await loadCase(
+			page,
+			`<p><a id="above" href="https://example.com/a">a link on the line above that runs a while</a><br><a id="before" href="https://example.com/b">x</a><sup id="fnr1"><a class="footnote" href="#fn1" id="m1">1</a></sup><sup id="fnr2"><a class="footnote" href="#fn2" id="m2">2</a></sup> ends and <a id="fs" href="#footnote-1">x</a><a id="footnote-anchor-3" href="#footnote-3">3</a> too.</p><ol><li id="fn1">One.</li><li id="fn2">Two.</li></ol><div id="footnote-3">Three.</div>`,
+		);
+		const result = await page.evaluate(() => {
+			const box = (id) => document.getElementById(id).getBoundingClientRect();
+			const at = (x, y) => document.elementFromPoint(x, y);
+			const inside = (id) => {
+				const r = box(id);
+				return at(r.left + r.width / 2, r.top + r.height / 2)?.closest(`#${id}`) != null;
+			};
+			const before = box("before");
+			const m1 = box("m1");
+			const lineAboveOverMarker = [...document.getElementById("above").getClientRects()].find((r) => r.left < m1.right && r.right > m1.left && r.bottom <= m1.top + 2);
+			return {
+				beforeEnd: at(before.right - 3, before.top + before.height / 2)?.closest("#before") != null,
+				before: inside("before"),
+				m1: inside("m1"),
+				m2: inside("m2"),
+				fs: inside("fs"),
+				substack: inside("footnote-anchor-3"),
+				above: lineAboveOverMarker ? at(m1.left + m1.width / 2, lineAboveOverMarker.top + lineAboveOverMarker.height / 2)?.closest("#above") != null : "no link above",
+			};
+		});
+		expect(result).toEqual({ beforeEnd: true, before: true, m1: true, m2: true, fs: true, substack: true, above: true });
 	});
 });
