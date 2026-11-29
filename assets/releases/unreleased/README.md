@@ -1,5 +1,7 @@
 # Before and after
 
-Images for changes that haven't shipped yet. `node scripts/before-after.mjs` saves one labelled pair per case here and rewrites this file with paste-ready snippets. At release, rename the files to `<version>-<slug>.jpg` and move them up into `assets/releases/`.
+Made by `node scripts/before-after.mjs` against `v1.5.0`. At release, rename the folder's files to `<version>-<slug>.jpg` and move them up into `assets/releases/`.
 
-Nothing is waiting: Calm 1.5.0's images are `assets/releases/1.5.0-*.jpg`.
+### dynamic-type-spacing
+
+<img src="https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/assets/releases/unreleased/dynamic-type-spacing.jpg" width="720" alt="Paragraph gaps and an opened footnote on iPhone at a larger Dynamic Type size: the gaps and the note grow with the text">

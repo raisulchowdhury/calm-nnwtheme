@@ -644,8 +644,24 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var viewer = null;
 		var lastFocus = null;
 
+		// WebKit scales naturalWidth by the srcset candidate's density, so a
+		// 2070-pixel file picked for a 690-pixel slot reads as 690 (Six Colors).
+		// The widest "w" candidate is the real size on offer, and the viewer
+		// shows that file.
+		function widest(image) {
+			var best = { width: image.naturalWidth, src: image.currentSrc || image.src };
+			(image.getAttribute("srcset") || "").split(/,\s+/).forEach(function (part) {
+				var match = /^(\S+)\s+(\d+)w$/.exec(part.trim());
+				if (match && Number(match[2]) > best.width) {
+					best = { width: Number(match[2]), src: match[1] };
+				}
+			});
+			return best;
+		}
+
 		function isZoomable(image) {
-			return image.naturalWidth > image.getBoundingClientRect().width * 1.25 && image.naturalWidth >= 400;
+			var width = widest(image).width;
+			return width > image.getBoundingClientRect().width * 1.25 && width >= 400;
 		}
 
 		function close() {
@@ -676,7 +692,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			viewer.setAttribute("aria-label", image.alt || "Image");
 			viewer.tabIndex = -1;
 			var large = document.createElement("img");
-			large.src = image.currentSrc || image.src;
+			large.src = widest(image).src;
 			large.alt = image.alt || "";
 			viewer.appendChild(large);
 			var figure = image.closest("figure");
@@ -1897,7 +1913,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 	// end with one faint line naming the new version and a link that installs
 	// it. Calm asks GitHub at most once a week, only from long articles, and
 	// sends nothing about what you read.
-	var BUILD = 16;
+	var BUILD = 17;
 	var SOURCE = "https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/updates.json";
 	var DAY = 24 * 60 * 60 * 1000;
 	var CHECK_EVERY = 7 * DAY;

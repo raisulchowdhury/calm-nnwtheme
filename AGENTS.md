@@ -9,6 +9,7 @@ Every feature has to hold on the markup of all the major publishing platforms (W
 - Detect by what the markup means, not by one site's class names.
 - A change ships with a case in `tests/platform-fixtures.mjs` for each platform it affects, including a case where it must not trigger.
 - Check it on real markup with `node scripts/check-platforms.mjs` and update `docs/compatibility.md`.
+- Before a release, run `node scripts/check-vs-default.mjs` to list what NetNewsWire's default theme shows that Calm doesn't. Only Calm's intended removals should appear.
 
 ## Never worsens performance
 
