@@ -179,6 +179,8 @@ export const layoutCases = [
 	{ platform: "WordPress gallery", html: `<figure class="wp-block-gallery has-nested-images columns-default is-cropped"><figure class="wp-block-image size-large"><img src="IMG" width="1024" height="768" alt=""></figure><figure class="wp-block-image size-large"><img src="IMG" width="1024" height="768" alt=""></figure></figure>` },
 	{ platform: "WordPress Jetpack tiled gallery", html: `<div class="tiled-gallery"><div class="tiled-gallery__gallery"><div class="tiled-gallery__row"><div class="tiled-gallery__col" style="flex-basis:57%"><figure class="tiled-gallery__item"><img src="IMG" width="900" height="600" alt=""></figure></div><div class="tiled-gallery__col" style="flex-basis:43%"><figure class="tiled-gallery__item"><img src="IMG" width="600" height="600" alt=""></figure></div></div></div></div>` },
 	{ platform: "WordPress table", html: `<figure class="wp-block-table"><table class="has-fixed-layout"><tbody><tr><td>One</td><td>Two</td><td>Three</td></tr><tr><td>${line}</td><td>${line}</td><td>${line}</td></tr></tbody></table></figure>` },
+	{ platform: "Ghost alternate quote (pull-quote)", html: `<blockquote class="kg-blockquote-alt">${line}.</blockquote>`, check: { selector: ".kg-blockquote-alt", css: ["border-top-style", "solid"] } },
+	{ platform: "Ghost plain quote keeps its side rule", html: `<blockquote id="plainQuote"><p>${line}.</p></blockquote>`, check: { selector: "#plainQuote", css: ["border-top-style", "none"] } },
 	{ platform: "WordPress pull-quote", html: `<figure class="wp-block-pullquote"><blockquote><p>${line}.</p><cite>Someone</cite></blockquote></figure>`, check: { selector: ".wp-block-pullquote", css: ["border-top-style", "solid"] } },
 	{ platform: "MacStories aside", html: `<aside><p>${line}.</p></aside>`, check: { selector: "aside", notCss: ["background-color", "rgba(0, 0, 0, 0)"] } },
 	{ platform: "Ghost gallery", html: `<figure class="kg-card kg-gallery-card kg-width-wide"><div class="kg-gallery-container"><div class="kg-gallery-row"><div class="kg-gallery-image"><img src="IMG" width="1200" height="800" alt=""></div><div class="kg-gallery-image"><img src="IMG" width="800" height="1200" alt=""></div></div></div></figure>` },
@@ -329,4 +331,14 @@ export const lineArtCases = [
 	{ platform: "Picture with its own dark-mode source", html: `<picture><source media="(prefers-color-scheme: dark)" srcset="https://example.com/diagram-dark.png"><img id="i" src="https://example.com/diagram.png" width="600" height="300" alt=""></picture>` },
 	{ platform: "GitHub dark-mode-only image", html: `<img id="i" src="https://example.com/logo-white.png#gh-dark-mode-only" width="600" height="300" alt="">` },
 	{ platform: "Ghost link card's site icon", html: `<figure class="kg-card kg-bookmark-card"><a class="kg-bookmark-container" href="https://example.com/b"><div class="kg-bookmark-content"><div class="kg-bookmark-title">A bookmark</div><div class="kg-bookmark-metadata"><img id="i" class="kg-bookmark-icon" src="https://example.com/favicon.png" alt=""><span>Example</span></div></div></a></figure>` },
+];
+
+// Floated pictures. NetNewsWire strips an inline max-width and keeps the width,
+// so "max-width: 150px; width: 100%" arrives as "width: 100%". `natural` is the
+// file's width: a small floated picture keeps it (up to the float's cap) at both
+// widths; an unfloated "width: 100%" picture still fills the column.
+export const floatCases = [
+	{ platform: "WordPress (Prof G) small inline float", html: `<p>${line}.</p><img id="pic" src="IMG" width="268" height="339" style="width:100%; float:left" alt=""><p>${line}.</p><h2>A heading</h2>`, natural: 268, keeps: true },
+	{ platform: "WordPress alignleft with width 100%", html: `<p>${line}.</p><img id="pic" class="alignleft" src="IMG" width="268" height="339" style="width: 100%" alt=""><p>${line}.</p>`, natural: 268, keeps: true },
+	{ platform: "Not floated: a full-width picture stays full width", html: `<p>${line}.</p><img id="pic" src="IMG" width="268" height="339" style="width:100%" alt=""><p>${line}.</p>`, natural: 268, keeps: false },
 ];

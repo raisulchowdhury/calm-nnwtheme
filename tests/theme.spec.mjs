@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { extractInlineScript } from "../scripts/extract-inline-script.mjs";
 import { componentArticle, componentSteps, instrumentScript, stressArticle } from "./stress-fixtures.mjs";
-import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, footnoteCases, layoutCases, quietBoldCases, lineArtCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
+import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, footnoteCases, layoutCases, quietBoldCases, lineArtCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
 
 const stylesheet = readFileSync("Calm.nnwtheme/stylesheet.css", "utf8");
 const themeScript = extractInlineScript("Calm.nnwtheme/template.html");
@@ -706,10 +706,31 @@ test("@webkit caps a one-line command with a full-height Copy button", async ({ 
 	const line = "OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_CONTEXT_LENGTH=65536 ollama serve";
 	await loadFixture(page, { paragraphCount: 1, html: `<pre id="one">${line}</pre>` });
 	const pre = await page.locator("#one").boundingBox();
+	const wrap = await page.locator(".calmCodeOneLine").boundingBox();
 	const button = await page.locator(".calmCopy").boundingBox();
 	expect(Math.abs(button.y - pre.y)).toBeLessThanOrEqual(1);
 	expect(Math.abs(button.height - pre.height)).toBeLessThanOrEqual(1);
-	expect(Math.abs(button.x + button.width - (pre.x + pre.width))).toBeLessThanOrEqual(1);
+	expect(Math.abs(button.x + button.width - (wrap.x + wrap.width))).toBeLessThanOrEqual(1);
+});
+
+test("@webkit keeps a one-line command's end clear of its cap in a narrow pane", async ({ page }) => {
+	// The R line from the M02 check: it fits a 520-point pane, and the cap sat over "TRUE)".
+	await page.setViewportSize({ width: 520, height: 800 });
+	await loadFixture(page, { paragraphCount: 1, html: `<pre id="one"><code class="language-r">ufo_sightings = read_csv("ufo_sightings.csv", TRUE)</code></pre><pre id="multi"><code>a\nb</code></pre>` });
+	await page.locator("#one").hover();
+	const state = await page.evaluate(() => {
+		const gap = (node) => [getComputedStyle(node).marginTop, getComputedStyle(node).marginBottom].map(parseFloat);
+		const pre = document.getElementById("one").getBoundingClientRect();
+		const tools = document.querySelector(".calmCodeTools").getBoundingClientRect();
+		const wrap = document.querySelector(".calmCodeOneLine").getBoundingClientRect();
+		return { preRight: pre.right, toolsLeft: tools.left, toolsRight: tools.right, wrapRight: wrap.right, label: document.querySelector(".calmCodeLanguage").textContent, oneGap: gap(document.querySelector(".calmCodeOneLine")), multiGap: gap(document.getElementById("multi")) };
+	});
+	// The same space around it as any other code block.
+	expect(Math.abs(state.oneGap[0] - state.multiGap[0])).toBeLessThanOrEqual(0.5);
+	expect(Math.abs(state.oneGap[1] - state.multiGap[1])).toBeLessThanOrEqual(0.5);
+	expect(state.label).toBe("R");
+	expect(state.toolsLeft).toBeGreaterThanOrEqual(state.preRight - 0.5);
+	expect(Math.abs(state.toolsRight - state.wrapRight)).toBeLessThanOrEqual(1);
 });
 
 test("@webkit keeps an unsized video inside its box, clear of the next paragraph", async ({ page }) => {
@@ -762,6 +783,52 @@ test("@webkit opens a picture shown smaller than its size, and closes it with Es
 	await expect(page.locator(".calmViewerCaption")).toHaveText("Warm blocks");
 	await page.keyboard.press("Escape");
 	await expect(page.locator(".calmViewer")).toHaveCount(0);
+});
+
+test("@webkit opens a srcset picture by its widest file, and leaves a small srcset picture alone", async ({ page }) => {
+	// Six Colors: WebKit reports naturalWidth scaled by the chosen candidate's
+	// density, so a 2070w file in a 690-point slot read as 690 and never opened.
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await loadFixture(page, { paragraphCount: 1, html: `<img id="wide" alt="" sizes="(max-width: 1010px) calc(100vw - 60px), 690px"><img id="narrow" alt="" sizes="300px">` });
+	const sources = await page.evaluate(async () => {
+		const bitmap = (width, height) => {
+			const canvas = document.createElement("canvas");
+			canvas.width = width;
+			canvas.height = height;
+			canvas.getContext("2d").fillRect(0, 0, width, height);
+			return canvas.toDataURL("image/png");
+		};
+		const small = bitmap(690, 460);
+		const large = bitmap(2070, 1380);
+		const wide = document.getElementById("wide");
+		wide.srcset = `${small} 690w, ${large} 2070w`;
+		wide.src = small;
+		const narrow = document.getElementById("narrow");
+		narrow.srcset = `${bitmap(300, 200)} 300w, ${bitmap(350, 230)} 350w`;
+		await Promise.all([wide.decode(), narrow.decode()]);
+		return { large };
+	});
+	await page.locator("#narrow").hover();
+	await expect(page.locator("#narrow")).not.toHaveClass(/isZoomable/);
+	await page.locator("#wide").hover();
+	await expect(page.locator("#wide")).toHaveClass(/isZoomable/);
+	await page.locator("#wide").click();
+	await expect(page.locator(".calmViewer img")).toHaveAttribute("src", sources.large);
+});
+
+test("@webkit keeps a small floated picture at its own size, and a full-width picture full width", async ({ page }) => {
+	for (const width of [390, 1280]) {
+		for (const item of floatCases) {
+			await page.setViewportSize({ width, height: 844 });
+			await loadFixture(page, { paragraphCount: 1, html: item.html.replace(/"IMG"/g, `"${svg(item.natural, 339)}"`) });
+			const state = await page.evaluate(() => ({
+				shown: document.getElementById("pic").getBoundingClientRect().width,
+				column: document.getElementById("bodyContainer").getBoundingClientRect().width,
+			}));
+			if (item.keeps) expect.soft(state.shown, `${item.platform} at ${width}: own size`).toBeLessThanOrEqual(item.natural + 1);
+			else expect.soft(state.shown, `${item.platform} at ${width}: fills the column`).toBeGreaterThan(state.column - 2);
+		}
+	}
 });
 
 test("@webkit keeps a malformed footnote link and an emoji story's screenshot from breaking the page", async ({ page }) => {
@@ -1417,6 +1484,14 @@ test("@webkit draws line-numbered code as one box, and leaves a table of code sa
 		for (const s of state.inner) expect.soft(s, `${item.platform}: nested block takes no box`).toEqual({ margin: "0px", padding: "0px", background: "rgba(0, 0, 0, 0)", size: true });
 		expect.soft(state.sample, `${item.platform}: code samples keep their boxes`).toEqual(item.sample.map(() => true));
 	}
+});
+
+test("@webkit mutes Rouge's line numbers and leaves the code in the code colour", async ({ page }) => {
+	await loadCase(page, codeTableCases[0].html);
+	const muted = await tokenColor(page, "--reader-muted");
+	const colors = await page.evaluate(() => ({ gutter: getComputedStyle(document.getElementById("gutter")).color, lines: getComputedStyle(document.getElementById("lines")).color }));
+	expect(colors.gutter).toBe(muted);
+	expect(colors.lines).not.toBe(muted);
 });
 
 test("@webkit leaves less space above an h3 than above an h2", async ({ page }) => {

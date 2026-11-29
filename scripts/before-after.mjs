@@ -77,6 +77,11 @@ export const cases = [
 	{ slug: "quote-bold", fixture: "design-pass", alt: "Bold words in a quote on iPhone: before, speaker names and emphasis jump to the heading colour; after, they keep the quote's quiet colour and stand out by weight", sel: "blockquote" },
 	{ slug: "quote-bold-dark", fixture: "design-pass", scheme: "dark", alt: "The same quote in dark mode, where the bold words were brightest", sel: "blockquote" },
 	{ slug: "caption-bold", fixture: "platform-captions", alt: "A caption with a bold phrase: before, the phrase in near-black inside the grey caption; after, the caption's own colour", sel: ".thecap", para: false, extraBelow: 0, maxH: 400 },
+	{ slug: "ghost-quote-alt", fixture: "check-fixes", alt: "Ghost's alternate quote style on iPhone: before, a plain quote with a side rule; after, a pull-quote between two hairlines", sel: ".kg-blockquote-alt", extraBelow: 40 },
+	{ slug: "float-small-picture", fixture: "check-fixes", alt: "A small drawing a newsletter floats beside its text, on iPhone: before, stretched across the column and blurred; after, at its own size", sel: "img[style*='float']", extraBelow: 120, maxH: 1100 },
+	{ slug: "float-small-picture-mac", fixture: "check-fixes", alt: "The same drawing on the Mac: before, stretched to half the column; after, at its own size beside the text", sel: "img[style*='float']", width: 900, extraBelow: 120, maxH: 900 },
+	{ slug: "code-one-line-narrow", fixture: "check-fixes", alt: "A one-line R command in a narrow Mac pane, scrolled to its end, on hover: before, the language and Copy cap covered the last words; after, the cap sits after the line, so the end scrolls into view uncovered", sel: "pre", width: 520, act: "hover", actBoth: true, scrollEnd: true },
+	{ slug: "code-line-numbers-muted", fixture: "platform-code-lines", scheme: "dark", alt: "Jekyll line numbers in dark mode: before, as bright as the code; after, in the muted colour", sel: "figure.highlight", extraBelow: 20 },
 ];
 
 const theme = (dir) => join(dir, "Calm.nnwtheme");
@@ -106,7 +111,8 @@ async function shoot(c, which) {
 		// (a full-page capture resizes the page and drops hover).
 		await el.evaluate((node, pad) => window.scrollTo(0, node.getBoundingClientRect().top + scrollY - pad), pad);
 		await page.waitForTimeout(200);
-		if (which === "after" && c.act === "hover") { await el.hover(); await page.waitForTimeout(400); }
+		if ((which === "after" || c.actBoth) && c.act === "hover") { await el.hover(); await page.waitForTimeout(400); }
+		if (c.scrollEnd) { await el.evaluate((node) => { node.scrollLeft = node.scrollWidth; }); await page.waitForTimeout(100); }
 		if ((which === "after" || c.both) && c.act === "click") { await el.click(); await page.waitForTimeout(600); }
 		const box = await el.evaluate((node, para) => { const t = para ? node.closest("p, li") || node : node; const r = t.getBoundingClientRect(); return { y: r.top, h: r.height }; }, !!c.para);
 		clip = { x: 0, y: Math.max(0, box.y - pad), width, height: Math.min(box.h + pad * 2 + (c.extraBelow || 0), c.maxH || 900) };

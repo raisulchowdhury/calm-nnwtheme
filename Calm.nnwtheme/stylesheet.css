@@ -580,6 +580,14 @@ article {
 	margin: 0;
 }
 
+/* NetNewsWire strips an inline max-width and keeps the width, so a small
+   floated picture sized as "max-width: 150px; width: 100%" (Prof G) filled
+   the column, or half of it, blurred. A floated picture keeps its own size,
+   up to its cap. */
+.articleBody img:is([align="left"], [align="right"], .alignleft, .alignright, [style*="float"]):is([style*="width: 100%"], [style*="width:100%"]) {
+	width: auto !important;
+}
+
 .articleBody :is(h1, h2, h3, hr, figure:not(.alignleft):not(.alignright)) {
 	clear: both;
 }
@@ -848,6 +856,12 @@ pre code {
 	padding-right: 1.25em;
 	color: var(--reader-muted);
 	text-align: right;
+}
+
+/* The numbers sit in a <pre> of their own (Rouge's pre.lineno), which takes
+   the code colour from the pre rule; it inherits the gutter's muted tone. */
+.articleBody pre td:first-child:not(:last-child) :is(pre, code) {
+	color: inherit;
 }
 
 kbd {
@@ -1867,10 +1881,11 @@ sub {
 /*
  * Pull-quotes repeat a line from the text, so they get a quieter turn than a
  * magazine's: the line in the heading colour between two hairlines, upright,
- * a little larger. A feed's <aside> is a side note: a tinted box in smaller,
+ * a little larger. Ghost's alternate quote style (.kg-blockquote-alt) is its
+ * pull-quote. A feed's <aside> is a side note: a tinted box in smaller,
  * muted text.
  */
-.articleBody :is(figure.wp-block-pullquote, div.pullquote, p.pullquote, figure.pullquote, aside.pullquote, blockquote.pullquote, blockquote.pull-quote) {
+.articleBody :is(figure.wp-block-pullquote, div.pullquote, p.pullquote, figure.pullquote, aside.pullquote, blockquote.pullquote, blockquote.pull-quote, blockquote.kg-blockquote-alt) {
 	margin: 2em 0;
 	padding: 0.85em 0;
 	border: 0;
@@ -1981,12 +1996,35 @@ sub {
 	transition: opacity 120ms ease;
 }
 
-/* A one-line command scrolls under the button, so the button becomes a
-   full-height cap at the line's end and hides what runs beneath it. */
+/* A one-line command gets a full-height cap at the line's end. The cap
+   takes its own room in the block, after the line, rather than sitting over
+   it: over the line it hid the command's last words in a narrow pane. It
+   shows on hover, as on any block. */
+.calmCodeOneLine {
+	display: flex;
+	margin: calc(1.7em * 0.82) 0; /* the pre's own gap, which is set in its 0.82em size */
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+}
+
+.calmCodeOneLine > pre {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+
+/* In an opened note a block keeps the note's tighter spacing. */
+.articleBody .calmNote .calmCodeOneLine {
+	margin: 0 0 0.6em;
+}
+
+.articleBody .calmNote .calmCodeOneLine > pre {
+	margin: 0;
+}
+
 .calmCodeOneLine .calmCodeTools {
-	top: 0;
-	right: 0;
-	bottom: 0;
+	position: static;
+	flex: none;
 	align-items: stretch;
 	gap: 0;
 }
