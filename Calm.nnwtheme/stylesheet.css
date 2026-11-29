@@ -455,10 +455,16 @@ article {
 	margin: 1.6em 0;
 	padding: 0 0 0 1em;
 	border-left: 2px solid var(--reader-faint);
-	/* Upright, in the text colour: the rule and indent already say "quoted",
-	   and a quote can run for paragraphs (Daring Fireball), where muted
-	   italic tires the eye. */
+	/* Italic in the text colour: the italic says "quoted" at a glance, and
+	   full contrast keeps a paragraph-long quote (Daring Fireball) easy to
+	   read, which muted italic was not. */
 	color: var(--reader-text);
+	font-style: italic;
+}
+
+/* The writer's own italics inside a quote turn upright, so they still stand out. */
+.articleBody blockquote :is(em, i) {
+	font-style: normal;
 }
 
 .articleBody blockquote > :first-child {

@@ -1556,10 +1556,11 @@ test("@webkit gives video players a black box in dark mode from the first frame,
 	expect(corner.equals(beside)).toBe(true);
 });
 
-test("@webkit sets a block quote upright in the text colour, marked by its rule", async ({ page }) => {
-	await loadCase(page, `<blockquote id="q"><p>${paragraph}</p></blockquote>`);
+test("@webkit sets a block quote in italic in the text colour, its own italics upright, marked by its rule", async ({ page }) => {
+	await loadCase(page, `<blockquote id="q"><p>${paragraph} <em id="qe">stress</em></p></blockquote>`);
 	const text = await tokenColor(page, "--reader-text");
-	await expect(page.locator("#q")).toHaveCSS("font-style", "normal");
+	await expect(page.locator("#q")).toHaveCSS("font-style", "italic");
+	await expect(page.locator("#qe")).toHaveCSS("font-style", "normal");
 	await expect(page.locator("#q")).toHaveCSS("color", text);
 	await expect(page.locator("#q")).toHaveCSS("border-left-style", "solid");
 });
