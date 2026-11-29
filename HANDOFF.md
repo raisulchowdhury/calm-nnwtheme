@@ -5,7 +5,7 @@ Start a fresh session here. Read `AGENTS.md` first: its rules bind every change.
 ## Where things are
 
 - **Released:** Calm 1.5.0 (theme version 16) on 2026-11-28, from PR #31 squashed onto `main`. raisul.xyz/calm now offers 1.5.1.
-- **Released:** Calm 1.5.1 (theme version 17) on 2026-11-29 from PR #32. The release page has `Calm.nnwtheme.zip`; raisul.xyz/calm links to v1.5.1; the install link was checked on the Mac (Raisul's NetNewsWire now runs 1.5.1). The iPhone install link is not yet checked. The 1.5.0 release text was corrected for Space. Since 1.5.0 it adds:
+- **Released:** Calm 1.5.1 (theme version 17) on 2026-11-29 from PR #32. The release page has `Calm.nnwtheme.zip`; raisul.xyz/calm links to v1.5.1; the install link works on the Mac and on Raisul's iPhone (both now run 1.5.1). The 1.5.0 release text was corrected for Space. Since 1.5.0 it adds:
   - the five fixes from the in-app check: small floated pictures keep their size (C19), srcset pictures open in the Mac viewer (M04), muted Rouge line numbers (M03), Ghost's `.kg-blockquote-alt` as a pull quote (C14), and the one-line code cap after the line (M02, confirmed in NetNewsWire on 2026-11-29);
   - italic block quotes in the text colour, with inner `<em>` upright (Raisul's ask on 2026-11-29, replacing his 2026-11-27 upright pick); social posts sent as a `<blockquote>` stay upright;
   - an easier footnote tap on touch screens: half a line above and below the number, no wider (WebKit touch tests only, not tried on a phone);
