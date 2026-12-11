@@ -9,20 +9,20 @@ const specification = readFileSync(
 	"utf8",
 );
 const releaseNotes = readFileSync(
-	"docs/releases/2026-11-29-calm-1.5.1.md",
+	"docs/releases/2026-12-11-calm-1.5.2.md",
 	"utf8",
 );
 const workflow = readFileSync(".github/workflows/validate.yml", "utf8");
 const releaseWorkflow = readFileSync(".github/workflows/release.yml", "utf8");
 
-assert.match(info, /<key>Version<\/key>\s*<integer>17<\/integer>/, "theme version should be 17");
+assert.match(info, /<key>Version<\/key>\s*<integer>18<\/integer>/, "theme version should be 18");
 // The update line compares updates.json's build with the BUILD in each script
 // copy. A copy left behind would tell its own readers to update forever.
 for (const file of ["Calm.nnwtheme/template.html", "Calm.nnwtheme/template7.3.html", "preview/index.html"]) {
-	assert.match(readFileSync(file, "utf8"), /var BUILD = 17;/, `${file} should carry build 17`);
+	assert.match(readFileSync(file, "utf8"), /var BUILD = 18;/, `${file} should carry build 18`);
 }
-assert.match(changelog, /^## 1\.5\.1 - 2026-11-29$/m, "changelog should include v1.5.1");
-assert.match(releaseNotes, /^# Calm 1\.5\.1$/m, "release notes should identify Calm 1.5.1");
+assert.match(changelog, /^## 1\.5\.2 - 2026-12-11$/m, "changelog should include v1.5.2");
+assert.match(releaseNotes, /^# Calm 1\.5\.2$/m, "release notes should identify Calm 1.5.2");
 assert.match(
 	specification,
 	/All four checkpoints were implemented, accepted, and synchronized/,

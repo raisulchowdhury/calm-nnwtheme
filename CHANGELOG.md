@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.2 - 2026-12-11
+
+- On iPad, article text is larger: 20px at the default system text size,
+  up from 17.5px, which was the Mac's size and read small on an iPad. It
+  stays that size in portrait, landscape, Split View and a narrow
+  NetNewsWire pane, and still follows the system text size. Paragraph gaps
+  and opened footnotes grow with it. iPhone and the Mac are unchanged.
+- Theme version 18.
+
 ## 1.5.1 - 2026-11-29
 
 Fixes found by the 1.5.0 check in NetNewsWire

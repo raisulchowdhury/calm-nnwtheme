@@ -1605,27 +1605,68 @@ test("@webkit grows the gap between paragraphs with the reader's text size, and 
 const iosStylesheet = (systemSize) =>
 	stylesheet.replaceAll("[[font-size]]", String(systemSize)).replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: block)");
 
-test("@webkit grows paragraph gaps and opened footnotes with the iPhone and iPad text size, and keeps the default page and titles", async ({ page }) => {
-	for (const width of [390, 1024]) {
-		await page.setViewportSize({ width, height: 844 });
-		const measure = async (systemSize) => {
-			await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(systemSize), html: '<p>Text<span class="calmNote" id="note">A note.</span></p>' });
-			return page.evaluate(() => ({
-				gap: parseFloat(getComputedStyle(document.querySelector("#bodyContainer p:nth-of-type(2)")).marginTop),
-				note: parseFloat(getComputedStyle(document.getElementById("note")).fontSize),
-				text: parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize),
-				title: parseFloat(getComputedStyle(document.querySelector(".articleTitle h1")).fontSize),
-			}));
-		};
-		const standard = await measure(17);
-		const large = await measure(23);
-		expect(standard.gap, `@${width}: default size keeps the 1rem gap`).toBeCloseTo(16, 1);
-		expect(standard.note, `@${width}: default footnote size`).toBeCloseTo(12.25, 1);
-		expect(large.text, `@${width}: text follows the system size`).toBeGreaterThan(standard.text * 1.3);
-		expect(large.gap, `@${width}: gap grows with the system size`).toBeGreaterThan(20);
-		expect(large.note / standard.note, `@${width}: footnote grows with the system size`).toBeCloseTo(23 / 17, 2);
-		expect(large.title, `@${width}: titles stay on the base size`).toBe(standard.title);
+// On iOS, device-width is the screen's portrait width whatever the window or
+// pane: 440px or less on every iPhone, 744px or more on every iPad.
+const iosDevices = {
+	iPhone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 } },
+	"iPhone landscape": { viewport: { width: 844, height: 390 }, screen: { width: 390, height: 844 } },
+	iPad: { viewport: { width: 834, height: 1194 }, screen: { width: 834, height: 1194 } },
+	"iPad landscape": { viewport: { width: 1194, height: 834 }, screen: { width: 834, height: 1194 } },
+	"iPad narrow pane": { viewport: { width: 700, height: 834 }, screen: { width: 834, height: 1194 } },
+};
+
+async function withDevice(browser, device, run) {
+	const context = await browser.newContext({ ...device, colorScheme: "light", reducedMotion: "reduce" });
+	try {
+		return await run(await context.newPage());
+	} finally {
+		await context.close();
 	}
+}
+
+test("@webkit grows paragraph gaps and opened footnotes with the iPhone and iPad text size, and keeps titles", async ({ browser }) => {
+	// Default sizes: iPhone 18.5px text, 16px gaps, 12.25px notes; iPad 20px text, 18.25px gaps, 14px notes.
+	for (const [name, defaults] of [["iPhone", { gap: 16, note: 12.25 }], ["iPad", { gap: 18.25, note: 14 }]]) {
+		await withDevice(browser, iosDevices[name], async (page) => {
+			const measure = async (systemSize) => {
+				await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(systemSize), html: '<p>Text<span class="calmNote" id="note">A note.</span></p>' });
+				return page.evaluate(() => ({
+					gap: parseFloat(getComputedStyle(document.querySelector("#bodyContainer p:nth-of-type(2)")).marginTop),
+					note: parseFloat(getComputedStyle(document.getElementById("note")).fontSize),
+					text: parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize),
+					title: parseFloat(getComputedStyle(document.querySelector(".articleTitle h1")).fontSize),
+				}));
+			};
+			const standard = await measure(17);
+			const large = await measure(23);
+			expect(standard.gap, `${name}: default gap`).toBeCloseTo(defaults.gap, 1);
+			expect(standard.note, `${name}: default footnote size`).toBeCloseTo(defaults.note, 1);
+			expect(large.text, `${name}: text follows the system size`).toBeGreaterThan(standard.text * 1.3);
+			expect(large.gap, `${name}: gap grows with the system size`).toBeGreaterThan(standard.gap + 4);
+			expect(large.note / standard.note, `${name}: footnote grows with the system size`).toBeCloseTo(23 / 17, 2);
+			expect(large.title, `${name}: titles stay on the base size`).toBe(standard.title);
+		});
+	}
+});
+
+test("@webkit sets iPad text at 20px in every orientation and pane, and leaves iPhone and the Mac as they were", async ({ browser }) => {
+	// iPhone landscape is compact on a phone only through (pointer: coarse), which a
+	// desktop test browser lacks, so here it only has to stay off the iPad size.
+	const expected = { iPhone: 18.53, iPad: 20, "iPad landscape": 20, "iPad narrow pane": 20 };
+	for (const [name, device] of Object.entries(iosDevices)) {
+		const text = await withDevice(browser, device, async (page) => {
+			await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(17) });
+			return page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize));
+		});
+		if (name in expected) expect(text, `${name}: body text at the default system size`).toBeCloseTo(expected[name], 1);
+		else expect(text, `${name}: never the iPad size`).toBeLessThan(19);
+	}
+	// The Mac keeps NetNewsWire's own text size setting; the iOS block never applies there.
+	const mac = await withDevice(browser, { viewport: { width: 1280, height: 800 }, screen: { width: 1512, height: 982 } }, async (page) => {
+		await loadFixture(page, { paragraphCount: 3 });
+		return page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize));
+	});
+	expect(mac, "Mac: body text at the default setting").toBeCloseTo(17.5, 1);
 });
 
 test("@webkit puts no paper backing behind any picture, in dark or light mode", async ({ page }) => {
