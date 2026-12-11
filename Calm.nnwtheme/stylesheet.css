@@ -1531,6 +1531,24 @@ sub {
 			font-size: calc([[font-size]]px * 1.09);
 		}
 	}
+
+	/* iPad. The iPad used the Mac's 17.5px, which read small: an iPad is held
+	   further away than a phone and packs fewer CSS pixels per inch, so the
+	   same pixel size looks smaller. At the default setting the text is 20px,
+	   about the size the iPhone's 18.5px looks in the hand.
+	   device-width is the screen's width, not the pane's, so the iPad keeps
+	   this size in Split View and in a narrow NetNewsWire pane, and iPhones
+	   (440px or less, in either orientation) never match. Paragraph gaps
+	   and opened footnotes grow with it, as with Dynamic Type. */
+	@media (min-device-width: 744px) {
+		.articleBody[class] {
+			--reader-font-size: calc([[font-size]]px * 20 / 17);
+		}
+
+		.articleBody {
+			font-size: calc([[font-size]]px * 20 / 17);
+		}
+	}
 }
 
 /*

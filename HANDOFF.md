@@ -1,4 +1,15 @@
-# Handoff: Calm 1.5.1 released (2026-11-29); posts go out Monday Nov 30
+# Handoff: Calm 1.5.2 (2026-12-11): larger text on iPad
+
+- 1.5.2 (theme version 18) sets iPad body text to 20px at the default system
+  size (`[[font-size]]px * 20 / 17`), up from the Mac's 17.5px. The rule is
+  `@media (min-device-width: 744px)` inside the iOS `@supports` block, so it
+  holds in Split View and narrow panes and never matches an iPhone.
+- Not tried on a real iPad. Tests cover it in WebKit with emulated screens
+  (`tests/theme.spec.mjs`, "sets iPad text at 20px"). No before/after images
+  in `assets/releases/`: no browser could run in the cloud session that made
+  it. `check-vs-default.mjs` was not run for the same reason.
+
+## Earlier: Calm 1.5.1 (2026-11-29)
 
 Start a fresh session here. Read `AGENTS.md` first: its rules bind every change.
 
