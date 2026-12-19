@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          "preview/index.html"
+        ],
+        "createdAt": "2026-11-26T18:12:58.427Z",
+        "reason": "Claude: preview fixture uses h2 then h4 on purpose to test that deeper headings reach the section rail (line 51 says so)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "Calm.nnwtheme/stylesheet.css"
+        ],
+        "createdAt": "2026-11-26T22:10:00.000Z",
+        "reason": "Claude: .calmCodeOneLine .calmCopy uses a 1px neutral --reader-rule divider between a one-line command and its full-height Copy cap; it separates two controls and is not a colored accent bar"
+      }
+    ]
+  }
+}
