@@ -20,6 +20,12 @@ Not released. PR #34 is a draft and waits for Raisul's yes to release.
 - **Test copy for a phone:** `CalmTest.nnwtheme` ("Calm Test"), the same files
   under their own name so it installs beside Calm. It's on the temporary branch
   `claude/calm-1-5-2-9anpgu`; delete that branch after the release.
+- **Test feed:** `feed.xml` on the branch `calm-test-feed`, 11 made-up articles
+  that show each change in 1.5.2, the next Calm and the pinch map. Raisul
+  subscribes to it, so keep the branch, the address and each article's slug.
+- **Older Gists:** ones from around 2014 sit on the page under a number that
+  isn't in their address. `offerGistLinks()` checks the links under the code
+  too. The branches cut before this fix still show a card above such a Gist.
 - **GitHub Actions isn't running** on this repo: a run from Dec 11 is still
   queued. Until it does, merging won't publish the release. Check Settings,
   Actions, or publish the release by hand.

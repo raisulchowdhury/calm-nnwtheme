@@ -498,14 +498,15 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 	// A GitHub Gist is a script that writes its code into the page as the page
 	// loads. Offline, or once the gist is deleted, it writes nothing and the code
 	// is missing without a word. By the time this runs a gist that loaded is on
-	// the page under its own id, so only a missing one gets a card linking to it.
+	// the page, so only a missing one gets a card linking to it. Gists from around
+	// 2014 sit under a number that isn't in their address, so its links count too.
 	function offerGistLinks() {
 		if (!body || !body.getElementsByTagName("script").length) {
 			return;
 		}
 		Array.prototype.forEach.call(body.querySelectorAll("script[src*='gist.github.com/']"), function (script) {
 			var match = /^(?:https?:)?\/\/gist\.github\.com\/(?:([\w-]+)\/)?([0-9a-f]+)(?:\/[0-9a-f]{40})?\.js(?:\?(.*))?$/i.exec((script.getAttribute("src") || "").trim());
-			if (!match || body.querySelector("[id='gist" + match[2] + "']")) {
+			if (!match || body.querySelector("[id='gist" + match[2] + "'], .gist a[href*='/" + match[2] + "/'], .gist a[href*='/" + match[2] + "#']")) {
 				return;
 			}
 			var file = new URLSearchParams(match[3] || "").get("file") || "";
