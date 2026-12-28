@@ -1462,6 +1462,20 @@ sub {
 	}
 }
 
+/* The two largest text sizes widen the column, so in a pane just wide enough for
+   section names there is less room beside it. The name wraps instead of being cut. */
+@supports not (-webkit-touch-callout: none) {
+	@media (min-width: 1080px) and (max-width: 1180px) and (hover: hover) and (pointer: fine) {
+		:root:has(.articleBody:is(.xlargeText, .xxlargeText)) .readerToc.is-heading-based .readerTocContext {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 3;
+			text-wrap: balance;
+			white-space: normal;
+		}
+	}
+}
+
 @media (any-pointer: coarse) {
 	.readerTocContext {
 		display: none !important;

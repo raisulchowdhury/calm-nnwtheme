@@ -2195,6 +2195,26 @@ test("@webkit keeps the reading map on screen and just beside the text at every 
 	}
 });
 
+test("@webkit shows a whole section name beside the widest columns", async ({ page }) => {
+	for (const width of [1080, 1180, 1280]) {
+		await page.setViewportSize({ width, height: 800 });
+		await loadFixture(page, { headings: ["The man with the key", "What the room gave me", "A list of the birds", "The wobbling table", "The door on the latch"].map((text) => ({ level: 2, text })), paragraphCount: 30 });
+		for (const size of ["xLargeText", "xxLargeText"]) {
+			const label = await page.evaluate((name) => {
+				document.getElementById("bodyContainer").className = `articleBody ${name}`;
+				const node = document.querySelector(".readerTocContext");
+				node.textContent = "What the room gave me";
+				const box = node.getBoundingClientRect();
+				// 50vw counts a scroll bar that takes up room; the Mac's floats over the page.
+				return { cut: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight + 1, left: box.left + (innerWidth - document.documentElement.clientWidth) / 2, width: box.width };
+			}, size);
+			expect.soft(label.width, `${size} @${width}: has room`).toBeGreaterThan(60);
+			expect.soft(label.cut, `${size} @${width}: not cut`).toBe(false);
+			expect.soft(label.left, `${size} @${width}: on screen`).toBeGreaterThanOrEqual(0);
+		}
+	}
+});
+
 test("@webkit leaves the iPhone and iPad column alone, whatever text size class NetNewsWire adds", async ({ browser }) => {
 	for (const [name, device] of Object.entries(iosDevices)) {
 		await withDevice(browser, device, async (page) => {
