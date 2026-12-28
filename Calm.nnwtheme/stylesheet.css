@@ -192,15 +192,20 @@ article {
 }
 
 .articleMeta {
+	--reader-meta-gap: calc(0.7rem + 0.28em);
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.35rem;
+	align-items: baseline;
+	gap: 0.35rem var(--reader-meta-gap);
 	margin-top: 0.95rem;
 	color: var(--reader-muted);
 	font-family: var(--reader-sans);
 	font-size: 0.96rem;
 	font-weight: 500;
 	line-height: 1.35;
+	/* Each dot hangs in the gap before its item. When an item starts a new line its
+	   dot falls outside the row and is cut off; 4px leaves room for focus rings. */
+	clip-path: inset(-1rem -4px);
 }
 
 /* Posts with no title (Bluesky, Mastodon, micro.blog) start at the source line. */
@@ -212,9 +217,20 @@ article {
 	margin-top: 0;
 }
 
+.articleMeta > span {
+	position: relative;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
 .articleMeta > span:not([hidden]) ~ span:not([hidden])::before {
 	content: "·";
-	margin-right: 0.35rem;
+	position: absolute;
+	inset-inline-end: 100%;
+	top: 50%;
+	width: var(--reader-meta-gap);
+	transform: translateY(-50%);
+	text-align: center;
 	color: var(--reader-faint);
 }
 
@@ -1534,10 +1550,15 @@ sub {
 	}
 
 	.articleMeta a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		margin-block: -12px;
+		position: relative;
+		display: inline-block;
+	}
+
+	/* 44px tall to tap, without moving the lines of a wrapped name. */
+	.articleMeta a::after {
+		content: "";
+		position: absolute;
+		inset: min(0px, calc((1.35em - 44px) / 2)) 0;
 	}
 
 	.articleBody {

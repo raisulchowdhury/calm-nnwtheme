@@ -39,7 +39,7 @@ async function loadFixture(page, options = {}) {
 			</nav>
 			<header class="articleHeader" id="readerTop">
 				<div class="articleTitle"><h1><a href="${options.link ?? "#"}">${options.title ?? articleTitle}</a></h1></div>
-				<div class="articleMeta"><span class="feedName">Field Notes</span></div>
+				<div class="articleMeta">${options.meta ?? '<span class="feedName">Field Notes</span>'}</div>
 				<div class="externalLink" hidden></div>
 			</header>
 			<article><div id="bodyContainer" class="articleBody mediumText">${fixtureBody(options)}</div></article>
@@ -2290,4 +2290,83 @@ test("@webkit hides an article's repeated title only when it opens with exactly 
 test("@webkit keeps the title steps under 10 ms on a huge article", async ({ page }) => {
 	const { steps } = await passTimes(page, `<div><div><h2>${articleTitle}</h2>${stressArticle()}</div></div>`);
 	expect(steps.hideRepeatedTitle + steps.curlTitleQuotes).toBeLessThan(10);
+});
+
+// The byline's dots sit between items. An item that starts a new line starts flush
+// with the row, and its dot falls past the edge that the row is clipped to.
+const bylines = {
+	short: ["Ana Whitlock", "Dec 28, 2026", "Field Notes"],
+	"long feed name": ["Ana Whitlock", "Dec 28, 2026", "The Quarterly Review of Small Libraries and Reading Rooms"],
+	"long author": ["Ana Whitlock, Tomas Reyes-Lindqvist, and Four Other Volunteers", "Dec 28, 2026", "Field Notes"],
+	"one long word": ["Ana", "Dec 28, 2026", "smalllibrariesandreadingroomsquarterly.example.com"],
+	"no author": ["", "Dec 28, 2026", "The Quarterly Review of Small Libraries"],
+};
+
+test("@webkit never starts a wrapped byline line with a dot", async ({ page }) => {
+	let wrapped = 0;
+	let inline = 0;
+	for (const dir of ["ltr", "rtl"]) {
+		for (const width of [320, 375, 402, 430, 1280]) {
+			await page.setViewportSize({ width, height: 800 });
+			for (const [name, [author, date, feed]] of Object.entries(bylines)) {
+				const meta = `<span class="byline">${author}</span>\n<span class="metaDate"><a href="#">${date}</a></span>\n<span class="feedName"><a href="#">${feed}</a></span>\n<span class="readingTime">4 min</span>`;
+				await loadFixture(page, { paragraphCount: 2, meta });
+				for (const scale of ["100%", "150%"]) {
+					const seen = await page.evaluate(({ dir, scale }) => {
+						document.documentElement.dir = dir;
+						document.documentElement.style.fontSize = scale;
+						const row = document.querySelector(".articleMeta");
+						const edge = row.getBoundingClientRect();
+						const rtl = dir === "rtl";
+						const items = Array.from(row.children).filter((item) => item.getClientRects().length && item.textContent.trim());
+						const text = items.map((item) => {
+							const range = document.createRange();
+							range.selectNodeContents(item);
+							const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+							const lineTop = Math.min(...rects.map((rect) => rect.top));
+							const line = rects.filter((rect) => rect.top < lineTop + 4);
+							const start = rtl ? edge.right - Math.max(...line.map((rect) => rect.right)) : Math.min(...line.map((rect) => rect.left)) - edge.left;
+							return { start, top: lineTop, bottom: Math.max(...rects.map((rect) => rect.bottom)), box: item.getBoundingClientRect() };
+						});
+						const gap = parseFloat(getComputedStyle(row).columnGap);
+						const dateRange = document.createRange();
+						dateRange.selectNodeContents(row.querySelector(".metaDate a"));
+						return {
+							dateLines: new Set(Array.from(dateRange.getClientRects(), (rect) => Math.round(rect.top))).size,
+							tap: innerWidth > 820 ? 44 : parseFloat(getComputedStyle(row.querySelector(".metaDate a"), "::after").height),
+							clip: getComputedStyle(row).clipPath,
+							gap,
+							items: text.map((item, index) => {
+								const before = text[index - 1];
+								const startsLine = !before || item.top > before.top + 8;
+								const end = before && (rtl ? edge.right - before.box.left : before.box.right - edge.left);
+								return { startsLine: Boolean(before) && startsLine, first: !before, start: item.start, space: before && item.start - end, level: before && item.top - before.top, clear: before && item.top - before.bottom };
+							}),
+							overflow: document.documentElement.scrollWidth - innerWidth,
+						};
+					}, { dir, scale });
+					const where = `${name} @${width} ${dir} ${scale}`;
+					expect.soft(seen.clip, where).toMatch(/^inset\(-\d+px -4px\)$/);
+					expect.soft(seen.gap, `${where}: the dot's middle is outside the clip`).toBeGreaterThan(12);
+					expect.soft(seen.dateLines, `${where}: the date stays on one line`).toBe(1);
+					expect.soft(seen.tap, `${where}: tap target`).toBeGreaterThanOrEqual(43.9);
+					expect.soft(seen.overflow, `${where}: fits`).toBeLessThanOrEqual(0);
+					for (const item of seen.items) {
+						if (item.first) continue;
+						if (item.startsLine) {
+							wrapped += 1;
+							expect.soft(item.clear, `${where}: lines don't touch`).toBeGreaterThan(2);
+							expect.soft(Math.abs(item.start), `${where}: wrapped item flush, got ${item.start}`).toBeLessThan(1);
+						} else {
+							inline += 1;
+							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1.5);
+							expect.soft(Math.abs(item.space - seen.gap), `${where}: room for one dot, got ${item.space}`).toBeLessThan(1);
+						}
+					}
+				}
+			}
+		}
+	}
+	expect(wrapped).toBeGreaterThan(20);
+	expect(inline).toBeGreaterThan(20);
 });

@@ -14,6 +14,7 @@
 - Poems (WordPress's verse block and others) read as article text with their
   line breaks, not as code.
 - A heading that repeats the title at the very start of an article is hidden.
+- When the line under the title wraps, the new line no longer starts with a dot.
 
 ## 1.5.2 - 2026-12-28
 
