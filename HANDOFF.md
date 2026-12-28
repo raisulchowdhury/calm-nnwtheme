@@ -1,16 +1,15 @@
 # Handoff: Calm 1.5.2 (2026-12-28): iPad text, dark bands, fold-outs, Gists
 
-Not released. PR #34 is a draft and waits for Raisul's yes and his pick below.
+Not released. PR #34 is a draft and waits for Raisul's yes to release.
 
 - **iPad text:** 20px at the default system size (`[[font-size]]px * 20 / 17`),
   up from the Mac's 17.5px. The rule is `@media (min-device-width: 744px)`
   inside the iOS `@supports` block, so it holds in Split View and narrow panes
   and never matches an iPhone. Larger text makes articles longer, so the
   section marks appear on a few more of them on iPad.
-- **Dark bands (his pick is open):** NetNewsWire paints black behind its bars
-  and a theme can't draw there. The branch has charcoal with a fade to black
-  at both ends. The other option is a pure black page: replace that rule's
-  `html` and `body` with a black `--reader-bg`.
+- **Dark bands:** NetNewsWire paints black behind its bars and a theme can't
+  draw there. The page stays charcoal and fades to black at both ends. Raisul
+  picked this on 2026-12-28 over a pure black page.
 - **Fold-outs** have one arrow on every device; **Gists** are drawn as code,
   with a link card when the script writes nothing.
 - **Checked** in a Chromium browser through NetNewsWire's page and scripts
@@ -18,6 +17,9 @@ Not released. PR #34 is a draft and waits for Raisul's yes and his pick below.
   (WebKit), `check-vs-default.mjs`, the speed budgets, and anything on a real
   iPhone, iPad or Mac. Run them before merging. Pictures use Charis SIL in
   place of Iowan Old Style, and the bars in the dark pictures are drawn in.
+- **Test copy for a phone:** `CalmTest.nnwtheme` ("Calm Test"), the same files
+  under their own name so it installs beside Calm. It's on the temporary branch
+  `claude/calm-1-5-2-9anpgu`; delete that branch after the release.
 - **GitHub Actions isn't running** on this repo: a run from Dec 11 is still
   queued. Until it does, merging won't publish the release. Check Settings,
   Actions, or publish the release by hand.
