@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>film</title>
+<style>body{margin:0;background:#77756f;display:flex;gap:10px;overflow:hidden}.box{position:relative;overflow:hidden;width:390px;height:844px;background:GROUND;zoom:1.04}iframe{display:block;border:0;width:390px;height:844px}.tip{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(128,124,118,.35);box-shadow:inset 0 0 0 1.5px rgba(128,124,118,.5);opacity:0}</style>
+<body><script src="kit.js"></script><script>
+const HTML=PAGE;
+const ease=(t)=>t*t*(3-2*t);
+// 1 reading, 30 folding, 1 folded, 26 opening another section, 1 there.
+const N=30,M=26,states=[];
+for(let i=0;i<=N;i++)states.push({fold:ease(i/N)});
+while(states.length%3)states.push({fold:1});
+const turn=states.length;
+for(let i=0;i<=M;i++)states.push({open:ease(i/M)});
+while(states.length%3)states.push({open:1});
+const mid=400,rest=300;
+let step=(+location.hash.slice(1)||0)-1,busy=false;
+const boxes=[0,1,2].map(()=>{const b=document.createElement("div");b.className="box";b.innerHTML='<iframe aria-hidden="true"></iframe><i class="tip"></i><i class="tip"></i>';document.body.append(b);return b});
+const tips=(b,on,m,gap)=>{const t=b.querySelectorAll(".tip");[-1,1].forEach((k,i)=>{t[i].style.opacity=on;t[i].style.left=195+k*gap*.35+"px";t[i].style.top=m+k*gap*.47+"px"})};
+const show=async(b,s)=>{const w=b.firstChild.contentWindow;if(!s)return;
+if("fold" in s){const gap=rest*(0.97-s.fold*0.51);
+if(!b.started){b.started=1;await w.eval("go(1650)");w.eval("fire('touchstart',two("+mid+","+rest+"))");}
+w.eval("fire('touchmove',two("+mid+","+(s.fold?gap:rest)+"))");
+const on=s.fold<=0?.0:s.fold>=1?0:Math.min(1,s.fold/.03,(1-s.fold)/.03);tips(b,on,mid,gap);}
+else{if(!b.opened){b.opened=1;w.eval("fire('touchend',two("+mid+",138))");await w.eval("wait(700)");w.eval("document.activeElement.blur()");
+b.mid=await w.eval("(()=>{const r=$$('.calmFold li')[5].querySelector('.calmRowName').getBoundingClientRect();return r.top+r.height/2})()");w.eval("fire('touchstart',two("+b.mid+",150))");}
+const gap=150*(1.04+s.open*.86);if(s.open)w.eval("fire('touchmove',two("+b.mid+","+gap+"))");
+if(s.open>=1){w.eval("fire('touchend',two("+b.mid+","+gap+"))");await w.eval("wait(300)");}
+tips(b,s.open<=0||s.open>=1?0:Math.min(1,s.open/.03,(1-s.open)/.03),b.mid,gap);}
+await w.eval("frame()");await w.eval("frame()");};
+const next=async()=>{if(busy)return;busy=true;step++;await Promise.all(boxes.map((b,i)=>show(b,states[step*3+i])));document.title="step "+step+" of "+states.length/3;busy=false;};
+addEventListener("load",()=>setTimeout(async()=>{boxes.forEach(b=>b.firstChild.srcdoc=HTML);await new Promise(r=>setTimeout(r,1500));boxes.forEach(b=>b.firstChild.contentWindow.eval(KIT));await next();addEventListener("resize",next);},7000));
+</script>

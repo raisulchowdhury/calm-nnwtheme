@@ -265,7 +265,7 @@ test("@webkit opens the outline from the reading time, and a row goes to its sec
 	await page.locator(".calmOpener").click();
 	const outline = page.getByRole("dialog", { name: "Article outline" });
 	await expect(outline).toBeVisible();
-	await expect(outline.locator(".calmRowName")).toHaveText([new RegExp(`^${articleTitle}.*min left$`), "Context", "Method", "Evidence", "Tradeoffs", "Practice", "Thanks"]);
+	await expect(outline.locator(".calmRowName")).toHaveText([articleTitle, "Context", "Method", "Evidence", "Tradeoffs", "Practice", "Thanks"]);
 	await expect(outline.locator("[aria-current]")).toHaveCount(1);
 	await expect.poll(() => page.locator("article").evaluate((node) => node.inert)).toBe(true);
 

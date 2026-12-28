@@ -1,6 +1,9 @@
 <style>
-.trySlider { position: fixed; z-index: 40; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 16px; max-width: 420px; margin: 0 auto; height: 52px; border-radius: 26px; background: var(--reader-popover-bg); box-shadow: var(--reader-popover-shadow); color: var(--reader-muted); font: 500 14px/52px -apple-system, system-ui, sans-serif; text-align: center; touch-action: none; -webkit-user-select: none; user-select: none; }
+/* Room for the slider, so it never covers the title. */
+html::before { content: ""; display: block; height: 60px; }
+.trySlider { position: fixed; z-index: 40; right: 16px; top: calc(10px + env(safe-area-inset-top, 0px)); left: 16px; max-width: 420px; margin: 0 auto; height: 52px; border-radius: 26px; background: var(--reader-popover-bg); box-shadow: var(--reader-popover-shadow); color: var(--reader-muted); font: 500 14px/52px -apple-system, system-ui, sans-serif; text-align: center; touch-action: none; -webkit-user-select: none; user-select: none; }
 .trySlider i { position: absolute; top: 4px; left: 4px; width: 60px; height: 44px; border-radius: 22px; background: var(--reader-heading); }
+.calmFold.isLong .calmFoldInner { padding-top: calc(80px + env(safe-area-inset-top, 0px)); }
 </style>
 <script>
 (function () {
@@ -8,7 +11,9 @@
 	var knob = document.createElement("i");
 	var words = document.createElement("span");
 	bar.className = "trySlider";
-	words.textContent = "Slide to pinch";
+	bar.setAttribute("role", "img");
+	bar.setAttribute("aria-label", "Slide to pinch");
+	words.textContent = "Pinch the page, or slide here";
 	bar.appendChild(knob);
 	bar.appendChild(words);
 	document.documentElement.appendChild(bar);
@@ -33,7 +38,7 @@
 		if (id === null) {
 			var folded = isFolded() ? 1 : 0;
 			if (folded !== share) place(folded, true);
-			words.textContent = folded ? "Slide back to open" : "Slide to pinch";
+			words.textContent = folded ? "Tap a heading, or slide back" : "Pinch the page, or slide here";
 		}
 	};
 	bar.addEventListener("pointerdown", function (event) {

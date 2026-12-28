@@ -1,29 +1,26 @@
 # Handoff: the pinch and the rail (2026-12-28), to ship inside 1.5.2
 
 On `claude/calm-map-next-a1y2dm` only, on top of `claude/calm-next-preview`.
-Raisul picked Fold, then asked for a better pinch and a rail that matches it.
-Three pinches are built and wait for his pick. He plans to release the pinch
-with 1.5.2, but only after he has tested the combined copy and says so.
+Raisul picked the design on 2026-12-28: the text fades, the headings close up,
+and the page ends as a serif title over a sans list, low near the thumb, with
+nothing else on it. He plans to release it with 1.5.2, but only after he has
+tested the combined copy and says so.
 
 - **What and why:** `docs/specs/2026-12-28-reading-map-next.md`.
-- **To try them:** `map-test/index.html`. Its page has a slider that does the
-  pinch with one thumb, and it installs "Calm Fold (test)" beside Calm, with a
-  switch between the three under the title.
-- **Which one ships:** `foldKind()` in the template returns "sections" (Fold),
-  "page" (Whole page) or "lines" (First lines). After the pick, take the other
-  two out, and move the chosen rail style from `railCSS` in
-  `scripts/map-test.mjs` into the stylesheet.
+- **To try it:** `map-test/try.html` opens in Safari, with a slider in case
+  Safari keeps the real pinch. `map-test/index.html` also installs "Calm Pinch
+  (test)" beside Calm.
 - **Rebuild:** `scripts/map-test.mjs` (its header says how). It also writes the
   pictures and `checks.html`, which git ignores.
-- **Checked:** 81 checks in a desktop Chromium with NetNewsWire's scripts and
-  made-up touches, and the repo's Node checks. The rail is checked at five text
-  sizes and four widths, at both the 75-letter column and 1.5.2's.
+- **Checked:** in a desktop Chromium with NetNewsWire's scripts and made-up
+  touches, and the repo's Node checks. The commit says what ran.
 - **Not run:** the Playwright suite (updated, with four tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
-- **Next, after the pick:** a combined test copy on a new branch from the
-  latest 1.5.2 draft (`calm-1.5.2-ipad-text`, 2ae97f7 or later, for its Gist
-  fix). If the four next-version ideas stay out, `headingKey` comes from them:
-  add a small stand-in.
+- **Next, after he tries it:** match the rail's names to the list's face if he
+  wants that, then a combined test copy on a new branch from the latest 1.5.2
+  draft (`calm-1.5.2-ipad-text`, 2ae97f7 or later, for its Gist fix). If the
+  four next-version ideas stay out, `headingKey` comes from them: add a small
+  stand-in.
 - **Before a release:** drop `map-test/`, `scripts/map-test.mjs` and their
   `.gitignore` lines, run the suites on a Mac, write the changelog, and rebuild
   `Calm.nnwtheme.zip`.

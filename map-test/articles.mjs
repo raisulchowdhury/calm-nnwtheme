@@ -47,7 +47,10 @@ const meta = { feed: "Field Notes", byline: "Ana Whitlock" };
 const intro = p("For most of one year I spent the first hour of the day in a public library that was, officially, closed. This is about that hour, the people in it, and why I stopped trying to explain what it was for.");
 export const essay = { ...meta, title: "The Hour Before Opening", html: intro + sections.map(([name, html]) => `<h2>${name}</h2>${html}`).join("") };
 export const plain = { ...meta, title: "The Hour Before Opening", html: intro + sections.map(([, html]) => html).join("") };
-export const long = { ...meta, title: "A Year of Early Mornings, Kept Week by Week", html: intro + Array.from({ length: 30 }, (_, i) => `<h2>Week ${i + 1}: ${sections[i % 7][0].toLowerCase()}</h2>${sections[i % 7][1]}<h3>Notes from week ${i + 1}</h3>${sections[(i + 3) % 7][1]}`).join("") };
+export const long = { ...meta, title: "A Year of Early Mornings, Kept Week by Week", html: intro + Array.from({ length: 30 }, (_, i) => `<h2>Week ${i + 1}: ${sections[i % 7][0][0].toLowerCase() + sections[i % 7][0].slice(1)}</h2>${sections[i % 7][1]}<h3>Notes from week ${i + 1}</h3>${sections[(i + 3) % 7][1]}`).join("") };
+// Few headings, and headings as long as they come.
+export const three = { ...meta, title: "The Hour Before Opening", html: intro + sections.slice(0, 3).map(([name, html]) => `<h2>${name}</h2>${html}${html}`).join("") };
+export const wordy = { ...meta, title: "Everything I Learned from Standing Outside a Closed Bakery at Five in the Morning for a Year", html: intro + sections.map(([name, html], i) => `<h2>${name}${[", and what that means for the rest of us who sleep", " in the first week of a cold and very wet spring", ""][i % 3]}</h2>${html}`).join("") };
 // Linked headings, a repeated title, utility headings, long names, a picture and code.
 export const links = { feed: "", byline: "", title: "", html: `<h2>Subscribe</h2>${intro}` + sections.map(([name, html], i) => `<h${i % 3 === 2 ? 3 : 2}><a href="https://example.com/${i}">${name}${i === 1 ? ", and what it quietly takes away while you sit there" : ""}</a></h${i % 3 === 2 ? 3 : 2}>${html}${i === 3 ? "<pre><code>swift  12\nwren    4\nheron   1</code></pre>" : ""}`).join("") + "<h2>Comments</h2><p>None yet.</p>" };
 // The two articles that tests/theme.spec.mjs counts marks on.

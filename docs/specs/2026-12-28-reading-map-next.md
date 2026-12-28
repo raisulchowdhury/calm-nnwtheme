@@ -2,8 +2,8 @@
 
 Not released. Raisul asked on 2026-12-28 for the dots to be more useful and
 faster, to reach the iPhone, and to use pinch or another gesture. He was shown
-three phone maps the same day and picked **Fold**, then asked to elevate the
-pinch and to align the rail with it. He plans to release them with 1.5.2. None
+several designs the same day and picked this one step by step (below). He also
+asked to align the rail with it. He plans to release them with 1.5.2. None
 of that is a yes to release.
 
 ## What was true before
@@ -37,62 +37,61 @@ From its source (27ea384) and WebKit's, both read on 2026-12-28:
 
 ## The pinch
 
-The first Fold faded the text and let the headings float over it to a list.
-It looked broken halfway and ended as a plain list. Now nothing flies in:
+1. The article's words fade, each held between its two headings, so nothing runs
+   over anything.
+2. The headings close up and travel down to their place. They stay in order and
+   never cross.
+3. On the way each heading changes from the article's serif to the list's sans.
+   Every word is drawn at one place, width and baseline in both faces, so it
+   changes where it stands instead of showing double.
+4. What's left is the title and the list, low enough for a thumb. Where you were
+   is dark, the rest is grey. No lines, numbers, icons or buttons.
 
-1. Each line of text turns into a thin grey line where it stood.
-2. Those lines close up between their headings. Headings stay in order and never
-   cross or overlap.
-3. What's left is the rail's own mark.
+Tap a heading, or spread two fingers over it, to open the article there. Tap the
+empty page to go back to the exact line you left. On an iPad or a Mac there's no
+thumb to reach with, so the list sits in the middle.
 
 It follows the fingers both ways: the same distance apart always draws the same
-picture. What's under the fingers holds still. When they lift, a spring with no
-bounce finishes in about a third of a second. The article is measured once as
-the fingers land, then only scaled and faded, so its scroll height and
-NetNewsWire's saved place are untouched. Touch listeners are passive. Nothing
-runs while you read. Reduced Motion gets a short fade.
-
-Ideas taken, not looks:
-
-- LiquidText's pinch: what you fold away stays as a thin band, sized by how much
-  is hidden.
-- Elision based text zooming (Davis, UBC): anchor on the thing under the
-  pointer, hide in small steps.
-- Paperfold: words that survive the zoom move; nothing is swapped, and it can
-  stop halfway or go back.
-- Apple, Designing Fluid Interfaces (WWDC18): redirect at any moment, no bounce
-  the finger didn't give it.
-- Bringhurst and John D. Berry on contents pages: keep a number close to its
-  title, no dot leaders.
-
-## Three versions
-
-| | Ends as | Because readers |
-| --- | --- | --- |
-| **Fold** | headings, each with one mark as long as its section | step back to choose the next section, and don't want to lose their place |
-| **Whole page** | the article as a small page, dark where the screen is, names beside it; slide to any spot | remember where on the page something was |
-| **First lines** | every paragraph's first line under its heading | skim first lines before they commit |
+picture. When they lift, a spring with no bounce finishes in about a third of a
+second. The article is measured once as the fingers land and never laid out
+again, so its scroll height and NetNewsWire's saved place are untouched. Touch
+listeners are passive. Nothing runs while you read. Reduced Motion gets a short
+fade.
 
 An article without headings is listed by the first words of a paragraph every
 so often. They are the writer's words, so Calm still never invents a section.
+VoiceOver hears the name, how long each section takes, and where you are.
 
-Not picked earlier, and taken out (code in 8b7c3f2): **Marks**, dashes beside
-the scroll bar; **Thumb**, a bar on the way back up.
+### How it was chosen (2026-12-28, Raisul's words)
+
+- Headings floating over the text to a list, then text turning into thin lines:
+  "But still not great", "the folded screen doesn't feel crafted at all".
+- Paper folding like a letter, and sections sliding together like cards: "None of
+  the new ones are minimal or calm". The lesson was that every round had added
+  things. This one only takes away.
+- Text fading while the headings close up: "This is good. I still don't like the
+  screen after pinch".
+- The end screen: a title page, with everything low ("Like 3 more than others"),
+  then "A. Serif title, sans list".
+- Two changes from the picture he picked. Rows are 44 px apart, so a thumb can
+  hit them. The grey is Calm's own muted colour, dark enough to read.
+
+Earlier phone maps, taken out (code in 8b7c3f2): dashes beside the scroll bar,
+and a bar on the way back up.
 
 ## The rail (Mac and iPad): the same map
 
 Same on both: a mark as long as its section; faint behind you, dark where you
 are, grey ahead; your own mark split into read and left; names in the article's
-own face; one number, the time left, beside your section; the same section and
-time at every scroll position; the same way back after a jump; the same curve
+own face; one number, the time left, beside your section; the same section as
+the pinch at every scroll position; the same way back after a jump; the same curve
 and time.
 
 Different on purpose:
 
 - A pointer can ask, so the name under it adds that section's length. A finger
   covers what it asks about.
-- Rail names are regular weight at a small size, bold only where you are. The
-  fold's names are the headings themselves.
+- Rail names are still in the serif. The pinch's list is in the sans.
 - The rail never covers the text on a Mac with room in the margin. In a narrow
   window, or on an iPad, the names open in a panel over it.
 - When the margin can't hold a name and the time, the name wins.
