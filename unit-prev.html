@@ -3012,7 +3012,10 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 							return { start: rtl ? edge.right - first.right : first.left - edge.left, box: item.getBoundingClientRect() };
 						});
 						const gap = parseFloat(getComputedStyle(row).columnGap);
+						const dateRange = document.createRange();
+						dateRange.selectNodeContents(row.querySelector(".metaDate a"));
 						return {
+							dateLines: dateRange.getClientRects().length,
 							clip: getComputedStyle(row).clipPath,
 							gap,
 							items: text.map((item, index) => {
@@ -3027,6 +3030,7 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 					const where = `${name} @${width} ${dir} ${scale}`;
 					expect.soft(seen.clip, where).toMatch(/^inset\(-\d+px -4px\)$/);
 					expect.soft(seen.gap, `${where}: the dot's middle is outside the clip`).toBeGreaterThan(12);
+					expect.soft(seen.dateLines, `${where}: the date stays on one line`).toBe(1);
 					expect.soft(seen.overflow, `${where}: fits`).toBeLessThanOrEqual(0);
 					for (const item of seen.items) {
 						if (item.first) continue;
