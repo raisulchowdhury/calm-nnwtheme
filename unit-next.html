@@ -52,17 +52,17 @@ let cur=null;
 const mk=(soft)=>(v,msg)=>{const C=cur;const j=x=>{try{return x instanceof RegExp?String(x):JSON.stringify(x)?.slice(0,160)}catch{return String(x)}};
  const fail=(m,a,got)=>{const t=(msg?msg+": ":"")+m+" "+a.map(j)+" got "+got;if(soft)C.soft.push(t);else throw Error(t)};
  const build=not=>{const o={};if(v&&v.find&&v.sel){for(const[k,g]of Object.entries(web))o[k]=async(...a)=>{C.n++;const e=performance.now()+2500;for(;;){const x=v.find();if(!!g(x,...a)!==not)return;if(performance.now()>e)return fail((not?"not ":"")+k+" "+v.sel,a,x[0]?.outerHTML?.slice(0,120));await sleep(25)}};o.toHaveScreenshot=async()=>{throw Error("STANDIN: screenshot")}}
-  else for(const[k,g]of Object.entries(val))o[k]=(...a)=>{C.n++;if(!!g(v,...a)===not)fail((not?"not ":"")+k,a,j(v))};return o};
+  else for(const[k,g]of Object.entries(val))o[k]=(...a)=>{C.n++;if(k==="toBeLessThan")C.log.push(+(+v).toFixed(1));if(!!g(v,...a)===not)fail((not?"not ":"")+k,a,j(v))};return o};
  const o=build(false);o.not=build(true);return o};
 const expect=mk(false);expect.soft=mk(true);
 expect.poll=(fn)=>new Proxy({},{get:(_,k)=>async(...a)=>{const e=performance.now()+3000;for(;;){const v=await fn();if(val[k](v,...a))return;if(performance.now()>e)throw Error("poll "+k+" "+JSON.stringify(a)+" got "+JSON.stringify(v));await sleep(30)}}});
 const runAll=async()=>{const out=document.getElementById("out"),q=new URLSearchParams(location.search).get("only");let P=0,F=0,X=0,N=0;const lines=[];
- for(const t of tests){if(q&&!t.n.includes(q))continue;cur={n:0,soft:[]};const o=t.use;const page=mkPage(o);const ctxs=[page];const browser={async newContext(c){return{async newPage(){const p=mkPage(c);ctxs.push(p);return p},async close(){}}}};
+ const rep=+(new URLSearchParams(location.search).get("rep")||1);for(const t of tests.filter(t=>!q||t.n.includes(q)).flatMap(t=>Array(rep).fill(t))){cur={n:0,soft:[],log:[]};const o=t.use;const page=mkPage(o);const ctxs=[page];const browser={async newContext(c){return{async newPage(){const p=mkPage(c);ctxs.push(p);return p},async close(){}}}};
   let err=null;const t0=performance.now();try{await Promise.race([(async()=>{for(const h of hooks)await h({page,browser});await t.f({page,browser,browserName:"chromium"},{project:{name:"chromium"}})})(),sleep(25000).then(()=>{throw Error("timed out")})])}catch(e){err=String(e.message||e)}
   for(const p of ctxs)try{await p.close()}catch{}
   const bad=[...cur.soft,...(err?[err]:[])];N+=cur.n;const x=err&&/^STANDIN/.test(err);if(!bad.length)P++;else if(x)X++;else F++;
   if(bad.length)lines.push((x?"SKIP ":"FAIL ")+t.n+" ["+cur.n+" checks, "+bad.length+" bad] "+bad.slice(0,4).join(" || ").slice(0,700));
-  else if(q)lines.push("PASS "+t.n+" ["+cur.n+" checks]");
+  else if(q)lines.push("PASS "+t.n+" ["+cur.n+" checks] "+cur.log.join(" "));
   document.title=(P+F+X)+"/"+tests.length}
  out.textContent="RESULT passed "+P+", failed "+F+", not runnable here "+X+", checks "+N+"\n"+lines.join("\n");document.title="done"};
 window.__pw={test,expect,runAll};
