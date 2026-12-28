@@ -20,7 +20,7 @@ const articleTitle="T"; const paragraph="A calm reading surface gives the words 
 const f=document.getElementById("f"); let scheme="light",n=0,fails=[];
 const media=(css)=>css.replaceAll("(prefers-color-scheme: dark)",scheme==="dark"?"(min-width: 0px)":"(max-width: 0px)");
 const page={async setViewportSize(s){f.style.width=s.width+"px";f.style.height=s.height+"px"},async emulateMedia(m){if(m.colorScheme)scheme=m.colorScheme},async route(){},
- async setContent(h){await new Promise(r=>{f.onload=r;f.srcdoc=media(h).replace("<head>",'<head><meta http-equiv="Content-Security-Policy" content="script-src \\'unsafe-inline\\'"><style>*{transition:none!important}</style>')});await new Promise(r=>setTimeout(r,60))},
+ async setContent(h){await new Promise(r=>{f.onload=r;f.srcdoc=media(h).replace("<head>",'<head><meta http-equiv="Content-Security-Policy" content="script-src \\'unsafe-inline\\' \\'unsafe-eval\\'"><style>*{transition:none!important}</style>')});await new Promise(r=>setTimeout(r,60))},
  async evaluate(fn){const v=f.contentWindow.eval("("+fn+")()");return JSON.parse(JSON.stringify(await v??null))}};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const expect=(v,m)=>{const c=(ok,w)=>{n++;if(!ok)fails.push(m+": got "+JSON.stringify(v)+" want "+JSON.stringify(w))};return{toBe:w=>c(v===w,w),toEqual:w=>c(eq(v,w),w),toContain:w=>c(String(v).includes(w),w),toBeGreaterThanOrEqual:w=>c(v>=w,w)}};expect.soft=expect;
