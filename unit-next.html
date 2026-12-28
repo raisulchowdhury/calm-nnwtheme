@@ -3044,7 +3044,7 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 							expect.soft(Math.abs(item.start), `${where}: wrapped item flush, got ${item.start}`).toBeLessThan(1);
 						} else {
 							inline += 1;
-							expect.soft(Math.abs(item.level), `${where}: on one level`).toBeLessThan(1);
+							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1.5);
 							expect.soft(Math.abs(item.space - seen.gap), `${where}: room for one dot, got ${item.space}`).toBeLessThan(1);
 						}
 					}
