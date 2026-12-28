@@ -1,0 +1,19 @@
+/* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
+   bars at the top and bottom of an article, and a theme can't draw there. Over
+   Calm's charcoal page that left two black bands with a hard edge. The page is
+   see-through here, so it takes the app's own colour and the edge is gone.
+   --reader-bg matches it for what has to blend into the page: pictures, an
+   opened footnote. The Mac keeps the charcoal. */
+@supports (-webkit-touch-callout: none) {
+	@media screen and (prefers-color-scheme: dark) {
+		:root {
+			--reader-bg: #000000;
+		}
+
+		html,
+		body {
+			background: transparent;
+		}
+	}
+}
+

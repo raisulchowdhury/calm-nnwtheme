@@ -5174,7 +5174,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		.catch(function () {});
 })();
 &lt;/script>
-&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure><figure style="color-scheme:dark"><figcaption>Charcoal page with a fade, top</figcaption><div class="box" style="width:402px;height:874px;background:#000"><iframe scrolling="yes" data-js="" data-y="0" style="width:402px;height:758px;margin-top:116px" srcdoc="&lt;html dir=&quot;auto&quot;>&lt;head>&lt;meta charset=&quot;utf-8&quot;>&lt;script>window.webkit={messageHandlers:new Proxy({},{get:()=>({postMessage(){}})})};const nnwGetFeedInfoLabel=&quot;&quot;;const _m=window.matchMedia.bind(window);window.matchMedia=q=>_m(/fine|hover/.test(q)?&quot;(max-width: 1px)&quot;:q);&lt;/script>&lt;script>// Here we are making iframes responsive.  Particularly useful for inline Youtube videos.
+&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure><figure style="color-scheme:dark"><figcaption>Charcoal with a fade, top</figcaption><div class="box" style="width:402px;height:874px;background:#000"><iframe scrolling="yes" data-js="" data-y="0" style="width:402px;height:758px;margin-top:116px" srcdoc="&lt;html dir=&quot;auto&quot;>&lt;head>&lt;meta charset=&quot;utf-8&quot;>&lt;script>window.webkit={messageHandlers:new Proxy({},{get:()=>({postMessage(){}})})};const nnwGetFeedInfoLabel=&quot;&quot;;const _m=window.matchMedia.bind(window);window.matchMedia=q=>_m(/fine|hover/.test(q)?&quot;(max-width: 1px)&quot;:q);&lt;/script>&lt;script>// Here we are making iframes responsive.  Particularly useful for inline Youtube videos.
 function wrapFrames() {
 	document.querySelectorAll(&quot;iframe&quot;).forEach(element => {
 		if (getComputedStyle(element).display === &quot;none&quot;) {
@@ -7823,8 +7823,11 @@ sub {
 }
 
 /* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
-   bars. The page keeps Calm's charcoal and melts into that black at its top and
-   bottom edge, so there is no hard line. */
+   bars at the top and bottom of an article, and a theme can't draw there. Over
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
 @supports (display: block) {
 	@media screen and (min-width: 1px) {
 		html {
@@ -10527,7 +10530,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		.catch(function () {});
 })();
 &lt;/script>
-&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure><figure style="color-scheme:dark"><figcaption>Charcoal page with a fade, end</figcaption><div class="box" style="width:402px;height:874px;background:#000"><iframe scrolling="yes" data-js="" data-y="end" style="width:402px;height:788px;" srcdoc="&lt;html dir=&quot;auto&quot;>&lt;head>&lt;meta charset=&quot;utf-8&quot;>&lt;script>window.webkit={messageHandlers:new Proxy({},{get:()=>({postMessage(){}})})};const nnwGetFeedInfoLabel=&quot;&quot;;const _m=window.matchMedia.bind(window);window.matchMedia=q=>_m(/fine|hover/.test(q)?&quot;(max-width: 1px)&quot;:q);&lt;/script>&lt;script>// Here we are making iframes responsive.  Particularly useful for inline Youtube videos.
+&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure><figure style="color-scheme:dark"><figcaption>Charcoal with a fade, end</figcaption><div class="box" style="width:402px;height:874px;background:#000"><iframe scrolling="yes" data-js="" data-y="end" style="width:402px;height:788px;" srcdoc="&lt;html dir=&quot;auto&quot;>&lt;head>&lt;meta charset=&quot;utf-8&quot;>&lt;script>window.webkit={messageHandlers:new Proxy({},{get:()=>({postMessage(){}})})};const nnwGetFeedInfoLabel=&quot;&quot;;const _m=window.matchMedia.bind(window);window.matchMedia=q=>_m(/fine|hover/.test(q)?&quot;(max-width: 1px)&quot;:q);&lt;/script>&lt;script>// Here we are making iframes responsive.  Particularly useful for inline Youtube videos.
 function wrapFrames() {
 	document.querySelectorAll(&quot;iframe&quot;).forEach(element => {
 		if (getComputedStyle(element).display === &quot;none&quot;) {
@@ -13176,8 +13179,11 @@ sub {
 }
 
 /* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
-   bars. The page keeps Calm's charcoal and melts into that black at its top and
-   bottom edge, so there is no hard line. */
+   bars at the top and bottom of an article, and a theme can't draw there. Over
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
 @supports (display: block) {
 	@media screen and (min-width: 1px) {
 		html {
@@ -15880,7 +15886,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		.catch(function () {});
 })();
 &lt;/script>
-&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure><figure style="color-scheme:dark"><figcaption>Charcoal page with a fade, short article</figcaption><div class="box" style="width:402px;height:874px;background:#000"><iframe scrolling="yes" data-js="" data-y="0" style="width:402px;height:758px;margin-top:116px" srcdoc="&lt;html dir=&quot;auto&quot;>&lt;head>&lt;meta charset=&quot;utf-8&quot;>&lt;script>window.webkit={messageHandlers:new Proxy({},{get:()=>({postMessage(){}})})};const nnwGetFeedInfoLabel=&quot;&quot;;const _m=window.matchMedia.bind(window);window.matchMedia=q=>_m(/fine|hover/.test(q)?&quot;(max-width: 1px)&quot;:q);&lt;/script>&lt;script>// Here we are making iframes responsive.  Particularly useful for inline Youtube videos.
+&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure><figure style="color-scheme:dark"><figcaption>Charcoal with a fade, short article</figcaption><div class="box" style="width:402px;height:874px;background:#000"><iframe scrolling="yes" data-js="" data-y="0" style="width:402px;height:672px;margin-top:116px" srcdoc="&lt;html dir=&quot;auto&quot;>&lt;head>&lt;meta charset=&quot;utf-8&quot;>&lt;script>window.webkit={messageHandlers:new Proxy({},{get:()=>({postMessage(){}})})};const nnwGetFeedInfoLabel=&quot;&quot;;const _m=window.matchMedia.bind(window);window.matchMedia=q=>_m(/fine|hover/.test(q)?&quot;(max-width: 1px)&quot;:q);&lt;/script>&lt;script>// Here we are making iframes responsive.  Particularly useful for inline Youtube videos.
 function wrapFrames() {
 	document.querySelectorAll(&quot;iframe&quot;).forEach(element => {
 		if (getComputedStyle(element).display === &quot;none&quot;) {
@@ -18529,8 +18535,11 @@ sub {
 }
 
 /* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
-   bars. The page keeps Calm's charcoal and melts into that black at its top and
-   bottom edge, so there is no hard line. */
+   bars at the top and bottom of an article, and a theme can't draw there. Over
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
 @supports (display: block) {
 	@media screen and (min-width: 1px) {
 		html {
@@ -21233,4 +21242,4 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		.catch(function () {});
 })();
 &lt;/script>
-&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure></main><pre id="m"></pre><script>addEventListener("load",()=>setTimeout(()=>{const o=[];document.querySelectorAll("iframe").forEach((f,i)=>{const w=f.contentWindow,d=w.document;try{const r=w.eval("(()=>{"+(f.dataset.js||"")+"})()");if(r!==undefined)o.push(i+": "+JSON.stringify(r))}catch(e){o.push(i+": ERR "+e)}w.scrollTo(0,f.dataset.y==="end"?1e6:+f.dataset.y)});document.title="ready "+o.join(" | ").slice(0,180);document.getElementById("m").textContent=o.join("\n")},900))</script>
+&lt;/body>&lt;/html>"></iframe><div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div></div></figure></main><pre id="m"></pre><script>addEventListener("load",()=>setTimeout(()=>{const o=[];document.querySelectorAll("iframe").forEach((f,i)=>{const w=f.contentWindow,d=w.document;try{const r=w.eval("(()=>{"+(f.dataset.js||"")+"})()");if(r!==undefined)o.push(i+": "+JSON.stringify(r))}catch(e){o.push(i+": ERR "+e)}w.scrollTo({top:f.dataset.y==="end"?1e6:+f.dataset.y,behavior:"instant"})});document.title="ready "+o.join(" | ").slice(0,180);document.getElementById("m").textContent=o.join("\n")},900))</script>

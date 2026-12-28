@@ -7,7 +7,7 @@ import { sheets, checks } from "./sheets.mjs";
 const S = process.env.NNW, OUT = process.env.OUT; mkdirSync(OUT, { recursive: true });
 const R = (f) => readFileSync(`${S}/${f}`, "utf8"), AR = "Shared/Article Rendering";
 const core = R(`${AR}/core.css`);
-const themes = { before: process.env.BEFORE, after: process.env.AFTER, fade: "/home/claude/fade/Calm.nnwtheme" };
+const themes = { before: process.env.BEFORE, after: process.env.AFTER, black: "/home/claude/black/Calm.nnwtheme" };
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const font = ["400-normal", "700-normal", "400-italic", "700-italic"].map((v) => { const [w, st] = v.split("-"); return `@font-face{font-family:"Iowan Old Style";font-weight:${w};font-style:${st};src:url("charis-sil-latin-${v}.woff2")}`; }).join("\n");
 export function page(s, which) {
@@ -26,13 +26,13 @@ export function page(s, which) {
 }
 const frame = (p) => {
 	const html = page(p, p.which), h = p.h, dark = p.dark ? "dark" : "light";
-	const f = `<iframe scrolling="yes" data-js="${esc(p.js || "")}" data-y="${p.y ?? 0}" style="width:${p.w}px;height:${p.band ? (p.at === "end" ? h - 86 : h - 116) : h}px;${p.band && p.at !== "end" ? "margin-top:116px" : ""}" srcdoc="${esc(html)}"></iframe>`;
+	const f = `<iframe scrolling="yes" data-js="${esc(p.js || "")}" data-y="${p.y ?? 0}" style="width:${p.w}px;height:${p.band ? (p.at === "end" ? h - 86 : p.at === "short" ? h - 202 : h - 116) : h}px;${p.band && p.at !== "end" ? "margin-top:116px" : ""}" srcdoc="${esc(html)}"></iframe>`;
 	const bars = p.band ? `<div class="bar" style="top:58px;left:16px;width:44px"></div><div class="bar" style="top:58px;right:16px;width:100px"></div><div class="bar" style="bottom:30px;left:28px;width:110px"></div><div class="bar" style="bottom:30px;left:178px;width:46px"></div><div class="bar" style="bottom:30px;right:28px;width:108px"></div>` : "";
 	return `<figure style="color-scheme:${dark}"><figcaption>${esc(p.label)}</figcaption><div class="box" style="width:${p.w}px;height:${h}px;background:${p.dark ? "#000" : "#fff"}">${f}${bars}</div></figure>`;
 };
 for (const s of sheets) {
 	const z = s.zoom || 1;
-	writeFileSync(`${OUT}/${s.id}.html`, `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${s.id}</title><style>html{background:#77756f}body{margin:0;zoom:${z}}main{display:flex;gap:${24 / z}px;padding:${14 / z}px ${20 / z}px;width:max-content}figure{margin:0}figcaption{font:600 ${17 / z}px/1.2 system-ui,sans-serif;color:#fff;margin:0 0 ${10 / z}px;height:${20 / z}px}.box{position:relative;overflow:hidden;border-radius:${s.sheetRadius ?? 6}px}iframe{display:block;border:0}.bar{position:absolute;height:44px;border-radius:22px;background:#1d1d1d;border:.5px solid #333}pre{display:none}</style><main>${s.panes.map((p) => frame({ ...s.base, ...p })).join("")}</main><pre id="m"></pre><script>addEventListener("load",()=>setTimeout(()=>{const o=[];document.querySelectorAll("iframe").forEach((f,i)=>{const w=f.contentWindow,d=w.document;try{const r=w.eval("(()=>{"+(f.dataset.js||"")+"})()");if(r!==undefined)o.push(i+": "+JSON.stringify(r))}catch(e){o.push(i+": ERR "+e)}w.scrollTo(0,f.dataset.y==="end"?1e6:+f.dataset.y)});document.title="ready "+o.join(" | ").slice(0,180);document.getElementById("m").textContent=o.join("\\n")},900))</script>`);
+	writeFileSync(`${OUT}/${s.id}.html`, `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${s.id}</title><style>html{background:#77756f}body{margin:0;zoom:${z}}main{display:flex;gap:${24 / z}px;padding:${14 / z}px ${20 / z}px;width:max-content}figure{margin:0}figcaption{font:600 ${17 / z}px/1.2 system-ui,sans-serif;color:#fff;margin:0 0 ${10 / z}px;height:${20 / z}px}.box{position:relative;overflow:hidden;border-radius:${s.sheetRadius ?? 6}px}iframe{display:block;border:0}.bar{position:absolute;height:44px;border-radius:22px;background:#1d1d1d;border:.5px solid #333}pre{display:none}</style><main>${s.panes.map((p) => frame({ ...s.base, ...p })).join("")}</main><pre id="m"></pre><script>addEventListener("load",()=>setTimeout(()=>{const o=[];document.querySelectorAll("iframe").forEach((f,i)=>{const w=f.contentWindow,d=w.document;try{const r=w.eval("(()=>{"+(f.dataset.js||"")+"})()");if(r!==undefined)o.push(i+": "+JSON.stringify(r))}catch(e){o.push(i+": ERR "+e)}w.scrollTo({top:f.dataset.y==="end"?1e6:+f.dataset.y,behavior:"instant"})});document.title="ready "+o.join(" | ").slice(0,180);document.getElementById("m").textContent=o.join("\\n")},900))</script>`);
 }
 // Checks: small pages measured by the page itself.
 const docs = checks.map((c) => ({ ...c, html: page(c, c.which || "after") }));

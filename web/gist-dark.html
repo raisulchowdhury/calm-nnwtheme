@@ -7873,17 +7873,20 @@ sub {
 
 /* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
    bars at the top and bottom of an article, and a theme can't draw there. Over
-   Calm's charcoal page that left two black bands with a hard edge. The page is
-   see-through here, so it takes the app's own colour and the edge is gone.
-   --reader-bg matches it for what has to blend into the page: pictures, an
-   opened footnote. The Mac keeps the charcoal. */
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
 @supports (display: block) {
 	@media screen and (min-width: 1px) {
-		:root {
-			--reader-bg: #000000;
+		html {
+			min-height: 100%;
+			background:
+				linear-gradient(#000000, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 70%, transparent) top / 100% 96px no-repeat,
+				linear-gradient(transparent, rgba(0, 0, 0, 0.18) 30%, rgba(0, 0, 0, 0.55) 65%, #000000) bottom / 100% 96px no-repeat,
+				var(--reader-bg);
 		}
 
-		html,
 		body {
 			background: transparent;
 		}
@@ -13275,17 +13278,20 @@ sub {
 
 /* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
    bars at the top and bottom of an article, and a theme can't draw there. Over
-   Calm's charcoal page that left two black bands with a hard edge. The page is
-   see-through here, so it takes the app's own colour and the edge is gone.
-   --reader-bg matches it for what has to blend into the page: pictures, an
-   opened footnote. The Mac keeps the charcoal. */
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
 @supports (display: block) {
 	@media screen and (min-width: 1px) {
-		:root {
-			--reader-bg: #000000;
+		html {
+			min-height: 100%;
+			background:
+				linear-gradient(#000000, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 70%, transparent) top / 100% 96px no-repeat,
+				linear-gradient(transparent, rgba(0, 0, 0, 0.18) 30%, rgba(0, 0, 0, 0.55) 65%, #000000) bottom / 100% 96px no-repeat,
+				var(--reader-bg);
 		}
 
-		html,
 		body {
 			background: transparent;
 		}
@@ -15978,4 +15984,4 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		.catch(function () {});
 })();
 &lt;/script>
-&lt;/body>&lt;/html>"></iframe></div></figure></main><pre id="m"></pre><script>addEventListener("load",()=>setTimeout(()=>{const o=[];document.querySelectorAll("iframe").forEach((f,i)=>{const w=f.contentWindow,d=w.document;try{const r=w.eval("(()=>{"+(f.dataset.js||"")+"})()");if(r!==undefined)o.push(i+": "+JSON.stringify(r))}catch(e){o.push(i+": ERR "+e)}w.scrollTo(0,f.dataset.y==="end"?1e6:+f.dataset.y)});document.title="ready "+o.join(" | ").slice(0,180);document.getElementById("m").textContent=o.join("\n")},900))</script>
+&lt;/body>&lt;/html>"></iframe></div></figure></main><pre id="m"></pre><script>addEventListener("load",()=>setTimeout(()=>{const o=[];document.querySelectorAll("iframe").forEach((f,i)=>{const w=f.contentWindow,d=w.document;try{const r=w.eval("(()=>{"+(f.dataset.js||"")+"})()");if(r!==undefined)o.push(i+": "+JSON.stringify(r))}catch(e){o.push(i+": ERR "+e)}w.scrollTo({top:f.dataset.y==="end"?1e6:+f.dataset.y,behavior:"instant"})});document.title="ready "+o.join(" | ").slice(0,180);document.getElementById("m").textContent=o.join("\n")},900))</script>
