@@ -1,0 +1,5039 @@
+<html dir="auto"><head><meta charset="utf-8"><title>Probe</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><script>window.webkit={messageHandlers:new Proxy({},{get:()=>({postMessage(){}})})}</script><script>// Here we are making iframes responsive.  Particularly useful for inline Youtube videos.
+function wrapFrames() {
+	document.querySelectorAll("iframe").forEach(element => {
+		if (getComputedStyle(element).display === "none") {
+			return;
+		}
+		if (parseInt(element.height) > 0) {
+			preserveAspectRatioOfFixedSizeFrame(element);
+			return;
+		}
+		var wrapper = document.createElement("div");
+		wrapper.classList.add("iframeWrap");
+		element.parentNode.insertBefore(wrapper, element);
+		wrapper.appendChild(element);
+	});
+}
+
+// Optimole lazy-loading leaves src as about:blank, with the real URL in data-opt-src.
+// <https://github.com/Ranchero-Software/NetNewsWire/issues/5545>
+function loadLazyIframes() {
+	document.querySelectorAll("iframe[data-opt-src]").forEach(element => {
+		const src = element.getAttribute("src");
+		const lazySrc = element.getAttribute("data-opt-src");
+		if ((!src || src === "about:blank") && /^https?:\/\//i.test(lazySrc)) {
+			element.src = lazySrc;
+		}
+	});
+}
+
+// The stylesheet clamps iframes to the article width with max-width: 100%,
+// which leaves an attribute-sized iframe with its full height — distorted,
+// and a huge blank box when the embed fails to load. Let the height follow
+// the width instead.
+function preserveAspectRatioOfFixedSizeFrame(element) {
+	const numeric = /^[1-9]\d*$/;
+	const width = element.getAttribute("width");
+	const height = element.getAttribute("height");
+	if (!numeric.test(width) || !numeric.test(height) || element.style.height) {
+		return;
+	}
+	element.style.aspectRatio = width + " / " + height;
+	element.style.height = "auto";
+}
+
+// Strip out color and font styling
+
+function stripStylesFromElement(element, propertiesToStrip) {
+	for (name of propertiesToStrip) {
+		element.style.removeProperty(name);
+	}
+}
+
+// Strip inline styles that could harm readability.
+function stripStyles() {
+	document.getElementsByTagName("body")[0].querySelectorAll("style, link[rel=stylesheet]").forEach(element => element.remove());
+	// Removing "background" and "font" will also remove properties that would be reflected in them, e.g., "background-color" and "font-family"
+	// The stylesheet forces images to height: auto, so an author aspect-ratio box can't be filled by its image — content after the box overlaps the overflowing image.
+	// Iframes keep their aspect-ratio: without it an iframe with no pixel height collapses to the default 150px.
+	// An image's transform, such as a scale meant for a cropping frame in the site's stylesheet, makes it spill over neighboring content.
+	document.getElementsByTagName("body")[0].querySelectorAll("[style]").forEach(element => {
+		const isIframe = element.tagName === "IFRAME";
+		stripStylesFromElement(element, isIframe ? ["color", "background", "font", "max-width", "max-height", "position"] : ["color", "background", "font", "max-width", "max-height", "position", "aspect-ratio"]);
+		if (element.tagName === "IMG") {
+			stripStylesFromElement(element, ["transform"]);
+		}
+	});
+}
+
+// Constrain the height of iframes whose heights are defined relative to the document body to be at most
+// 50% of the viewport width.
+function constrainBodyRelativeIframes() {
+	let iframes = document.getElementsByTagName("iframe");
+
+	for (iframe of iframes) {
+		// The article body container is positioned, so it — not document.body —
+		// is the offsetParent for iframes with no positioned ancestor in the content.
+		const offsetParent = iframe.offsetParent;
+		if (offsetParent === document.body || (offsetParent && (offsetParent.classList.contains("articleBody") || offsetParent.classList.contains("article-body")))) {
+			let heightAttribute = iframe.style.height;
+
+			if (/%|vw|vh$/i.test(heightAttribute)) {
+				iframe.classList.add("nnw-constrained");
+			}
+		}
+	}
+}
+
+// An image served from the timeline’s copy falls back to its original URL when the copy can’t be loaded.
+// Registered at document start, and capturing, since error events don’t bubble.
+document.addEventListener("error", event => {
+	const element = event.target;
+	if (element instanceof HTMLImageElement && element.hasAttribute("data-nnw-src")) {
+		const originalSrc = element.getAttribute("data-nnw-src");
+		element.removeAttribute("data-nnw-src");
+		element.src = originalSrc;
+	}
+}, true);
+
+// Convert all Feedbin proxy images to be used as src, otherwise change image locations to be absolute if not already
+function convertImgSrc() {
+	document.querySelectorAll("img").forEach(element => {
+		if (element.hasAttribute("data-canonical-src")) {
+			element.src = element.getAttribute("data-canonical-src")
+		} else if (!element.hasAttribute("data-nnw-src") && !/^[a-z]+\:\/\//i.test(element.src)) {
+			element.src = new URL(element.src, document.baseURI).href;
+		}
+	});
+}
+
+// WordPress adds sizes="auto, …" to lazy-loaded images. WebKit’s built-in stylesheet gives such images
+// contain: size !important with a 300×150 intrinsic size, which our stylesheet can’t override —
+// the image fills the column width but is only 150px tall.
+function removeAutoSizes() {
+	document.querySelectorAll("img[sizes]").forEach(element => {
+		const sizes = element.getAttribute("sizes").replace(/^\s*auto\s*(,\s*)?/i, "");
+		if (sizes.length === 0) {
+			element.removeAttribute("sizes");
+		} else {
+			element.setAttribute("sizes", sizes);
+		}
+	});
+}
+
+// Wrap tables in an overflow-x: auto; div
+function wrapTables() {
+	var tables = document.querySelectorAll("div.articleBody table");
+
+	for (table of tables) {
+		var wrapper = document.createElement("div");
+		wrapper.className = "nnw-overflow";
+		table.parentNode.insertBefore(wrapper, table);
+		wrapper.appendChild(table);
+
+		// A negative side margin — usually from the site's own page layout —
+		// would put part of the table where the wrapper can't scroll to it.
+		if (parseFloat(getComputedStyle(table).marginLeft) < 0) {
+			table.style.marginLeft = "0";
+		}
+		if (parseFloat(getComputedStyle(table).marginRight) < 0) {
+			table.style.marginRight = "0";
+		}
+	}
+}
+
+// Add the playsinline attribute to any HTML5 videos that don"t have it.
+// Without this attribute videos may autoplay and take over the whole screen
+// on an iphone when viewing an article.
+function inlineVideos() {
+	document.querySelectorAll("video").forEach(element => {
+		element.setAttribute("playsinline", true);
+		if (!element.classList.contains("nnwAnimatedGIF")) {
+			element.setAttribute("controls", true);
+			element.removeAttribute("autoplay");
+		}
+	});
+}
+
+// Remove some children (currently just spans) from pre elements to work around a strange clipping issue
+var ElementUnwrapper = {
+	unwrapSelector: "span",
+	unwrapElement: function (element) {
+		var parent = element.parentNode;
+		var children = Array.from(element.childNodes);
+
+		for (child of children) {
+			parent.insertBefore(child, element);
+		}
+
+		parent.removeChild(element);
+	},
+	// `elements` can be a selector string, an element, or a list of elements
+	unwrapAppropriateChildren: function (elements) {
+		if (typeof elements[Symbol.iterator] !== 'function')
+			elements = [elements];
+		else if (typeof elements === "string")
+			elements = document.querySelectorAll(elements);
+
+		for (element of elements) {
+			for (unwrap of element.querySelectorAll(this.unwrapSelector)) {
+				this.unwrapElement(unwrap);
+			}
+
+			element.normalize()
+		}
+	}
+};
+
+function flattenPreElements() {
+	ElementUnwrapper.unwrapAppropriateChildren("div.articleBody td > pre");
+}
+
+function reloadArticleImage(imageSrc) {
+	var image = document.getElementById("nnwImageIcon");
+	image.src = imageSrc + "?" + new Date().getTime();
+}
+
+function stopMediaPlayback() {
+	document.querySelectorAll("iframe").forEach(element => {
+		var iframeSrc = element.src;
+		element.src = iframeSrc;
+	});
+
+	// We pause all videos that have controls.  Video without controls shouldn't
+	// have sound and are actually converted gifs.  Basically if the user can't
+	// start the video again, don't stop it.
+	document.querySelectorAll("video, audio").forEach(element => {
+		if (element.hasAttribute("controls")) {
+			element.pause();
+		}
+	});
+}
+
+// The element at the top of the viewport, how far through it the viewport top is,
+// and any remaining distance. A scroll offset alone means nothing once the article
+// reflows at a different width.
+let scrollAnchorElement = null;
+let scrollAnchorFraction = 0;
+let scrollAnchorOffset = 0;
+
+const scrollAnchorSampleSpacing = 16;
+
+// False for a container hit in the gap between blocks: it has element children
+// and only whitespace text of its own.
+function isScrollAnchorCandidate(element) {
+	if (element.children.length === 0) {
+		return true;
+	}
+	for (const node of element.childNodes) {
+		if (node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== "") {
+			return true;
+		}
+	}
+	return false;
+}
+
+function findScrollAnchorElement() {
+	const x = window.innerWidth / 2;
+	const maximumSampleDepth = window.innerHeight / 4;
+	let firstHit = null;
+	for (let y = 1; y <= maximumSampleDepth; y += scrollAnchorSampleSpacing) {
+		const element = document.elementFromPoint(x, y);
+		if (!element) {
+			continue;
+		}
+		if (isScrollAnchorCandidate(element)) {
+			return element;
+		}
+		if (!firstHit) {
+			firstHit = element;
+		}
+	}
+	return firstHit;
+}
+
+function recordScrollAnchor() {
+	scrollAnchorElement = findScrollAnchorElement();
+	if (!scrollAnchorElement) {
+		return;
+	}
+	const rect = scrollAnchorElement.getBoundingClientRect();
+	scrollAnchorFraction = rect.height > 0 ? Math.min(Math.max(-rect.top / rect.height, 0), 1) : 0;
+	scrollAnchorOffset = -(rect.top + scrollAnchorFraction * rect.height);
+}
+
+// Scrolls back to the same place in the recorded element after a reflow.
+function restoreScrollAnchor() {
+	if (!scrollAnchorElement || !scrollAnchorElement.isConnected) {
+		return;
+	}
+	const rect = scrollAnchorElement.getBoundingClientRect();
+	window.scrollTo(0, window.scrollY + rect.top + scrollAnchorFraction * rect.height + scrollAnchorOffset);
+}
+
+function error() {
+	document.body.innerHTML = "error";
+}
+
+// Takes into account absoluting of URLs.
+function isLocalFootnote(target) {
+	return (target.hash.startsWith("#fn") || target.hash.startsWith("#footnote")) && target.href.indexOf(document.baseURI) === 0;
+}
+
+function styleLocalFootnotes() {
+	// Multimarkdown-style: <sup><a href="#fn…">. Substack-style: a bare
+	// <a id="footnote-anchor-N" href="#footnote-N"> with no <sup> wrapper.
+	for (elem of document.querySelectorAll("sup > a[href*='#fn'], sup > div > a[href*='#fn'], a[id^='footnote-anchor-']")) {
+		if (isLocalFootnote(elem)) {
+			elem.classList.add("footnote");
+		}
+	}
+}
+
+// convert <img alt="📰" src="[...]" class="wp-smiley"> to a text node containing 📰
+// Tailwind size classes like w-[22px] and h-[22px] encode an SVG icon's intended size.
+// The site stylesheet that implements them is stripped, so apply the sizes directly —
+// otherwise an SVG with no width and height renders at full column width.
+function sizeTailwindSVGs() {
+	document.querySelectorAll("div.articleBody svg").forEach(svg => {
+		const classAttribute = svg.getAttribute("class") || "";
+		const width = classAttribute.match(/(?:^|\s)w-\[([\d.]+(?:px|em|rem))\]/);
+		if (width) {
+			svg.style.width = width[1];
+		}
+		const height = classAttribute.match(/(?:^|\s)h-\[([\d.]+(?:px|em|rem))\]/);
+		if (height) {
+			svg.style.height = height[1];
+		}
+	});
+}
+
+// An SVG in a link or button with no width or height is almost always an icon. Without the site's
+// stylesheet it would render at full column width, so size it like text.
+function sizeIconSVGs() {
+	document.querySelectorAll(":is(.articleBody, .article-body) :is(a, button) svg").forEach(svg => {
+		if (svg.hasAttribute("width") || svg.hasAttribute("height") || svg.style.width || svg.style.height || svg.closest(".twemoji")) {
+			return;
+		}
+		svg.classList.add("nnw-icon");
+	});
+}
+
+function removeWpSmiley() {
+	for (const img of document.querySelectorAll("img.wp-smiley[alt]")) {
+		 img.parentNode.replaceChild(document.createTextNode(img.alt), img);
+	}
+}
+
+// <https://github.com/Ranchero-Software/NetNewsWire/issues/3501>
+function removeInstapaperIgnoreElements() {
+	document.querySelectorAll(".instapaper_ignore").forEach(element => element.remove());
+}
+
+function processPage() {
+	// stripStyles must run first — wrapFrames sets aspect-ratio on fixed-size iframes, which stripStyles would remove.
+	stripStyles();
+	loadLazyIframes();
+	wrapFrames();
+	wrapTables();
+	inlineVideos();
+	sizeTailwindSVGs();
+	sizeIconSVGs();
+	constrainBodyRelativeIframes();
+	removeAutoSizes();
+	convertImgSrc();
+	flattenPreElements();
+	styleLocalFootnotes();
+	removeWpSmiley()
+	removeInstapaperIgnoreElements();
+	postRenderProcessing();
+}
+
+document.addEventListener("DOMContentLoaded", function(event) {
+	processPage();
+})
+</script>
+<script>function scrollDetection() {
+	window.onscroll = function(event) {
+		window.webkit.messageHandlers.windowDidScroll.postMessage(window.scrollY);
+	}
+}
+
+function linkHover() {
+	window.onmouseover = function(event) {
+		var closestAnchor = event.target.closest('a')
+		if (closestAnchor) {
+			window.webkit.messageHandlers.mouseDidEnter.postMessage(closestAnchor.href);
+		}
+	}
+	window.onmouseout = function(event) {
+		var closestAnchor = event.target.closest('a')
+		if (closestAnchor) {
+			window.webkit.messageHandlers.mouseDidExit.postMessage(closestAnchor.href);
+		}
+	}
+}
+
+// The selection as an HTML fragment — links, bold, and so on included.
+function selectedHTML() {
+	var selection = window.getSelection();
+	var container = document.createElement("div");
+	for (var i = 0; i < selection.rangeCount; i++) {
+		container.appendChild(selection.getRangeAt(i).cloneContents());
+	}
+	// Relative URLs would break outside this page.
+	container.querySelectorAll("a[href]").forEach(function(anchor) {
+		anchor.setAttribute("href", anchor.href);
+	});
+	// Images served from the timeline’s copy would break outside this page.
+	container.querySelectorAll("img[data-nnw-src]").forEach(function(image) {
+		image.setAttribute("src", image.getAttribute("data-nnw-src"));
+		image.removeAttribute("data-nnw-src");
+	});
+	// A single-paragraph selection doesn't need its <p> wrapper.
+	if (container.childNodes.length === 1 && container.firstChild.nodeName === "P") {
+		return container.firstChild.innerHTML;
+	}
+	return container.innerHTML;
+}
+
+function postRenderProcessing() {
+	scrollDetection();
+	linkHover();
+}
+</script>
+<script>// @ts-check
+ (function () {
+	/** @param {Node | null} el */
+	const remove = (el) => { if (el) el.parentElement.removeChild(el) };
+
+	const stripPx = (s) => +s.slice(0, -2);
+
+	/** @param {string} tag
+	 * @param {string} cls
+	 * @returns HTMLElement
+	 */
+	function newEl(tag, cls) {
+		const el = document.createElement(tag);
+		el.classList.add(cls);
+		return el;
+	}
+
+	const clsPrefix = "newsfoot-footnote-";
+	const CONTAINER_CLS = `${clsPrefix}container`;
+	const POPOVER_CLS = `${clsPrefix}popover`;
+    const POPOVER_INNER_CLS = `${clsPrefix}popover-inner`;
+    const POPOVER_ARROW_CLS = `${clsPrefix}popover-arrow`;
+	// Slightly longer than the closing fade in core.css.
+	const CLOSE_FALLBACK_MS = 300;
+
+	/**
+	 * @param {string} content
+	 * @returns {HTMLElement}
+	 */
+	function footnoteMarkup(content) {
+		const popover = newEl("div", POPOVER_CLS);
+		const arrow = newEl("div", POPOVER_ARROW_CLS);
+        const inner = newEl("div", POPOVER_INNER_CLS);
+		popover.appendChild(inner);
+		popover.appendChild(arrow);
+		inner.innerHTML = content;
+		return popover;
+	}
+
+	class Footnote {
+		/**
+		 * @param {string} content
+		 * @param {Element} fnref
+		 */
+		constructor(content, fnref) {
+			this.popover = footnoteMarkup(content);
+			this.style = window.getComputedStyle(this.popover);
+			this.fnref = fnref;
+			let container = this.fnref.closest(`.${CONTAINER_CLS}`);
+			container.insertBefore(this.popover, fnref);
+			container.style.zIndex = 1;
+			/** @type {HTMLElement} */
+		    this.arrow = this.popover.querySelector(`.${POPOVER_ARROW_CLS}`);
+			this.reposition();
+  
+			/** @type {(ev:MouseEvent) => void} */
+			this.clickoutHandler = (ev) => {
+				if (!(ev.target instanceof Element)) return;
+				// Keep this popover open for clicks anywhere inside it, including a nested footnote popover.
+				// <https://github.com/Ranchero-Software/NetNewsWire/issues/2372>
+				if (this.popover.contains(ev.target)) return;
+				if (ev.target === this.fnref) {
+				    ev.stopPropagation();
+					ev.preventDefault();
+				}
+				this.cleanup();
+			}
+			document.addEventListener("click", this.clickoutHandler, {capture: true});
+  
+			this.resizeHandler = () => this.reposition();
+			window.addEventListener("resize", this.resizeHandler);
+		}
+  
+		cleanup() {
+			document.removeEventListener("click", this.clickoutHandler, {capture: true});
+			window.removeEventListener("resize", this.resizeHandler);
+
+			const popover = this.popover;
+			const container = this.fnref.closest(`.${CONTAINER_CLS}`);
+			let finished = false;
+			const finish = () => {
+				if (finished) return;
+				finished = true;
+				remove(popover);
+				if (!container.querySelector(`.${POPOVER_CLS}`)) container.style.zIndex = 0;
+			};
+
+			popover.classList.add("is-closing");
+			popover.addEventListener("transitionend", (ev) => {
+				if (ev.target !== popover || ev.propertyName !== "opacity") return;
+				finish();
+			});
+			// A theme can remove or change the fade, so transitionend may never fire.
+			setTimeout(finish, CLOSE_FALLBACK_MS);
+		}
+  
+		reposition() {
+			const refRect = this.fnref.getBoundingClientRect();
+			const containerRect = this.fnref.closest(`.${CONTAINER_CLS}`).getBoundingClientRect();
+			const articleBody = this.fnref.closest(".articleBody");
+			const visibleRect = articleBody ? articleBody.getBoundingClientRect() : document.documentElement.getBoundingClientRect();
+			const maximumWidth = stripPx(this.style.maxWidth);
+			const popoverWidth = Math.min(visibleRect.width, maximumWidth);
+			const refCenter = refRect.left + (refRect.width / 2);
+			const minimumLeft = visibleRect.left;
+			const maximumLeft = visibleRect.right - popoverWidth;
+			const popoverLeft = Math.min(
+				Math.max(refCenter - (popoverWidth / 2), minimumLeft),
+				maximumLeft
+			);
+
+			// Keep the popover inside the visible article column while centering it on the
+			// footnote reference whenever there is enough room.
+			this.popover.style.left = `${popoverLeft - containerRect.left}px`;
+			this.popover.style.width = `${popoverWidth}px`;
+
+			const arrowWidth = this.arrow.getBoundingClientRect().width / Math.SQRT2;
+			const arrowCenter = refCenter - popoverLeft;
+			const insetArrowCenter = Math.min(
+				Math.max(arrowCenter, arrowWidth),
+				popoverWidth - arrowWidth
+			);
+			this.arrow.style.left = `${insetArrowCenter - (arrowWidth / 2) - this.popover.clientLeft}px`;
+		}
+	}
+
+	/** @param {HTMLAnchorElement} a */
+	function installContainer(a) {
+		if (!a.parentElement.matches(`.${CONTAINER_CLS}`)) {
+			const container = newEl("div", CONTAINER_CLS);
+			a.parentElement.insertBefore(container, a);
+			container.appendChild(a);
+		}
+	}
+			
+	function idFromHash(target) {
+		if (!target.hash) return;
+		return decodeURIComponent(target.hash.substring(1));
+	}
+	/**
+	 * @type {{
+	 *   fnref(target:HTMLAnchorElement): string|undefined,
+	 *   content(targetElement:HTMLElement): string
+	 * }[]}
+	 */
+	const footnoteFormats = [
+		{ // Substack: the ref <a id="footnote-anchor-N" href="#footnote-N">
+		  // points at a backlink <a id="footnote-N">N</a> whose note text lives
+		  // in the sibling elements that follow it, not inside the anchor.
+			fnref(target) {
+				if (!target.matches("a[id^='footnote-anchor-']")) return;
+				return idFromHash(target);
+			},
+			content(targetElement) {
+				let html = "";
+				let node = targetElement.nextElementSibling;
+				while (node && !node.matches("a[id^='footnote-']")) {
+					html += node.outerHTML;
+					node = node.nextElementSibling;
+				}
+				return html;
+			}
+		},
+		{ // Multimarkdown
+			fnref(target) {
+				if (!target.matches(".footnote")) return;
+				return idFromHash(target);
+			},
+			content(targetElement) {
+				return targetElement.innerHTML;
+			}
+		}
+	];
+	
+	// Handle clicks on the footnote reference
+	document.addEventListener("click", (ev) => {
+		if (!(ev.target && ev.target instanceof HTMLAnchorElement)) return;
+
+		let targetId = undefined;
+		let format = undefined;
+		for(const f of footnoteFormats) {
+			targetId = f.fnref(ev.target);
+			if (targetId) {
+				format = f;
+				break;
+			}
+		}
+		if (targetId === undefined) return;
+
+		// Only override the default behaviour when we know we can find the
+		// target element
+		const targetElement = document.getElementById(targetId);
+		if (targetElement === null) return;
+
+		ev.preventDefault();
+
+		installContainer(ev.target);
+
+		void new Footnote(format.content(targetElement), ev.target);
+    });
+										   
+	// Handle clicks on the footnote reverse link
+    document.addEventListener("click", (ev) =>
+    {
+	    if (!(ev.target && ev.target instanceof HTMLAnchorElement)) return;
+        if (!ev.target.matches(".footnotes .reversefootnote, .footnotes .footnoteBackLink, .footnotes .footnote-return, .footnotes a[href*='#fn'], .footnotes a[href^='#']")) return;
+		const id = idFromHash(ev.target);
+		if (!id) return;
+		const fnref = document.getElementById(id);
+
+		window.scrollTo({ top: fnref.getBoundingClientRect().top + window.scrollY });
+	    ev.preventDefault();
+	});
+}());
+</script><style>@font-face{font-family:"Iowan Old Style";font-weight:400;font-style:normal;src:url("charis-sil-latin-400-normal.woff2")}
+@font-face{font-family:"Iowan Old Style";font-weight:700;font-style:normal;src:url("charis-sil-latin-700-normal.woff2")}
+@font-face{font-family:"Iowan Old Style";font-weight:400;font-style:italic;src:url("charis-sil-latin-400-italic.woff2")}
+@font-face{font-family:"Iowan Old Style";font-weight:700;font-style:italic;src:url("charis-sil-latin-700-italic.woff2")}@font-face{font-family:"Inter Stand-in";src:local("Inter")}
+/* This makes the leading edge of the article stable.
+   <https://discourse.netnewswire.com/t/account-for-layout-shift-from-macos-scrollbar-in-themes/328>
+*/
+
+html {
+	scrollbar-gutter: stable;
+}
+
+/* Keep absolutely positioned feed content from escaping the body and overlapping the title.
+   (.article-body is the Biblioteca theme's name for .articleBody.) */
+
+.articleBody,
+.article-body {
+	position: relative;
+}
+
+/* Keep inline SVGs with large width and height attributes inside the column. */
+
+.articleBody svg,
+.article-body svg {
+	max-width: 100%;
+}
+
+.articleBody svg[width],
+.article-body svg[width] {
+	height: auto;
+}
+
+/* No gap for an empty title: untitled articles, and feeds whose content includes the title. */
+
+.articleTitle:has(a:empty) {
+	display: none;
+}
+
+pre, code {
+	tab-size: 4;
+}
+
+/* This is the activity indicator (currently iOS only) that is used while image zooming */
+
+.activityIndicatorWrap {
+    position: relative;
+}
+
+.activityIndicator {
+    z-index: 1;
+    width: 64px;
+    height: 64px;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* see removeWpSmiley; this rule is kept in case a wp-smiley is encountered without alt text */
+
+.wp-smiley {
+    height: 1em !important;
+    max-height: 1em !important;
+}
+
+/* Material for MkDocs and Twemoji render emoji and icons in a .twemoji span or img.
+   The inline SVGs have no width or height — without the site's stylesheet
+   they'd render at full column width. */
+
+.twemoji {
+	display: inline-flex;
+	height: 1.125em;
+	vertical-align: text-top;
+}
+
+.twemoji svg {
+	width: 1.125em;
+	max-height: 100%;
+	fill: currentColor;
+}
+
+img.twemoji, img.emoji {
+	height: 1em !important;
+	max-height: 1em !important;
+	width: auto;
+}
+
+/* See sizeIconSVGs in main.js */
+
+svg.nnw-icon {
+	width: auto;
+	height: 1.25em;
+	vertical-align: middle;
+}
+
+/* Primary media: the article’s main video, audio, or image, from the feed */
+
+.nnw-primary-media {
+	margin: 1em 0;
+}
+
+.nnw-primary-image {
+	margin: 1em 0;
+}
+
+.nnw-primary-image img {
+	height: auto;
+}
+
+.nnw-primary-image-caption {
+	margin: 0.5em 0 0;
+	font-size: 0.9em;
+}
+
+/* Enclosures: audio and video players and images after the article body */
+
+.nnw-enclosures {
+	margin-top: 1.5em;
+}
+
+.nnw-enclosure {
+	margin: 1em 0;
+}
+
+.nnw-enclosure audio {
+	width: 100%;
+}
+
+.nnw-enclosure video,
+.nnw-enclosure img {
+	height: auto;
+}
+
+.nnw-enclosure-caption {
+	margin: 0.5em 0 0;
+	font-size: 0.9em;
+}
+
+/* Hide the external link at the bottom of Daring Fireball posts */
+
+.x-netnewswire-hide {
+	display: none;
+}
+ 
+/*Block ads and junk*/
+
+iframe[src*="feedads"],
+iframe[src*="doubleclick"],
+iframe[src*="plusone.google"],
+iframe[src*="slashdot-it.pl"] {
+	display: none !important;
+}
+
+a[href*=".ads."],
+a[href*="feedads"],
+a[href*="doubleclick"],
+a[href*="//ads."],
+a[href*="api.tweetmeme"],
+a[href*="delicious.com/post?"],
+a[href*="digg.com/submit?"],
+a[href*="google.com/bookmarks/mark?"],
+a[href*="posterous.com/share?"],
+a[href*="tumblr.com/share?"],
+a[href*="linkedin.com/shareArticle?"],
+a[href*="facebook.com/share.php?"],
+a[href*="http://twitter.com/home?"],
+a[href*="twitter.com/intent/"],
+a[href*="//x.com/intent/"],
+a[href*="facebook.com/sharer"],
+a[href*="addtoany.com/share_save"] {
+	display: none !important;
+}
+
+img[src*=".ads."],
+img[src*="//ads."],
+img[src*="doubleclick"],
+img[src*="feedads"],
+img[src*="feedburner"],
+img[src*="feedblitz"],
+img[src*="share-buttons"],
+img[src*="/img/social/"] {
+	display: none !important;
+}
+
+.social_items,
+.social-icons {
+	display: none !important;
+}
+
+/* Mailchimp newsletters end with a follow-our-socials icon wall */
+
+.mcnFollowBlock {
+	display: none !important;
+}
+
+/* Newsfoot specific styles. Structural styles come first, theme styles second */
+
+.newsfoot-footnote-container {
+	position: relative;
+	display: inline-block;
+	z-index: 9999;
+}
+
+.newsfoot-footnote-popover {
+	position: absolute;
+	display: block;
+	padding: 0em 1em;
+	margin: 1em 0;
+	top: 0.75em;
+	max-width: 44em;
+	border-radius: 1em;
+	box-sizing: border-box;
+	opacity: 1;
+	transition: opacity 180ms ease-out;
+	will-change: opacity;
+}
+
+@starting-style {
+	.newsfoot-footnote-popover {
+		opacity: 0;
+	}
+
+	.newsfoot-footnote-popover-inner {
+		transform: translateY(-0.35em) scale(0.98);
+	}
+}
+
+.newsfoot-footnote-popover.is-closing {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.newsfoot-footnote-popover-arrow {
+	content: '';
+	display: block;
+	width: 1em;
+	position: absolute;
+	top: -0.5em;
+	height: 1em !important;
+	transform: rotate(45deg);
+	z-index:0;
+}
+
+.newsfoot-footnote-popover-inner {
+	border-radius: calc(1em - 1px);
+	padding: 1em;
+	position: relative;
+	z-index: 1;
+	transform: translateY(0) scale(1);
+	transform-origin: top center;
+	transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.newsfoot-footnote-popover.is-closing .newsfoot-footnote-popover-inner {
+	transform: translateY(-0.2em) scale(0.985);
+}
+
+.newsfoot-footnote-popover-inner :first-child {
+	margin-top: 0;
+}
+.newsfoot-footnote-popover-inner :last-child {
+	margin-bottom: 0;
+}
+
+.newsfoot-footnote-popover .reversefootnote,
+.newsfoot-footnote-popover .footnoteBackLink,
+.newsfoot-footnote-popover .footnote-return {
+	display: none;
+}
+
+sup[id^='fn'] {
+	vertical-align: baseline;
+}
+
+a.footnote {
+	display: inline-block;
+	text-decoration: none;
+	padding: 0.05em 0.75em;
+	border-radius: 1em;
+	min-width: 1em;
+	text-align: center;
+	font-size: 0.8em;
+	line-height: 1em;
+	position:relative;
+	top: -0.1em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.newsfoot-footnote-popover,
+	.newsfoot-footnote-popover-inner {
+		transition-duration: 0.01ms;
+	}
+}
+
+/*
+ * Calm — A NetNewsWire theme for macOS and iOS.
+ * Matches the plain reader surface in the supplied screenshots:
+ * a narrow serif article column, quiet metadata, light/dark system colors,
+ * desktop section rail, and image-first article rendering.
+ *
+ * Dark palette base values from Flexoki by Steph Ango (MIT License):
+ * https://stephango.com/flexoki
+ */
+
+:root {
+	color-scheme: light dark;
+
+	--reader-bg: #ffffff;
+	--reader-text: #24201d;
+	--reader-heading: #171514;
+	--reader-muted: #706b64;
+	--reader-faint: #ada59b;
+	--reader-rule: #e6e4e1;
+	--reader-code-bg: #f3f2f0;
+	--reader-progress: rgba(36, 32, 29, 0.18);
+	--reader-selection: rgba(201, 154, 68, 0.22);
+	--reader-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.6 9.6 3.6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	--reader-popover-bg: #ffffff;
+	--reader-popover-shadow: 0 10px 30px rgba(36, 32, 29, 0.12), 0 1px 3px rgba(36, 32, 29, 0.1);
+
+	--reader-serif-display: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, "Times New Roman", Times, serif;
+	--reader-serif-body: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, "Times New Roman", Times, serif;
+	--reader-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+	--reader-mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+	--reader-base-size: 17.5px;
+	--reader-measure: 41.5625rem;
+	--reader-half-measure: 20.78125rem;
+	--reader-page-pad-x: clamp(20px, 7vw, 88px);
+	--reader-page-pad-y: clamp(64px, 7vw, 104px);
+	--reader-radius: 8px;
+
+	--article-title-color: var(--reader-heading);
+	--article-date-color: var(--reader-muted);
+	--body-code-color: var(--reader-text);
+	--code-background-color: var(--reader-code-bg);
+	--feedlink-color: var(--reader-muted);
+	--header-color: var(--reader-muted);
+	--header-table-border-color: var(--reader-rule);
+	--system-message-color: var(--reader-muted);
+	--table-cell-border-color: var(--reader-rule);
+	--block-quote-border-color: var(--reader-rule);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--reader-bg: #100f0f;
+		--reader-text: #cecdc3;
+		--reader-heading: #fffcf0;
+		--reader-muted: #878580;
+		--reader-faint: #575653;
+		--reader-rule: #343331;
+		--reader-code-bg: #1c1b1a;
+		--reader-progress: rgba(255, 252, 240, 0.18);
+		--reader-selection: rgba(218, 169, 95, 0.24);
+		--reader-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.6 9.6 3.6' fill='none' stroke='%23100f0f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+		--reader-popover-bg: #1c1b1a;
+		--reader-popover-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+	}
+}
+
+/*
+ * Increase Contrast (Accessibility settings on Mac, iPhone, and iPad).
+ * Secondary text and rules get darker in light mode and lighter in dark mode.
+ */
+@media (prefers-contrast: more) {
+	:root {
+		--reader-text: #1a1714;
+		--reader-muted: #4d4842;
+		--reader-faint: #6f6a63;
+		--reader-rule: #c4c1bc;
+	}
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+	:root {
+		--reader-text: #e6e4d9;
+		--reader-muted: #b7b5ac;
+		--reader-faint: #8f8d87;
+		--reader-rule: #5a5855;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--reader-bg);
+	scroll-behavior: smooth;
+}
+
+body {
+	margin: 0;
+	padding: var(--reader-page-pad-y) var(--reader-page-pad-x) calc(var(--reader-page-pad-y) + 24px);
+	background: var(--reader-bg);
+	color: var(--reader-text);
+	font-family: var(--reader-sans);
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	word-wrap: break-word;
+	overflow-wrap: break-word;
+}
+
+::selection {
+	background: var(--reader-selection);
+	color: inherit;
+}
+
+a,
+a:visited {
+	color: inherit;
+	text-decoration-color: currentColor;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.15em;
+}
+
+a:hover {
+	color: var(--reader-muted);
+}
+
+.articleHeader,
+article {
+	width: min(100%, var(--reader-measure));
+	margin-right: auto;
+	margin-left: auto;
+}
+
+.articleHeader {
+	margin-bottom: 2.5rem;
+}
+
+.articleTitle h1 {
+	margin: 0;
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	font-size: calc(var(--reader-base-size) * 1.8);
+	font-weight: 700;
+	line-height: 1.16;
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+}
+
+.articleTitle a,
+.articleTitle a:visited {
+	color: var(--reader-heading);
+	text-decoration: none;
+}
+
+.articleMeta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	margin-top: 0.95rem;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.96rem;
+	font-weight: 500;
+	line-height: 1.35;
+}
+
+/* Posts with no title (Bluesky, Mastodon, micro.blog) start at the source line. */
+.articleHeader.isUntitled .articleTitle {
+	display: none;
+}
+
+.articleHeader.isUntitled .articleMeta {
+	margin-top: 0;
+}
+
+.articleMeta > span:not([hidden]) ~ span:not([hidden])::before {
+	content: "·";
+	margin-right: 0.35rem;
+	color: var(--reader-faint);
+}
+
+.articleMeta a,
+.articleMeta a:visited,
+.byline a,
+.byline a:visited {
+	color: inherit;
+	text-decoration: none;
+}
+
+.articleMeta[hidden],
+.byline:empty,
+.feedName:empty,
+.metaDate:empty,
+.readingTime:empty,
+.articleMeta > span[hidden] {
+	display: none;
+}
+
+.externalLink {
+	max-width: 100%;
+	margin-top: 0.75rem;
+	overflow: hidden;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.86rem;
+	line-height: 1.35;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.externalLink[hidden] {
+	display: none;
+}
+
+.externalLink a,
+.externalLink a:visited {
+	color: inherit;
+	text-decoration: none;
+}
+
+.articleBody {
+	max-width: var(--reader-measure);
+	color: var(--reader-text);
+	font-family: var(--reader-serif-body);
+	font-size: var(--reader-font-size, var(--reader-base-size));
+	line-height: 1.6;
+	font-variant-numeric: oldstyle-nums;
+}
+
+.articleBody.smallText {
+	--reader-font-size: 15.75px;
+}
+
+.articleBody.mediumText {
+	--reader-font-size: 17.5px;
+}
+
+.articleBody.largeText {
+	--reader-font-size: 19.25px;
+}
+
+.articleBody.xlargeText {
+	--reader-font-size: 21.25px;
+}
+
+.articleBody.xxlargeText {
+	--reader-font-size: 23.25px;
+}
+
+.articleBody > :first-child {
+	margin-top: 0;
+}
+
+/*
+ * Feed cleanup. The template script marks blocks with no text and no media
+ * (an editor's blank line, Blogger's separators) so they add no gap.
+ * !important: some are drawn with an inline display, such as Ghost's
+ * "display: flex" embed skeletons.
+ */
+.articleBody [data-calm-blank] {
+	display: none !important;
+}
+
+.articleBody [data-calm-blank="clear"] {
+	display: block !important;
+	height: 0;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+}
+
+/*
+ * Some feeds give a block a fixed width inline. WordPress's classic captions
+ * do (style="width: 1034px"), which pushed the image past the column and off
+ * an iPhone screen. Keep every block inside the measure. NetNewsWire's
+ * footnote popover sizes itself, so it is left alone.
+ */
+.articleBody :is(div, figure, section, p, blockquote):not([class*="newsfoot"]) {
+	max-width: 100%;
+}
+
+/* Substack's restack and expand buttons under each image only work on Substack. */
+.articleBody .image-link-expand,
+.articleBody [data-sanitized-class~="image-link-expand"],
+.articleBody a:has(img) button {
+	display: none;
+}
+
+.articleBody p,
+.articleBody li,
+.articleBody td,
+.articleBody th,
+.articleBody blockquote {
+	font-family: var(--reader-serif-body);
+}
+
+/* The gap between paragraphs grows with the reader's text size: 1rem at the
+   default size, as before, plus 0.9 of every pixel larger (or smaller), so the
+   whole page grows together instead of the text crowding a fixed gap. */
+.articleBody p {
+	margin: calc(1rem + (var(--reader-font-size, var(--reader-base-size)) - var(--reader-base-size)) * 0.9) 0;
+}
+
+.articleBody p,
+.articleBody li {
+	text-wrap: pretty;
+}
+
+.articleBody strong,
+.articleBody b {
+	color: var(--reader-heading);
+	font-weight: 700;
+}
+
+.articleBody em,
+.articleBody i {
+	font-style: italic;
+}
+
+.articleBody h1,
+.articleBody h2,
+.articleBody h3,
+.articleBody h4,
+.articleBody h5,
+.articleBody h6 {
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	letter-spacing: 0;
+	text-wrap: balance;
+}
+
+.articleBody h1 {
+	margin: 2.2em 0 0.55em;
+	font-size: 1.6em;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+}
+
+/* Clear steps between levels: readers tell a new section from a sub-point by
+   size, and at 1.3em over 1.225em the h2 and h3 read as one level. */
+.articleBody h2 {
+	margin: 1.8em 0 0.5em;
+	font-size: 1.45em;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+}
+
+/* 1.75em of the h3 is a little less space above it than an h2 gets, so the
+   gap before a heading follows its rank. */
+.articleBody h3 {
+	margin: 1.75em 0 0.5em;
+	font-size: 1.12em;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.articleBody h4,
+.articleBody h5,
+.articleBody h6 {
+	margin: 1.8em 0 0.6em;
+	font-family: var(--reader-sans);
+	font-size: 0.86em;
+	font-weight: 650;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.articleBody a,
+.articleBody a:visited {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--reader-faint);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+.articleBody a:hover {
+	color: var(--reader-heading);
+	text-decoration-color: currentColor;
+}
+
+.articleBody ul,
+.articleBody ol {
+	margin: 1.1em 0;
+	padding-left: 1.35em;
+}
+
+.articleBody li {
+	margin: 0.35em 0;
+	padding-left: 0.1em;
+}
+
+.articleBody li::marker {
+	color: var(--reader-muted);
+}
+
+/*
+ * Task lists: GitHub, kramdown and markdown-it (li.task-list-item), Obsidian
+ * (data-task), Pandoc (ul.task-list, the box in a label) and Hugo's bare
+ * disabled box at the start of an item. The bullet goes; a text-size box in
+ * the muted text colour, a little lighter than the text, takes its place in
+ * the gutter, on the first line. No colour of its own: a checklist is text.
+ * Drawn by hand because WebKit greys out the disabled boxes feeds send. A
+ * live checkbox in an interactive demo, in a list item or not, is left alone.
+ */
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li),
+.articleBody li:has(> input[type="checkbox"][disabled]:first-child) {
+	list-style: none;
+}
+
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > input[type="checkbox"]:first-child,
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > :is(label, p):first-child > input[type="checkbox"]:first-child,
+.articleBody li > input[type="checkbox"][disabled]:first-child {
+	-webkit-appearance: none;
+	appearance: none;
+	display: inline-block;
+	width: 0.85em;
+	height: 0.85em;
+	margin: 0 0.5em 0 -1.35em;
+	font-size: inherit;
+	padding: 0;
+	border: 1.5px solid var(--reader-muted);
+	border-radius: 0.2em;
+	background: transparent center / 80% no-repeat;
+	vertical-align: -0.08em;
+	opacity: 1;
+	cursor: default;
+}
+
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > input[type="checkbox"]:first-child:checked,
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > :is(label, p):first-child > input[type="checkbox"]:first-child:checked,
+.articleBody li > input[type="checkbox"][disabled]:first-child:checked {
+	background-color: var(--reader-muted);
+	background-image: var(--reader-check);
+}
+
+.articleBody dl {
+	margin: 1.1em 0;
+}
+
+.articleBody dt {
+	color: var(--reader-heading);
+	font-weight: 700;
+}
+
+.articleBody dd {
+	margin: 0.2em 0 0.8em 1.35em;
+}
+
+.articleBody blockquote {
+	margin: 1.6em 0;
+	padding: 0 0 0 1em;
+	border-left: 2px solid var(--reader-faint);
+	/* Italic in the text colour: the italic says "quoted" at a glance, and
+	   full contrast keeps a paragraph-long quote (Daring Fireball) easy to
+	   read, which muted italic was not. */
+	color: var(--reader-text);
+	font-style: italic;
+}
+
+/* The writer's own italics inside a quote turn upright, so they still stand out. */
+.articleBody blockquote :is(em, i) {
+	font-style: normal;
+}
+
+/* Social posts arrive as a <blockquote> until their script draws them (or for
+   good, offline). They are posts, not quotes, so they stay upright. */
+.articleBody blockquote:is(.twitter-tweet, .twitter-video, .bluesky-embed, .mastodon-embed, .instagram-media, .tiktok-embed, .threads-embed, .text-post-media) {
+	font-style: normal;
+}
+
+.articleBody blockquote > :first-child {
+	margin-top: 0;
+}
+
+/*
+ * Bold inside a quiet block (a quote, an aside, a caption) stays in that
+ * block's colour; the weight alone marks it. In the heading colour it jumped
+ * out of the muted text, brightest of all in dark mode. A pull-quote is drawn
+ * in the heading colour, so its bold inherits that.
+ */
+.articleBody :is(blockquote, aside, figcaption, .wp-caption-text, .wp-caption-dd, .thecap, td.tr-caption, .image-caption) :is(strong, b) {
+	color: inherit;
+}
+
+.articleBody blockquote > :last-child {
+	margin-bottom: 0;
+}
+
+.articleBody mark {
+	padding: 0.05em 0.15em;
+	border-radius: 3px;
+	background: var(--reader-selection);
+	color: inherit;
+}
+
+.articleBody details {
+	margin: 1.6em 0;
+	padding: 0.7em 1em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+}
+
+.articleBody summary {
+	color: var(--reader-heading);
+	font-family: var(--reader-sans);
+	font-size: 0.9em;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.articleBody details[open] summary {
+	margin-bottom: 0.6em;
+}
+
+.articleBody hr {
+	width: 100%;
+	height: 1px;
+	margin: 3.4em 0;
+	border: 0;
+	background: var(--reader-rule);
+}
+
+.articleBody img,
+.articleBody figure,
+.articleBody video,
+.articleBody object {
+	max-width: 100%;
+	height: auto !important;
+}
+
+.articleBody img,
+.articleBody video {
+	display: block;
+	margin: 2.15em auto;
+	border-radius: var(--reader-radius);
+	background: var(--reader-bg);
+}
+
+.articleBody a:has(img),
+.articleBody a:has(img):visited,
+.articleBody a:has(img):hover {
+	text-decoration: none;
+}
+
+/*
+ * Icons and emoji drawn as images stay in the line at text size. The script
+ * marks them (data-calm-inline); the class and style selectors cover them
+ * when Article JavaScript is off. Without this, the forced image height
+ * above turns a 1em icon into a full-size image on its own line.
+ */
+.articleBody img[data-calm-inline],
+.articleBody img.wp-smiley,
+.articleBody img.emoji,
+.articleBody img[src*="/images/core/emoji/"],
+.articleBody img[style*="height: 1em"],
+.articleBody img[style*="height:1em"] {
+	display: inline;
+	width: auto;
+	height: 1em !important;
+	max-height: 1.25em;
+	margin: 0 0.05em;
+	border-radius: 0;
+	background: none;
+	vertical-align: -0.12em;
+}
+
+/*
+ * Floated images (align="left", WordPress's alignleft, an inline float) sit
+ * beside the text at no more than half the column, with room on the text
+ * side. Compact layouts unfloat them below.
+ */
+.articleBody img:is([align="left"], .alignleft, [style*="float: left"], [style*="float:left"]),
+.articleBody :is(figure, div).alignleft {
+	float: left;
+	max-width: 50%;
+	margin: 0.35em 1.5em 0.9em 0;
+}
+
+.articleBody img:is([align="right"], .alignright, [style*="float: right"], [style*="float:right"]),
+.articleBody :is(figure, div).alignright {
+	float: right;
+	max-width: 50%;
+	margin: 0.35em 0 0.9em 1.5em;
+}
+
+.articleBody :is(figure, div):is(.alignleft, .alignright) img {
+	margin: 0;
+}
+
+/* NetNewsWire strips an inline max-width and keeps the width, so a small
+   floated picture sized as "max-width: 150px; width: 100%" (Prof G) filled
+   the column, or half of it, blurred. A floated picture keeps its own size,
+   up to its cap. */
+.articleBody img:is([align="left"], [align="right"], .alignleft, .alignright, [style*="float"]):is([style*="width: 100%"], [style*="width:100%"]) {
+	width: auto !important;
+}
+
+.articleBody :is(h1, h2, h3, hr, figure:not(.alignleft):not(.alignright)) {
+	clear: both;
+}
+
+.articleBody figure {
+	margin: 2.15em 0;
+}
+
+.articleBody figure img {
+	width: 100%;
+	margin: 0 auto;
+}
+
+.articleBody audio {
+	display: block;
+	width: 100%;
+	margin: 2.15em 0;
+}
+
+.articleBody figcaption {
+	margin-top: 0.7em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	line-height: 1.35;
+	text-align: center;
+}
+
+/*
+ * Captions sent as plain blocks, not <figcaption>: WordPress classic
+ * (.wp-caption-text), Jekyll themes (.imgcap .thecap), Blogger's image tables
+ * (td.tr-caption) and MacStories (.media-wrapper .image-caption). They get the
+ * figcaption look, and the box around the picture acts like a figure, so the
+ * caption sits just under it. Matched by exact class, inside the box that
+ * holds the picture; a "caption" in any other class name is left alone.
+ */
+.articleBody :is(.wp-caption, .imgcap, .media-wrapper) {
+	margin: 2.15em auto;
+}
+
+.articleBody :is(.wp-caption, .imgcap, .media-wrapper) img {
+	margin: 0 auto;
+}
+
+/* Vertical margins only: an auto side margin here makes Chrome and WebKit lay
+   the page out again as each picture in the table loads. */
+.articleBody table.tr-caption-container {
+	margin-top: 2.15em;
+	margin-bottom: 2.15em;
+	font-size: 1em;
+}
+
+.articleBody table.tr-caption-container td {
+	padding: 0;
+	border: 0;
+	text-align: center;
+}
+
+.articleBody table.tr-caption-container img {
+	margin: 0 auto;
+}
+
+.articleBody .wp-caption > .wp-caption-text,
+.articleBody .wp-caption .wp-caption-dd,
+.articleBody .imgcap .thecap,
+.articleBody table.tr-caption-container td.tr-caption,
+.articleBody .media-wrapper > .image-caption {
+	margin: 0.7em 0 0;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	line-height: 1.35;
+	text-align: center;
+}
+
+.articleBody table.tr-caption-container td.tr-caption {
+	padding-top: 0.9em;
+}
+
+/* Squarespace and others put a paragraph inside the caption. */
+.articleBody figcaption p {
+	margin: 0;
+	font-family: inherit;
+}
+
+.articleBody iframe {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	margin: 2.15em auto;
+	border: 0;
+	border-radius: var(--reader-radius);
+}
+
+/* A video player paints black, but an embedded page with no colour scheme of
+   its own gets an opaque white canvas under Calm's "light dark", so in dark
+   mode it flashes white before the player draws. A light scheme makes that
+   canvas transparent and the box is black from the first frame. Only players:
+   a frame that paints no background of its own would put dark text on black,
+   so players are known by host. Full-screen and autoplay permissions don't
+   say "video": CodePen, Maps, Mastodon and audio embeds ask for them too.
+   (In light mode the scheme already matches, so nothing changes there.) */
+.articleBody iframe:is([src*="youtube.com/embed"], [src*="youtube-nocookie.com/embed"], [src*="player.vimeo.com/"], [src*="loom.com/embed"], [src*="fast.wistia."], [src*="dailymotion.com/embed"], [src*="player.twitch.tv"], [src*="embed.ted.com"]),
+.nnw-primary-media iframe,
+.nnw-enclosure iframe {
+	color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+	.articleBody iframe:is([src*="youtube.com/embed"], [src*="youtube-nocookie.com/embed"], [src*="player.vimeo.com/"], [src*="loom.com/embed"], [src*="fast.wistia."], [src*="dailymotion.com/embed"], [src*="player.twitch.tv"], [src*="embed.ted.com"]),
+	.nnw-primary-media iframe,
+	.nnw-enclosure iframe {
+		background: #000;
+	}
+}
+
+/* An X or Bluesky post draws its own card, white or dark, with rounded
+   corners. Under Calm's "light dark" its frame gets the same opaque white
+   canvas in dark mode, which shows as white tips outside the card's corners.
+   A light scheme makes the canvas transparent, so the page shows there
+   instead. Both cards paint their own background and still follow dark mode. */
+.articleBody iframe:is([src*="platform.twitter.com/embed"], [src*="platform.x.com/embed"], [src*="embed.bsky.app/embed"]) {
+	color-scheme: light;
+}
+
+.iframeWrap {
+	position: relative;
+	display: block;
+	margin: 2.15em 0;
+	padding-top: 56.25%;
+}
+
+/* NetNewsWire pins an unsized video to its 16:9 box, so the spacing lives on
+   the box. A margin on the video itself would push it out over the next line. */
+.articleBody .iframeWrap iframe {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100% !important;
+	height: 100% !important;
+	margin: 0;
+}
+
+/*
+ * NetNewsWire 7.3 article media (template7.3.html). The primary image, audio,
+ * or video sits above the body and other enclosures follow it, all inside the
+ * reading measure.
+ */
+.nnw-primary-media {
+	margin: 0 0 2.15rem;
+}
+
+.nnw-enclosures {
+	margin-top: 2.5rem;
+}
+
+.nnw-enclosure {
+	margin: 1.5rem 0;
+}
+
+.nnw-primary-media img,
+.nnw-primary-media video,
+.nnw-enclosure img,
+.nnw-enclosure video {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 0 auto;
+	border-radius: var(--reader-radius);
+}
+
+.nnw-primary-media iframe,
+.nnw-enclosure iframe {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 16 / 9;
+	border: 0;
+	border-radius: var(--reader-radius);
+}
+
+.nnw-primary-media audio,
+.nnw-enclosure audio {
+	display: block;
+	width: 100%;
+}
+
+.nnw-primary-image-caption,
+.nnw-enclosure-caption {
+	margin-top: 0.6rem;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.82rem;
+	font-weight: 500;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.nnw-primary-image-caption {
+	text-align: center;
+}
+
+.nnw-primary-image-caption a,
+.nnw-enclosure-caption a {
+	color: inherit;
+}
+
+code,
+pre {
+	background: var(--reader-code-bg);
+	color: var(--body-code-color);
+	font-family: var(--reader-mono);
+	-webkit-hyphens: none;
+	hyphens: none;
+}
+
+code {
+	padding: 0.12em 0.28em;
+	border-radius: 4px;
+	font-size: 0.86em;
+}
+
+pre {
+	max-width: 100%;
+	margin: 1.7em 0;
+	padding: 1rem;
+	overflow: auto;
+	border-radius: var(--reader-radius);
+	font-size: 0.82em;
+	line-height: 1.5;
+	word-break: normal;
+	word-wrap: normal;
+}
+
+pre code {
+	padding: 0;
+	background: transparent;
+	font-size: inherit;
+}
+
+/*
+ * Line-numbered code: Jekyll's Rouge (and any highlighter that lays its
+ * lines out as a table inside the code block) puts a table, and a <pre> per
+ * column, inside the block. Each took the full block and table styles, so the
+ * code shrank twice and sat in boxes inside a box with wide gaps. One box;
+ * the numbers in the muted colour. A table of code samples (a <pre> in a
+ * cell) keeps its boxes.
+ */
+.articleBody pre :is(pre, table, .nnw-overflow) {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border-radius: 0;
+	background: transparent;
+	font-size: inherit;
+}
+
+.articleBody pre :is(td, th) {
+	padding: 0;
+	border: 0;
+	vertical-align: top;
+}
+
+.articleBody pre td:first-child:not(:last-child) {
+	padding-right: 1.25em;
+	color: var(--reader-muted);
+	text-align: right;
+}
+
+/* The numbers sit in a <pre> of their own (Rouge's pre.lineno), which takes
+   the code colour from the pre rule; it inherits the gutter's muted tone. */
+.articleBody pre td:first-child:not(:last-child) :is(pre, code) {
+	color: inherit;
+}
+
+kbd {
+	padding: 0.12em 0.4em;
+	border: 1px solid var(--reader-rule);
+	border-bottom-width: 2px;
+	border-radius: 4px;
+	background: var(--reader-code-bg);
+	font-family: var(--reader-mono);
+	font-size: 0.82em;
+}
+
+.nnw-overflow {
+	overflow-x: auto;
+}
+
+.nnw-overflow table {
+	width: 100%;
+	margin: 1.8em 0;
+	border-collapse: collapse;
+	font-size: 0.9em;
+}
+
+.nnw-overflow th,
+.nnw-overflow td {
+	padding: 0.55em 0.7em;
+	border-bottom: 1px solid var(--table-cell-border-color);
+	text-align: left;
+	-webkit-hyphens: none;
+	word-break: normal;
+}
+
+.nnw-overflow th {
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	font-weight: 650;
+	letter-spacing: 0.035em;
+	text-transform: uppercase;
+}
+
+sup,
+sub {
+	position: relative;
+	font-size: 0.68em;
+	line-height: 0;
+}
+
+sup {
+	top: -0.45em;
+}
+
+sub {
+	bottom: -0.2em;
+}
+
+/*
+ * An opened footnote sits in the text, under the line that holds its number
+ * (the theme script puts it there on a tap). It is set small in mono and
+ * muted, indented, with its number in the text colour: no box, rule or
+ * shadow, so it reads as an aside without hiding any of the article.
+ */
+.articleBody .calmNote {
+	display: block;
+	margin-block: 0.35em 0.9em;
+	margin-inline: 1.4em 0;
+	color: var(--reader-muted);
+	font-family: ui-monospace, var(--reader-mono);
+	/* 0.7 of the reader's text size, also when the number sits in a heading
+	   or a small table cell. */
+	font-size: calc(var(--reader-font-size, var(--reader-base-size)) * 0.7);
+	font-style: normal;
+	font-weight: 400;
+	letter-spacing: -0.01em;
+	line-height: 1.55;
+	text-align: start;
+	text-indent: 0;
+	text-transform: none;
+	overflow-wrap: anywhere;
+}
+
+.articleBody .calmNote * {
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+}
+
+.articleBody .calmNote :is(p, ul, ol, blockquote, pre) {
+	margin: 0 0 0.6em;
+}
+
+.articleBody .calmNote :is(ul, ol) {
+	padding-inline-start: 1.4em;
+}
+
+.articleBody .calmNote blockquote {
+	padding-inline-start: 1em;
+	border-inline-start: 1px solid var(--reader-rule);
+}
+
+.articleBody .calmNote > :last-child {
+	margin-bottom: 0;
+}
+
+.articleBody .calmNoteNumber {
+	color: var(--reader-text);
+	font-weight: 500;
+}
+
+/*
+ * NetNewsWire footnotes. newsfoot.js inserts the popover inside the reference's
+ * <sup>, so it would inherit the superscript's size and zero line height.
+ * Reset both. The marker is a plain raised number in the muted colour: readers
+ * know a small number is a note, so it needs no pill. The opened note is
+ * muted text on the page itself under one hairline, with no card, shadow or
+ * arrow, the way a printed note sits under a rule. It keeps the page colour
+ * as its background so the lines it covers don't show through.
+ */
+.articleBody a.footnote,
+.articleBody a.footnote:visited,
+.articleBody a[id^="footnote-anchor-"],
+.articleBody a[id^="footnote-anchor-"]:visited {
+	margin-left: 0.1em;
+	padding: 0 0.1em;
+	background: none;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.85em;
+	font-variant-numeric: lining-nums;
+	font-weight: 500;
+	text-decoration: none;
+	transition: color 120ms ease;
+}
+
+.articleBody a.footnote:hover,
+.articleBody a.footnote[aria-expanded="true"],
+.articleBody a[id^="footnote-anchor-"]:is(:hover, [aria-expanded="true"]),
+.articleBody .newsfoot-footnote-popover + a.footnote {
+	background: none;
+	color: var(--reader-heading);
+}
+
+/* On a touch screen the small number is hard to hit. An empty box a little
+   taller than the number takes the tap; the number looks the same. It stays
+   within the number's own width and half a line above and below, so a link
+   right before it, a link on the line above and the next number keep their
+   own taps. A 44 pt box took all three. */
+@media (any-pointer: coarse) {
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"]) {
+		position: relative;
+	}
+
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"])::after {
+		content: "";
+		position: absolute;
+		inset: -0.45em 0;
+	}
+}
+
+/* Substack's number is a bare link with no <sup> around it: raise it and
+   size it the way a <sup> would, so it doesn't sit on the line. NetNewsWire
+   makes it an inline block, so its line height is its box: 1 keeps a box to
+   tap and to ring on focus, and stays shorter than the line it sits in.
+   A link that holds its own <sup> is already raised. */
+.articleBody a:is(.footnote, [id^="footnote-anchor-"]):not(sup a):not(:has(sup)) {
+	position: relative;
+	top: -0.45em;
+	font-size: 0.58em;
+	line-height: 1;
+}
+
+.newsfoot-footnote-popover {
+	padding: 0;
+	border-top: 1px solid var(--reader-faint);
+	border-radius: 0;
+	background: var(--reader-bg);
+	box-shadow: none;
+	color: var(--reader-muted);
+	font-family: var(--reader-serif-body);
+	font-size: calc(var(--reader-font-size, var(--reader-base-size)) * 0.9);
+	font-style: normal;
+	font-weight: 400;
+	line-height: 1.5;
+	letter-spacing: 0;
+	text-align: start;
+	text-transform: none;
+	white-space: normal;
+}
+
+.newsfoot-footnote-popover-inner {
+	padding: 0.6em 0 0.5em;
+	border-radius: 0;
+	background: var(--reader-bg);
+}
+
+/* The note covers the lines below it. A page-coloured fade about one line tall
+   under it hides the half-covered line instead of slicing through it. */
+.newsfoot-footnote-popover::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	right: 0;
+	left: 0;
+	height: 2em;
+	background: linear-gradient(var(--reader-bg) 80%, transparent);
+	pointer-events: none;
+}
+
+.newsfoot-footnote-popover-arrow {
+	display: none;
+}
+
+.newsfoot-footnote-popover a[href*="#fnr"],
+.newsfoot-footnote-popover a[href^="#"][href$="-link"],
+.newsfoot-footnote-popover [role="doc-backlink"],
+.newsfoot-footnote-popover .footnoteBackLink {
+	display: none;
+}
+
+.newsfoot-footnote-popover-inner p {
+	margin: 0.6em 0;
+}
+
+.newsfoot-footnote-popover-inner sup {
+	line-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.articleBody a.footnote {
+		transition: none;
+	}
+}
+
+.systemMessage {
+	position: absolute;
+	top: 45%;
+	left: 50%;
+	transform: translateX(-55%) translateY(-50%);
+	color: var(--system-message-color);
+	font-family: var(--reader-sans);
+	-webkit-user-select: none;
+	cursor: default;
+}
+
+.readerToc {
+	display: none;
+	position: fixed;
+	z-index: 1;
+	top: 0;
+	right: calc(50% + var(--reader-half-measure) + 0.75rem);
+	left: auto;
+	width: 1.9rem;
+	height: 100vh;
+	margin: 0;
+	padding: 0;
+	align-items: center;
+	justify-content: flex-start;
+	overflow-x: hidden;
+	overflow-y: hidden;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0;
+	line-height: 1;
+	-webkit-overflow-scrolling: touch;
+	touch-action: none;
+	cursor: default;
+}
+
+@supports (height: 100dvh) {
+	.readerToc {
+		height: 100dvh;
+	}
+}
+
+.readerToc:not([hidden]) {
+	display: flex;
+}
+
+.readerToc::before {
+	display: none;
+}
+
+.readerToc[hidden] {
+	display: none !important;
+}
+
+.readerToc ol {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 0.36rem;
+	margin: auto 0;
+	padding: 0.12rem 0;
+	max-height: calc(100vh - 4rem);
+	overflow-x: hidden;
+	overflow-y: auto;
+	list-style: none;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+}
+
+@supports (height: 100dvh) {
+	.readerToc ol {
+		max-height: calc(100dvh - 4rem);
+	}
+}
+
+.readerToc ol::-webkit-scrollbar {
+	display: none;
+}
+
+.readerToc li {
+	flex: 0 0 auto;
+	margin: 0;
+}
+
+.readerToc button {
+	appearance: none;
+	-webkit-appearance: none;
+	display: block;
+	position: relative;
+	width: 1.55rem;
+	height: 1rem;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	color: transparent;
+	cursor: pointer;
+	font-size: 0;
+	font-family: inherit;
+	line-height: 1;
+	text-decoration: none;
+	text-indent: 0;
+	touch-action: manipulation;
+	white-space: nowrap;
+	transition: opacity 0.12s ease;
+}
+
+.readerTocTitle {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.readerTocContext {
+	display: none;
+}
+
+.readerToc button::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 0.56rem;
+	width: 5px;
+	height: 2px;
+	border-radius: 999px;
+	background: var(--reader-heading);
+	opacity: 0.2;
+	transform: translateY(-50%);
+	transition: width 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+}
+
+.readerToc li.article button::before,
+.readerToc li.h1 button::before,
+.readerToc li.h2 button::before {
+	width: 6px;
+}
+
+.readerToc li.h4 button::before,
+.readerToc li.h5 button::before,
+.readerToc li.h6 button::before {
+	width: 4px;
+}
+
+.readerToc li.is-before button::before {
+	opacity: 0.26;
+}
+
+.readerToc button:hover,
+.readerToc button.active {
+	color: var(--reader-heading);
+	opacity: 1;
+}
+
+.readerToc li button.active::before {
+	width: 7px;
+	background: var(--reader-heading);
+	opacity: 0.78;
+}
+
+.readerToc button:hover::before {
+	background: var(--reader-muted);
+	opacity: 0.72;
+}
+
+.readerToc button:focus:not(:focus-visible) {
+	outline: 0;
+	box-shadow: none;
+}
+
+.readerToc button:focus-visible {
+	outline: 2px solid -webkit-focus-ring-color;
+	outline-offset: -2px;
+	border-radius: 4px;
+}
+
+.readerToc button:focus-visible::before {
+	background: var(--reader-heading);
+	opacity: 1;
+}
+
+.readerToc.isScrubbing button::before {
+	opacity: 0.46;
+}
+
+@media (min-width: 1180px) {
+	.readerToc {
+		font-size: 0.82rem;
+	}
+
+	.readerTocTitle {
+		position: absolute;
+	}
+
+	.readerToc li {
+		display: flex;
+	}
+
+	.readerToc button:hover,
+	.readerToc button.active {
+		color: transparent;
+	}
+}
+
+@media (min-width: 1080px) and (hover: hover) and (pointer: fine) {
+	.readerToc.is-heading-based {
+		overflow: visible;
+	}
+
+	.readerToc.is-heading-based .readerTocContext {
+		display: block;
+		position: absolute;
+		right: calc(100% + 0.75rem);
+		width: min(12rem, calc(50vw - var(--reader-half-measure) - 3.75rem));
+		overflow: hidden;
+		color: var(--reader-muted);
+		font-family: var(--reader-sans);
+		font-size: 0.78rem;
+		font-weight: 500;
+		line-height: 1.25;
+		letter-spacing: 0.01em;
+		opacity: 0;
+		pointer-events: none;
+		text-align: right;
+		text-overflow: ellipsis;
+		transform: translateY(-50%);
+		transition: opacity 120ms ease;
+		white-space: nowrap;
+	}
+
+	.readerToc.is-heading-based:hover .readerTocContext,
+	.readerToc.is-heading-based:focus-within .readerTocContext,
+	.readerToc.is-heading-based.isScrubbing .readerTocContext {
+		opacity: 1;
+	}
+}
+
+@media (any-pointer: coarse) {
+	.readerTocContext {
+		display: none !important;
+	}
+}
+
+@media (any-pointer: coarse) and (min-width: 821px) {
+	.readerToc {
+		width: 44px;
+	}
+
+	.readerToc ol {
+		gap: 0;
+	}
+
+	.readerToc button {
+		width: 44px;
+		height: 44px;
+	}
+
+	.readerToc button::before {
+		left: 19px;
+	}
+}
+
+@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+	body {
+		padding: 34px 16px 56px;
+	}
+
+	.readerToc,
+	.readerToc:not([hidden]) {
+		display: none !important;
+	}
+
+	.articleHeader {
+		margin-bottom: 2rem;
+	}
+
+	.articleTitle h1 {
+		font-size: calc(var(--reader-base-size) * 1.6);
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+	}
+
+	.articleTitle a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-block: -5px;
+	}
+
+	.articleMeta {
+		font-size: 0.92rem;
+		margin-top: calc(0.95rem + 2px);
+	}
+
+	.articleMeta a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-block: -12px;
+	}
+
+	.articleBody {
+		font-size: calc(var(--reader-font-size, var(--reader-base-size)) + 1px);
+		max-width: 100%;
+		line-height: 1.48;
+	}
+
+	.articleBody p,
+	.articleBody li {
+		text-wrap: wrap;
+	}
+
+	.articleBody details {
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	.articleBody details[open] {
+		padding-bottom: 0.7em;
+	}
+
+	.articleBody summary {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+	}
+
+	.articleBody img,
+	.articleBody video,
+	.articleBody figure,
+	.articleBody iframe,
+	.articleBody .iframeWrap {
+		margin-top: 2rem;
+		margin-bottom: 2rem;
+	}
+
+	/* A float on a phone leaves a strip of a few words beside it. */
+	.articleBody img:is([align="left"], [align="right"], .alignleft, .alignright, [style*="float"]),
+	.articleBody :is(figure, div):is(.alignleft, .alignright) {
+		float: none !important;
+		max-width: 100%;
+		margin: 2rem auto !important;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.readerTocContext {
+		transition: none;
+	}
+}
+
+@supports (display: nope) {
+	body {
+		padding: 30px 20px 56px;
+		word-break: break-word;
+		-webkit-hyphens: auto;
+	}
+
+	.articleBody {
+		line-height: 1.6;
+	}
+
+	@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+		body {
+			padding: 30px 16px 56px;
+		}
+
+		.articleBody {
+			line-height: 1.48;
+		}
+	}
+}
+
+@media print {
+	:root {
+		--reader-bg: #ffffff;
+		--reader-text: #111111;
+		--reader-heading: #000000;
+		--reader-muted: #666666;
+		--reader-rule: #d9d9d9;
+	}
+
+	body {
+		padding: 0;
+	}
+
+	.readerToc {
+		display: none !important;
+	}
+}
+
+/* iPhone and iPad follow the system text size (Dynamic Type), the way
+   NetNewsWire's own theme does. On iOS, NetNewsWire replaces the font-size
+   macro below with the system body size (17px at the default setting).
+   The @supports test keeps this block off the Mac, which keeps
+   NetNewsWire's text size setting. The multipliers keep Calm's
+   default sizes: 17.5px on iPad and 18.5px on iPhone.
+   --reader-font-size follows the system size too, so paragraph gaps and
+   opened footnotes grow with it. It is 17.5px at the default setting, the
+   same as --reader-base-size, so the default page doesn't move; titles
+   stay on --reader-base-size. NetNewsWire also adds a text size class on
+   iOS: .articleBody[class] ties with .articleBody.mediumText and wins by
+   coming later, so this block must stay below the size classes. A page
+   that loads this file without NetNewsWire's macros (preview/index.html)
+   loses its paragraph gaps in iOS Safari. */
+@supports (display: nope) {
+	.articleBody[class] {
+		--reader-font-size: calc(17px * 17.5 / 17);
+	}
+
+	.articleBody {
+		font-size: calc(17px * 1.03);
+	}
+
+	@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+		.articleBody {
+			font-size: calc(17px * 1.09);
+		}
+	}
+}
+
+/*
+ * Articles in Chinese, Japanese, Korean, Arabic, and Hebrew. Iowan has none
+ * of these scripts, so each gets a serif (or the closest book face) that
+ * the system has. The script sets lang when the feed doesn't.
+ */
+.articleBody:lang(ja),
+.articleHeader:lang(ja) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Hiragino Mincho ProN", "YuMincho", "Songti SC", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+	line-break: strict;
+}
+
+.articleBody:lang(zh),
+.articleHeader:lang(zh) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Songti SC", "Songti TC", "STSong", "Hiragino Mincho ProN", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+}
+
+.articleBody:lang(ko),
+.articleHeader:lang(ko) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "AppleMyungjo", "Nanum Myeongjo", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+	word-break: keep-all;
+}
+
+.articleBody:lang(ar),
+.articleHeader:lang(ar) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Al Nile", "Geeza Pro", "Times New Roman", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+	line-height: 1.8;
+}
+
+.articleBody:lang(he),
+.articleHeader:lang(he) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Times New Roman", "Raanana", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+}
+
+.articleBody:is(:lang(ja), :lang(zh), :lang(ko)) :is(em, i) {
+	font-style: normal;
+	text-emphasis: filled sesame;
+	-webkit-text-emphasis: filled sesame;
+}
+
+/* Abbreviations with a meaning: a dotted underline, and the meaning on hover. */
+.articleBody abbr[title] {
+	text-decoration: underline dotted var(--reader-faint);
+	text-underline-offset: 0.18em;
+	cursor: help;
+}
+
+/*
+ * Galleries. Ghost sends rows of images and WordPress a group of figures;
+ * both stack as full-width images without their own styles. Lay them out
+ * as rows with a small gap, the way the site shows them.
+ */
+.articleBody .kg-gallery-container {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+
+.articleBody .kg-gallery-row {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.articleBody .kg-gallery-image {
+	flex: 1 1 0%;
+	min-width: 0;
+}
+
+.articleBody .kg-gallery-image img {
+	display: block;
+	width: 100%;
+	height: auto !important;
+	margin: 0;
+}
+
+.articleBody .wp-block-gallery {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+
+.articleBody .wp-block-gallery > figure {
+	flex: 1 1 calc(50% - 0.2rem);
+	min-width: 0;
+	margin: 0;
+}
+
+.articleBody .wp-block-gallery > figure img {
+	width: 100%;
+	margin: 0;
+}
+
+.articleBody .wp-block-gallery > figcaption {
+	flex-basis: 100%;
+}
+
+/*
+ * Link cards: a post Substack embeds from another newsletter, and Ghost's
+ * bookmark cards. A linked post extends the article rather than starting a
+ * second one, so the card is quiet: the title in the body face and weight,
+ * two muted lines of its text, and the source. Likes, comment counts, and
+ * "Read more" stay on the site.
+ */
+.articleBody .embedded-post,
+.articleBody .kg-bookmark-container {
+	display: block;
+	margin: 1.4em 0;
+	padding: 0.75em 0.95em 0.8em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+	color: inherit;
+	text-decoration: none !important;
+	transition: border-color 120ms ease;
+}
+
+.articleBody .embedded-post:hover,
+.articleBody .kg-bookmark-container:hover {
+	border-color: var(--reader-muted);
+	color: inherit;
+}
+
+.articleBody .embedded-post-header,
+.articleBody .kg-bookmark-metadata {
+	display: flex;
+	align-items: center;
+	gap: 0.45em;
+	margin-bottom: 0.45em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.7em;
+	font-weight: 400;
+	line-height: 1.3;
+}
+
+.articleBody .kg-bookmark-metadata {
+	order: 3;
+	margin: 0.5em 0 0;
+}
+
+.articleBody .embedded-post-header img,
+.articleBody .kg-bookmark-icon {
+	width: 1.35em;
+	height: 1.35em !important;
+	margin: 0;
+	border-radius: 4px;
+	object-fit: cover;
+}
+
+.articleBody .embedded-post-title,
+.articleBody .kg-bookmark-title {
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-body);
+	font-size: 0.95em;
+	font-weight: 400;
+	line-height: 1.35;
+}
+
+.articleBody .embedded-post-body,
+.articleBody .kg-bookmark-description {
+	display: -webkit-box;
+	margin-top: 0.25em;
+	overflow: hidden;
+	color: var(--reader-muted);
+	font-size: 0.82em;
+	line-height: 1.45;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.articleBody .kg-bookmark-content {
+	display: flex;
+	flex-direction: column;
+}
+
+.articleBody .kg-bookmark-content small {
+	font-size: inherit;
+}
+
+.articleBody .embedded-post-cta-wrapper,
+.articleBody .embedded-post-meta,
+.articleBody .kg-bookmark-thumbnail {
+	display: none;
+}
+
+/*
+ * Buttons publishers draw from a link: Substack (.button-wrapper a.button),
+ * Ghost (.kg-btn, the call-to-action card's .kg-cta-button), Jekyll themes
+ * (a.btn), WordPress (.wp-block-button__link) and Squarespace. One quiet
+ * pill filled with the code-block tint: it reads as something to tap
+ * without adding a colour, and the larger padding makes a full-size target
+ * on iPhone. The colours win over the inline white some send, which would
+ * vanish on Calm's page.
+ */
+.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element),
+.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element):visited {
+	display: inline-block;
+	max-width: 100%;
+	padding: 0.82em 1.3em;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: var(--reader-code-bg) !important;
+	color: var(--reader-heading) !important;
+	font-family: var(--reader-sans);
+	font-size: 0.9rem;
+	font-weight: 600;
+	line-height: 1.3;
+	text-align: center;
+	text-decoration: none !important;
+	transition: border-color 120ms ease;
+}
+
+.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element):hover {
+	border-color: var(--reader-muted);
+}
+
+/* With Increase Contrast the faint tint alone is not enough: outline it. */
+@media (prefers-contrast: more) {
+	.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element) {
+		border-color: var(--reader-rule);
+	}
+}
+
+.articleBody :is(.button-wrapper, .kg-button-card, .wp-block-buttons) {
+	margin: 1.4em 0;
+}
+
+/*
+ * Newsletter sign-up forms inside the article: Substack's subscribe widget,
+ * Mailchimp, Kit (ConvertKit), Ghost's sign-up card, Jetpack and MailPoet,
+ * and any form with an email field that posts to a mailing service. In a
+ * reader the feed is already the subscription, and the form can't work here.
+ * A search box, a contact form, or a form with no mailing address to post to
+ * stays.
+ */
+.articleBody :is(.subscription-widget-wrap, .subscription-widget-wrap-editor, [data-component-name="SubscribeWidgetToDOM"], #mc_embed_signup, #mc_embed_shell, .formkit-form, .kg-signup-card, .wp-block-jetpack-subscriptions, .mailpoet_form),
+.articleBody form:has(input[type="email"]):is([action*="list-manage.com"], [action*="subscribe" i], [action*="signup" i], [action*="newsletter" i], [action*="convertkit"], [action*="buttondown"], [action*="beehiiv"], [action*="substack.com"]),
+.articleBody iframe:is([src*="substack.com/embed"], [src*="embeds.beehiiv.com"]) {
+	display: none !important;
+}
+
+/* A feed's closing credit line, such as WordPress's "The post ... appeared
+   first on ..." (see hideFeedCredit). */
+.articleBody [data-calm-feed-credit] {
+	display: none;
+}
+
+/* KaTeX sends each formula twice: as MathML, which WebKit draws itself, and
+   as HTML that only KaTeX's stylesheet can lay out (NetNewsWire strips it), so
+   without it the HTML copy runs as one unbroken line far off the page. Show
+   the MathML; let a wide display formula scroll inside the column. */
+.articleBody .katex-mathml + .katex-html {
+	display: none;
+}
+
+.articleBody .katex-display,
+.articleBody math[display="block"] {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+/* Text pasted from Google Docs (Blogger) wraps each picture in a span with a
+   fixed width and height; keep it inside the column. */
+.articleBody span[style*="inline-block"]:has(> img:only-child) {
+	max-width: 100%;
+	height: auto !important;
+}
+
+/*
+ * WordPress post embeds: a block quote linking to the post, then a frame
+ * that WordPress's own script reveals and resizes once it reports its
+ * height. Resizing after the page shows would make it jump, so the link
+ * shows as one quiet card and the frame stays out.
+ */
+.articleBody blockquote.wp-embedded-content {
+	margin: 1.8em 0;
+	padding: 1em 1.15em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	font-style: normal;
+	font-weight: 700;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.articleBody blockquote.wp-embedded-content a,
+.articleBody blockquote.wp-embedded-content a:visited {
+	color: inherit;
+	text-decoration: none;
+}
+
+.articleBody iframe.wp-embedded-content {
+	display: none !important;
+}
+
+/*
+ * Ghost cards. A toggle card shows open, its question styled like a summary
+ * line (Ghost's script, which collapses it, doesn't run here). A callout is a
+ * tinted box with its emoji. A video card keeps the video and drops Ghost's
+ * own player controls, which need its script; NetNewsWire adds the system's.
+ */
+.articleBody .kg-toggle-card {
+	margin: 1.6em 0;
+	padding: 0.7em 1em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+}
+
+.articleBody .kg-toggle-heading-text {
+	margin: 0 0 0.5em;
+	color: var(--reader-heading);
+	font-family: var(--reader-sans);
+	font-size: 0.9em;
+	font-weight: 600;
+	letter-spacing: 0;
+	line-height: 1.35;
+	text-transform: none;
+}
+
+.articleBody .kg-toggle-card-icon {
+	display: none;
+}
+
+.articleBody .kg-toggle-content > :first-child,
+.articleBody .kg-callout-text > :first-child,
+.articleBody aside > :first-child {
+	margin-top: 0;
+}
+
+.articleBody .kg-toggle-content > :last-child,
+.articleBody .kg-callout-text > :last-child,
+.articleBody aside > :last-child {
+	margin-bottom: 0;
+}
+
+.articleBody .kg-callout-card {
+	display: flex;
+	gap: 0.65em;
+	margin: 1.6em 0;
+	padding: 0.85em 1.1em;
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+}
+
+.articleBody .kg-callout-emoji {
+	flex: none;
+}
+
+.articleBody .kg-callout-text {
+	min-width: 0;
+}
+
+.articleBody .kg-video-card video {
+	width: 100%;
+	margin: 0;
+}
+
+.articleBody .kg-video-overlay,
+.articleBody .kg-video-player-container {
+	display: none;
+}
+
+/*
+ * Pull-quotes repeat a line from the text, so they get a quieter turn than a
+ * magazine's: the line in the heading colour between two hairlines, upright,
+ * a little larger. Ghost's alternate quote style (.kg-blockquote-alt) is its
+ * pull-quote. A feed's <aside> is a side note: a tinted box in smaller,
+ * muted text.
+ */
+.articleBody :is(figure.wp-block-pullquote, div.pullquote, p.pullquote, figure.pullquote, aside.pullquote, blockquote.pullquote, blockquote.pull-quote, blockquote.kg-blockquote-alt) {
+	margin: 2em 0;
+	padding: 0.85em 0;
+	border: 0;
+	border-top: 1px solid var(--reader-rule);
+	border-bottom: 1px solid var(--reader-rule);
+	border-radius: 0;
+	background: none;
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	font-size: 1.08em;
+	font-style: normal;
+	line-height: 1.45;
+}
+
+.articleBody :is(.wp-block-pullquote, .pullquote) blockquote {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	font-style: normal;
+}
+
+.articleBody :is(.wp-block-pullquote, .pullquote, .pull-quote) p {
+	margin: 0;
+}
+
+.articleBody :is(.wp-block-pullquote, .pullquote, .pull-quote) cite {
+	display: block;
+	margin-top: 0.55em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.72em;
+	font-style: normal;
+	font-weight: 500;
+}
+
+.articleBody aside {
+	margin: 1.6em 0;
+	padding: 0.85em 1.1em;
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+	color: var(--reader-muted);
+	font-size: 0.92em;
+	line-height: 1.5;
+}
+
+/*
+ * NetNewsWire 7.3 podcast audio: the player, then the episode's title and
+ * length in one muted line (the script drops the file name and size).
+ */
+.nnw-enclosure-audio .nnw-enclosure-caption {
+	margin-top: 0.5rem;
+}
+
+.nnw-enclosure-caption[hidden] {
+	display: none;
+}
+
+/* Code copy button, Mac only (see enableCodeCopy), with the block's language
+   beside it when the feed names one. */
+.calmCode {
+	position: relative;
+}
+
+.calmCodeTools {
+	position: absolute;
+	top: 0.5rem;
+	right: 0.5rem;
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+}
+
+.calmCopy {
+	appearance: none;
+	-webkit-appearance: none;
+	padding: 0.2rem 0.5rem;
+	border: 1px solid var(--reader-rule);
+	border-radius: 6px;
+	background: var(--reader-bg);
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.72rem;
+	font-weight: 500;
+	line-height: 1.3;
+	cursor: pointer;
+}
+
+/* The label sits over the end of the first line, so it takes the code's
+   background and hides what runs beneath it. */
+.calmCodeLanguage {
+	padding: 0.2rem 0.1rem 0.2rem 0.4rem;
+	border-radius: 4px;
+	background: var(--reader-code-bg);
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.72rem;
+	font-weight: 500;
+	line-height: 1.3;
+	pointer-events: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.calmCopy,
+.calmCodeLanguage {
+	opacity: 0;
+	transition: opacity 120ms ease;
+}
+
+/* A one-line command gets a full-height cap at the line's end. The cap
+   takes its own room in the block, after the line, rather than sitting over
+   it: over the line it hid the command's last words in a narrow pane. It
+   shows on hover, as on any block. */
+.calmCodeOneLine {
+	display: flex;
+	margin: calc(1.7em * 0.82) 0; /* the pre's own gap, which is set in its 0.82em size */
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+}
+
+.calmCodeOneLine > pre {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+
+/* In an opened note a block keeps the note's tighter spacing. */
+.articleBody .calmNote .calmCodeOneLine {
+	margin: 0 0 0.6em;
+}
+
+.articleBody .calmNote .calmCodeOneLine > pre {
+	margin: 0;
+}
+
+.calmCodeOneLine .calmCodeTools {
+	position: static;
+	flex: none;
+	align-items: stretch;
+	gap: 0;
+}
+
+.calmCodeOneLine .calmCopy {
+	padding: 0 0.9rem;
+	border: 0;
+	border-left: 1px solid var(--reader-rule);
+	border-radius: 0 var(--reader-radius) var(--reader-radius) 0;
+	background: var(--reader-code-bg);
+}
+
+.calmCodeOneLine .calmCodeLanguage {
+	display: flex;
+	align-items: center;
+	padding: 0 0.7rem;
+	border-radius: 0;
+}
+
+.calmCode:hover :is(.calmCopy, .calmCodeLanguage),
+.calmCodeTools:focus-within > * {
+	opacity: 1;
+}
+
+.calmCopy:hover {
+	color: var(--reader-heading);
+}
+
+/* Click a picture to see it larger, Mac only (see enableImageViewer). */
+.articleBody img.isZoomable {
+	cursor: zoom-in;
+}
+
+.calmViewer {
+	position: fixed;
+	z-index: 10;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.9rem;
+	padding: 4vh 4vw;
+	background: color-mix(in srgb, var(--reader-bg) 96%, transparent);
+	cursor: zoom-out;
+	outline: 0;
+	animation: calmViewerIn 140ms ease-out;
+}
+
+.calmViewer img {
+	max-width: 100%;
+	max-height: calc(100% - 3rem);
+	object-fit: contain;
+	border-radius: var(--reader-radius);
+}
+
+.calmViewerCaption {
+	max-width: 40rem;
+	margin: 0;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.86rem;
+	line-height: 1.4;
+	text-align: center;
+}
+
+@keyframes calmViewerIn {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.calmViewer {
+		animation: none;
+	}
+
+	.calmCopy,
+	.calmCodeLanguage,
+	.articleBody .embedded-post,
+	.articleBody .kg-bookmark-container,
+	.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element) {
+		transition: none;
+	}
+}
+
+@media print {
+	.calmCodeTools,
+	.calmViewer {
+		display: none !important;
+	}
+}
+
+/* Update line: after a long article, in the week after a Calm release. */
+.calmUpdate {
+	width: min(100%, var(--reader-measure));
+	margin: 3.5rem auto 0;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.86rem;
+	line-height: 1.4;
+}
+
+.calmUpdate[hidden] {
+	display: none;
+}
+
+.calmUpdate a,
+.calmUpdate a:visited {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--reader-rule);
+	text-underline-offset: 0.25em;
+}
+
+.calmUpdate a:hover {
+	text-decoration-color: currentColor;
+}
+</style></head><body><!-- Template Variables
+
+title: The title of the article
+preferred_link: The best link to associate with the article for linking out.
+
+external_link_label: A localized label for the external link.
+external_link_stripped: The external link minus the scheme. Useful for displaying the external link.
+external_link: The external link of the article if there is one provided by the author.
+
+feed_link_title: The name of the feed associated with this article.
+feed_link: The URL of the feed associated with this article.
+byline: HTML that combines all the authors and links to them if available.
+avatar_src: The image source URL for the feed icon / avatar.
+dateline_style: Either "articleDateline" or "articleDatelineTitle" depending on if the title was populated or not.
+
+datetime_long: Long version of a combined publish date and time.
+datetime_medium: Medium length version of a combined publish date and time.
+datetime_short: Short version of a combined publish date and time.
+
+date_long: Long version of the publish date.
+date_medium: Medium version of the publish date.
+date_short: Medium version of the publish date.
+
+time_long: Long version of the publish time.
+time_medium: Medium version of the publish time.
+time_short: Medium version of the publish time.
+
+text_size_class: The size class that the user has selected in Preferences for article text.
+body: The body of the article.
+
+NetNewsWire 7.3 and later use this file instead of template.html. It adds the
+article's primary media above the body and its other enclosures below it.
+Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
+
+-->
+
+<nav class="readerToc" aria-label="Article sections" hidden>
+	<div class="readerTocTitle">Sections</div>
+	<div class="readerTocContext" aria-hidden="true"></div>
+	<ol id="readerTocList"></ol>
+</nav>
+
+<header class="articleHeader" id="readerTop">
+	<div class="articleTitle"><h1><a href="https://example.com/post">Probe</a></h1></div>
+	<div class="articleMeta">
+		<span class="byline"></span>
+		<span class="metaDate"><a href="https://example.com/post">Dec 28, 2026</a></span>
+		<span class="feedName"><a href="https://example.com">Field Notes</a></span>
+		<span class="readingTime" id="readingTime" hidden></span>
+	</div>
+	<div class="externalLink"> <a href=""></a></div>
+</header>
+
+<article>
+	
+	<div id="bodyContainer" class="articleBody mediumText"><p>A calm reading surface gives the words enough room to establish their own rhythm without adding another layer of interface.</p><details><summary>Show the full list</summary><p>Hidden text.</p></details><p>A calm reading surface gives the words enough room to establish their own rhythm without adding another layer of interface.</p></div>
+	
+</article>
+
+<footer class="calmUpdate" id="calmUpdate" hidden>
+	<span class="calmUpdateText"></span>
+	<a href="netnewswire://theme/add?url=https%3A%2F%2Fgithub.com%2Fraisulchowdhury%2Fcalm-nnwtheme%2Freleases%2Flatest%2Fdownload%2FCalm.nnwtheme.zip">Update</a>
+</footer>
+
+<script>
+(function () {
+	var body = document.getElementById("bodyContainer");
+	var toc = document.querySelector(".readerToc");
+	var tocList = document.getElementById("readerTocList");
+	var tocContext = toc ? toc.querySelector(".readerTocContext") : null;
+	var readingTime = document.getElementById("readingTime");
+	var articleMeta = document.querySelector(".articleMeta");
+	var metadataItems = articleMeta ? articleMeta.children : [];
+	var title = document.querySelector(".articleTitle h1");
+	var header = document.getElementById("readerTop");
+	var externalLink = document.querySelector(".externalLink");
+	var externalLinkAnchor = externalLink ? externalLink.querySelector("a") : null;
+	var compactRailQuery = window.matchMedia ?
+		window.matchMedia("(max-width: 820px), (pointer: coarse) and (max-height: 500px)") :
+		null;
+	var tocCleanup = null;
+
+	function shouldDisableRail() {
+		return compactRailQuery && compactRailQuery.matches;
+	}
+
+	function isPlaceholderValue(value) {
+		return /^\s*\[\[[^\]]+\]\]\s*$/.test(value || "");
+	}
+
+	function hideEmptyExternalLink() {
+		if (!externalLink) {
+			return;
+		}
+
+		var href = externalLinkAnchor ? externalLinkAnchor.getAttribute("href") || "" : "";
+		var label = externalLink.textContent.trim();
+		var linkText = externalLinkAnchor ? externalLinkAnchor.textContent.trim() : "";
+		if (!externalLinkAnchor || !href || !linkText || isPlaceholderValue(href) || isPlaceholderValue(linkText) || isPlaceholderValue(label)) {
+			externalLink.hidden = true;
+		}
+	}
+
+	// Feeds often pad an article with empty paragraphs or divs, such as an
+	// editor's blank line or Blogger's separators, and each one adds a gap.
+	// Mark a block only when it has no text, no media, and nothing a link
+	// could point to. Blocks drawn with a background or border stay. A
+	// clearing block keeps clearing floats but takes no height.
+	function hideBlankBlocks() {
+		if (!body) {
+			return;
+		}
+
+		var invisibleText = /^[\s\u00a0\u200b\u200c\u200d\u2060\ufeff]*$/;
+		var keepInside = "img, picture, video, audio, iframe, object, embed, svg, canvas, hr, table, input, select, textarea, button, [id], a[name]";
+		Array.prototype.forEach.call(body.querySelectorAll("p, div"), function (block) {
+			var style = block.getAttribute("style") || "";
+			if (
+				!invisibleText.test(block.textContent || "") ||
+				block.id ||
+				/background|border/i.test(style) ||
+				block.querySelector(keepInside)
+			) {
+				return;
+			}
+			block.setAttribute("data-calm-blank", /clear/i.test(style) ? "clear" : "");
+		});
+	}
+
+	// Some feeds wrap every block in line breaks (MacRumors sends
+	// "<p><br><br><img><br><br>"), and each break adds a blank line around
+	// images and paragraphs. Remove breaks at the start or end of a block,
+	// between two blocks (MacRumors' deal buttons), and next to an image shown
+	// on its own line. Breaks inside a run of text, such as a poem or an
+	// address, stay.
+	function removeStrayBreaks() {
+		if (!body) {
+			return;
+		}
+
+		function isBlank(node) {
+			return node && node.nodeType === 3 && !/[^\s ​﻿]/.test(node.textContent);
+		}
+
+		function isBreak(node) {
+			return node && node.nodeType === 1 && node.tagName === "BR";
+		}
+
+		function isBlockImage(node) {
+			return node && node.nodeType === 1 && node.tagName === "IMG" && !node.hasAttribute("data-calm-inline");
+		}
+
+		var blockTags = /^(?:P|DIV|FIGURE|BLOCKQUOTE|UL|OL|DL|PRE|TABLE|H[1-6]|HR|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|DETAILS)$/;
+		function isBlock(node) {
+			return node && node.nodeType === 1 && blockTags.test(node.tagName);
+		}
+
+		function sibling(node, direction) {
+			var next = node[direction];
+			while (isBlank(next)) {
+				next = next[direction];
+			}
+			return next;
+		}
+
+		Array.prototype.forEach.call(body.querySelectorAll("br"), function (br) {
+			var parent = br.parentNode;
+			if (!parent || br.closest("pre, code, td, th") || (parent !== body && !/^(?:P|DIV|LI|BLOCKQUOTE|FIGURE|FIGCAPTION|SECTION|ARTICLE|DD|DT)$/.test(parent.tagName))) {
+				return;
+			}
+			var before = sibling(br, "previousSibling");
+			var after = sibling(br, "nextSibling");
+			var run = [br];
+			while (isBreak(after)) {
+				run.push(after);
+				after = sibling(after, "nextSibling");
+			}
+			while (isBreak(before)) {
+				run.unshift(before);
+				before = sibling(before, "previousSibling");
+			}
+			if (!before || !after || isBlockImage(before) || isBlockImage(after) || isBlock(before) && isBlock(after)) {
+				run.forEach(function (node) {
+					if (node.parentNode) {
+						node.parentNode.removeChild(node);
+					}
+				});
+			}
+		});
+	}
+
+	// Icons and emoji drawn as images (Daring Fireball's 1em menu icons,
+	// WordPress and Mastodon emoji) belong inside the line. Calm shows other
+	// images as blocks, so mark these to keep them at text size. NetNewsWire's
+	// image cleanup can't do it once Calm forces image heights, and Feedbin
+	// strips the class and style that would say so.
+	function markInlineImages() {
+		if (!body) {
+			return;
+		}
+
+		var emojiSource = /\/images\/core\/emoji\/|twemoji|\/custom_emojis\//i;
+		Array.prototype.forEach.call(body.querySelectorAll("img"), function (image) {
+			var height = (image.style && image.style.height) || "";
+			var sizedInEm = /^(?:0?\.\d+|1(?:\.\d+)?|2)(?:em|rem)$/.test(height);
+			var smallPixels = /^\d+(?:\.\d+)?px$/.test(height) && parseFloat(height) <= 32;
+			var attributeHeight = parseInt(image.getAttribute("height"), 10);
+			var attributeWidth = parseInt(image.getAttribute("width"), 10);
+			var smallAttributes = attributeHeight > 0 && attributeHeight <= 32 && (!attributeWidth || attributeWidth <= 64);
+			var emoji = /(?:^|\s)(?:emoji|wp-smiley|custom-emoji|twemoji)(?:\s|$)/.test(image.className || "") || emojiSource.test(image.getAttribute("src") || "");
+			if (attributeWidth > 64 || attributeHeight > 64) {
+				return;
+			}
+			if (attributeHeight === 1 && attributeWidth === 1) {
+				image.setAttribute("data-calm-blank", "");
+			} else if (sizedInEm || smallPixels || smallAttributes || emoji) {
+				image.setAttribute("data-calm-inline", "");
+			}
+		});
+	}
+
+	// FreshRSS renames every id in an article to data-sanitized-id, and Feedly
+	// drops ids altogether, so a footnote link points at nothing and opens no
+	// popover. Put back the ids that a link in the article points at. With
+	// Feedly, the note is the list item holding the back link: the item that
+	// links to #fnref-1 is the note #fn-1. An id already on the page stays
+	// where it is.
+	function restoreFootnoteIds() {
+		if (!body) {
+			return;
+		}
+
+		var targets = {};
+		Array.prototype.forEach.call(body.querySelectorAll("a[href*='#']"), function (link) {
+			var id = "";
+			try {
+				id = link.hash ? decodeURIComponent(link.hash.slice(1)) : "";
+			} catch (error) {
+				return;
+			}
+			if (id && !targets[id] && !document.getElementById(id)) {
+				targets[id] = link;
+			}
+		});
+
+		Array.prototype.forEach.call(body.querySelectorAll("[data-sanitized-id]"), function (element) {
+			var id = element.getAttribute("data-sanitized-id");
+			if (id && targets[id] && !element.id && !document.getElementById(id)) {
+				element.id = id;
+			}
+		});
+
+		Object.keys(targets).forEach(function (referenceId) {
+			if (!/fnref/i.test(referenceId) || document.getElementById(referenceId)) {
+				return;
+			}
+			var noteId = referenceId.replace(/fnref/i, "fn");
+			var reference = targets[noteId];
+			var note = targets[referenceId].closest("li");
+			if (!reference || !note || note.id || note.contains(reference) || document.getElementById(noteId)) {
+				return;
+			}
+			note.id = noteId;
+			var marker = reference.closest("sup");
+			if (marker && !marker.id) {
+				marker.id = referenceId;
+			}
+		});
+	}
+
+	// Six Colors and other WordPress sites link footnotes to the site's home
+	// page plus the note's id ("https://sixcolors.com#fn-1"), so NetNewsWire
+	// doesn't see them as footnotes and a tap leaves the app. When the note is
+	// in this article, mark the link so it opens NetNewsWire's popover.
+	function markFootnotes() {
+		if (!body) {
+			return;
+		}
+
+		// Pandoc and GitHub mark the reference with role or data attributes, and
+		// GitHub prefixes ids with "user-content-". WordPress's footnotes block
+		// names notes by a random id inside sup[data-fn].
+		var references = "sup a[href*='#'], a[rel='footnote'][href*='#'], a[role='doc-noteref'][href*='#'], a.footnote-ref[href*='#'], a[data-footnote-ref][href*='#']";
+		Array.prototype.forEach.call(body.querySelectorAll(references), function (link) {
+			var hash = "";
+			try {
+				hash = link.hash ? decodeURIComponent(link.hash.slice(1)) : "";
+			} catch (error) {
+				return;
+			}
+			var key = hash.replace(/^user-content-/i, "");
+			var wordPressNote = link.closest("sup[data-fn]");
+			if (!link.classList.contains("footnote")) {
+				if (!wordPressNote && (!/^(?:fn|footnote)/i.test(key) || /^fnref/i.test(key))) {
+					return;
+				}
+				var note = document.getElementById(hash);
+				if (!note || !body.contains(note) || note.contains(link) || wordPressNote && !note.closest(".wp-block-footnotes")) {
+					return;
+				}
+				link.classList.add("footnote");
+			}
+			// Pandoc puts the <sup> inside the link, so a tap lands on the <sup>
+			// and NetNewsWire, which listens for taps on links, opens nothing.
+			// Turn <a><sup>1</sup></a> into <sup><a>1</a></sup>, as other
+			// platforms write it; it looks the same.
+			var inner = link.firstElementChild;
+			if (inner && inner.tagName === "SUP" && link.children.length === 1 && !link.closest("sup") && link.textContent.trim() === inner.textContent.trim()) {
+				link.parentNode.insertBefore(inner, link);
+				while (inner.firstChild) {
+					link.appendChild(inner.firstChild);
+				}
+				inner.appendChild(link);
+			}
+		});
+	}
+
+	// Many WordPress feeds end each post with "The post <title> appeared first
+	// on <site>." (WPBeginner: "first appeared on"), Medium with "<title> was
+	// originally published in <publication> on Medium, where people are
+	// continuing the conversation...", and OMG! Ubuntu with "You're reading
+	// <title>, a blog post from <site>. Do not reproduce elsewhere without
+	// permission." The sites never show these lines. Hide one when it is the
+	// article's last block and holds the two links, to the post and the site.
+	var feedCreditPatterns = [/^(?:The post|Der Beitrag|L['\u2019]article|La entrada|Il post|O post|Het bericht|Inl\u00e4gget|Indl\u00e6gget) [\s\S]{1,300} (?:appeared first on|first appeared on|erschien zuerst auf|est apparu en premier sur|apareci\u00f3 primero en|\u00e8 apparso per primo su|apareceu primeiro em|verscheen eerst op|d\u00f6k upp f\u00f6rst p\u00e5|dukkede op f\u00f8rst p\u00e5) [\s\S]{1,200}$/i,
+		/^[\s\S]{1,300} was originally published in [\s\S]{1,200} on Medium, where people are continuing the conversation by highlighting and responding to this story\.?$/,
+		/^You['\u2019]re reading [\s\S]{1,300}, a blog post from [\s\S]{1,200}\. Do not reproduce elsewhere without permission\.?$/];
+
+	function hideFeedCredit() {
+		if (!body) {
+			return;
+		}
+
+		function hasContent(element) {
+			if (element.hasAttribute("data-calm-blank")) {
+				return false;
+			}
+			if ((element.textContent || "").trim()) {
+				return true;
+			}
+			var media = "img, video, audio, iframe, svg, hr";
+			return element.matches(media) || Array.prototype.some.call(element.querySelectorAll(media), function (node) {
+				return !node.hasAttribute("data-calm-blank");
+			});
+		}
+
+		var container = body;
+		var last = null;
+		while (container) {
+			last = null;
+			for (var child = container.lastElementChild; child; child = child.previousElementSibling) {
+				if (hasContent(child)) {
+					last = child;
+					break;
+				}
+			}
+			if (last && /^(?:DIV|SECTION|ARTICLE)$/.test(last.tagName) && !last.className) {
+				container = last;
+			} else {
+				container = null;
+			}
+		}
+		if (!last || last.tagName !== "P" || last.querySelectorAll("a").length < 2) {
+			return;
+		}
+		var text = (last.textContent || "").replace(/\s+/g, " ").trim();
+		if (!feedCreditPatterns.some(function (pattern) { return pattern.test(text); })) {
+			return;
+		}
+		last.setAttribute("data-calm-feed-credit", "");
+		// Medium draws a rule above its line; with the line gone it would end the article.
+		var before = last.previousElementSibling;
+		while (before && !hasContent(before)) {
+			before = before.previousElementSibling;
+		}
+		if (before && before.tagName === "HR") {
+			before.setAttribute("data-calm-feed-credit", "");
+		}
+	}
+
+	// A newsletter sign-up form can't work inside a reader, so the stylesheet
+	// hides it. Where the form says where to sign up, put one quiet pill in its
+	// place that opens that page: Mailchimp's hosted form, Substack's and
+	// Ghost's subscribe pages, or a sign-up link inside the block. No usable
+	// page, or a sign-up link already beside the form, means no pill. Labelled
+	// with the form's own button text.
+	// Most articles have no form or frame, so the cheap check runs first and the
+	// full selector, with its :has() tests, only when a candidate is there.
+	var signupWidgets = ".subscription-widget-wrap, .subscription-widget-wrap-editor, [data-component-name='SubscribeWidgetToDOM'], #mc_embed_signup, #mc_embed_shell, .formkit-form, .kg-signup-card, .wp-block-jetpack-subscriptions, .mailpoet_form";
+	var signupBlocks = signupWidgets + ", form[action*='list-manage.com']:has(input[type='email']), form[action*='subscribe' i]:has(input[type='email']), form[action*='signup' i]:has(input[type='email']), form[action*='newsletter' i]:has(input[type='email']), form[action*='convertkit']:has(input[type='email']), form[action*='buttondown']:has(input[type='email']), form[action*='beehiiv']:has(input[type='email']), form[action*='substack.com']:has(input[type='email']), iframe[src*='substack.com/embed']";
+	var signupWords = /\b(?:sign[\s-]?up|subscribe|newsletter|join (?:the|our|my) (?:list|newsletter|mailing list))\b/i;
+	// "subscribe" or "sign-up" as a whole path word, so /unsubscribe doesn't count.
+	var signupPath = /(?:^|[\/#._-])(?:subscribe|sign-?up)(?:$|[\/?#._-])/i;
+
+	function signupPage(block) {
+		function isSignupLink(link) {
+			return /^https?:/i.test(link.href) && (signupWords.test(link.textContent || "") || signupPath.test(link.pathname + link.hash));
+		}
+		var inside = Array.prototype.find.call(block.querySelectorAll("a[href]"), isSignupLink);
+		if (inside) {
+			return inside.href;
+		}
+		var form = block.matches("form") ? block : block.querySelector("form");
+		var action = block.matches("iframe") ? block.getAttribute("src") || "" : form ? form.getAttribute("action") || "" : "";
+		var url = null;
+		try {
+			url = action ? new URL(action, document.baseURI) : null;
+		} catch (error) {}
+		if (url && /^https?:$/.test(url.protocol)) {
+			// Mailchimp posts to /subscribe/post; /subscribe with the same list is its hosted form.
+			if (/(^|\.)list-manage\.com$/i.test(url.hostname) && /^\/subscribe\/post(?:-json)?\/?$/.test(url.pathname) && url.searchParams.get("u")) {
+				return url.origin + "/subscribe?u=" + encodeURIComponent(url.searchParams.get("u")) + (url.searchParams.get("id") ? "&id=" + encodeURIComponent(url.searchParams.get("id")) : "");
+			}
+			// Substack's own form posts to its API; the publication's /subscribe page signs up.
+			if (/(^|\.)substack\.com$/i.test(url.hostname) && url.hostname.toLowerCase() !== "substack.com") {
+				return url.origin + "/subscribe";
+			}
+		}
+		var page = null;
+		try {
+			page = new URL(document.baseURI);
+		} catch (error) {}
+		if (!page || !/^https?:$/.test(page.protocol)) {
+			return null;
+		}
+		if (block.matches(".subscription-widget-wrap, .subscription-widget-wrap-editor, [data-component-name='SubscribeWidgetToDOM']")) {
+			return page.origin + "/subscribe";
+		}
+		if (block.matches(".kg-signup-card")) {
+			return page.origin + "/#/portal/signup";
+		}
+		return null;
+	}
+
+	function hasSignupLinkBeside(block) {
+		// Read the text just before and just after the block in document order, so
+		// broken feed markup (MacRumors puts the form inside stray p and div
+		// wrappers, after a "Sign up" sentence) still counts as "beside".
+		function isSignupLink(node) {
+			return node.nodeType === 1 && node.matches("a[href]") && !block.contains(node) && !node.closest("[data-calm-signup]") &&
+				(signupWords.test(node.textContent || "") || (signupPath.test(node.pathname + node.hash) || /(?:^|\.)eepurl\.com$/i.test(node.hostname)));
+		}
+		function scan(walker, step, limit) {
+			var seen = 0;
+			var node;
+			while ((node = walker[step]()) && seen < limit) {
+				if (node.nodeType === 3) {
+					seen += node.nodeValue.trim().length;
+				} else if (isSignupLink(node)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		var before = document.createTreeWalker(body, 5);
+		before.currentNode = block;
+		var after = document.createTreeWalker(body, 5);
+		after.currentNode = block.lastChild ? block.lastChild : block;
+		while (after.currentNode.lastChild) {
+			after.currentNode = after.currentNode.lastChild;
+		}
+		return scan(before, "previousNode", 240) || scan(after, "nextNode", 120);
+	}
+
+	function offerSignupPages() {
+		if (!body || !(body.getElementsByTagName("form").length || body.getElementsByTagName("iframe").length || body.querySelector(signupWidgets))) {
+			return;
+		}
+		var signups = Array.prototype.filter.call(body.querySelectorAll(signupBlocks), function (block) {
+			return !(block.parentElement && block.parentElement.closest(signupBlocks));
+		});
+		signups.forEach(function (block) {
+			if (hasSignupLinkBeside(block)) {
+				return;
+			}
+			var href = signupPage(block);
+			if (!href) {
+				return;
+			}
+			var submit = block.querySelector("button[type='submit'], form button:not([type]), input[type='submit']");
+			var label = submit ? (submit.matches("input") ? submit.value : submit.textContent) : "";
+			label = (label || "").replace(/\s+/g, " ").trim();
+			if (!label || label.length > 40) {
+				label = "Subscribe";
+			}
+			var wrapper = document.createElement("p");
+			wrapper.className = "button-wrapper";
+			wrapper.setAttribute("data-calm-signup", "");
+			var link = document.createElement("a");
+			link.className = "button";
+			link.href = href;
+			link.textContent = label;
+			wrapper.appendChild(link);
+			block.parentNode.insertBefore(wrapper, block);
+		});
+	}
+
+	// Bluesky, Mastodon, and micro.blog posts have no title. Drop the empty
+	// heading so the post starts right under its source and date.
+	function markUntitled() {
+		if (!header || !title) {
+			return;
+		}
+		var text = title.textContent.trim();
+		if (!text || isPlaceholderValue(text)) {
+			header.classList.add("isUntitled");
+		}
+	}
+
+	// NetNewsWire leaves the page's language unset, so Chinese, Japanese,
+	// Korean, Arabic, and Hebrew articles get Latin line breaking and whatever
+	// font the system picks. When most of the opening text is one of those
+	// scripts, say so; the stylesheet then picks a serif for it.
+	function markArticleLanguage() {
+		if (!body || !body.closest || body.closest("[lang]")) {
+			return;
+		}
+		var sample = (body.textContent || "").slice(0, 1500);
+		var letters = sample.replace(/[\s\d\p{P}\p{S}]/gu, "").length;
+		if (letters < 20) {
+			return;
+		}
+		function share(pattern) {
+			return (sample.match(pattern) || []).length / letters;
+		}
+		var lang = "";
+		if (share(/[぀-ヿ]/g) > 0.1) {
+			lang = "ja";
+		} else if (share(/[가-힯]/g) > 0.3) {
+			lang = "ko";
+		} else if (share(/[一-鿿]/g) > 0.3) {
+			lang = "zh";
+		} else if (share(/[؀-ۿ]/g) > 0.3) {
+			lang = "ar";
+		} else if (share(/[֐-׿]/g) > 0.3) {
+			lang = "he";
+		}
+		if (lang) {
+			body.setAttribute("lang", lang);
+			if (header) {
+				header.setAttribute("lang", lang);
+			}
+		}
+	}
+
+	// Ghost galleries come as rows of images that Ghost's own script sizes.
+	// Give each image a share of its row in proportion to its shape, so a row
+	// lines up at one height the way it does on the site.
+	function layoutGalleries() {
+		if (!body) {
+			return;
+		}
+		Array.prototype.forEach.call(body.querySelectorAll(".kg-gallery-image"), function (cell) {
+			var image = cell.querySelector("img");
+			var width = image ? parseFloat(image.getAttribute("width")) : 0;
+			var height = image ? parseFloat(image.getAttribute("height")) : 0;
+			if (width > 0 && height > 0) {
+				cell.style.flex = (width / height).toFixed(4) + " 1 0%";
+			}
+		});
+	}
+
+	// Ghost's web pages give a video card a blank poster (a 1x1 GIF, or one
+	// from spacergif.org) and paint the real thumbnail as the video's inline
+	// background, which NetNewsWire strips. A full-text copy of such a page
+	// shows an empty box until the video plays. Give the video the thumbnail
+	// Ghost names on its card, or in that background, as its poster.
+	function showVideoThumbnails() {
+		if (!body) {
+			return;
+		}
+		var spacer = /^data:image\/gif|spacergif\.org/i;
+		Array.prototype.forEach.call(body.querySelectorAll(".kg-video-card video"), function (video) {
+			var poster = (video.getAttribute("poster") || "").trim();
+			if (poster && !spacer.test(poster)) {
+				return;
+			}
+			var card = video.closest(".kg-video-card");
+			var source = card ? (card.getAttribute("data-kg-custom-thumbnail") || card.getAttribute("data-kg-thumbnail") || "").trim() : "";
+			if (!source) {
+				var match = /url\(\s*(['"]?)([^'")]+)\1\s*\)/.exec(video.getAttribute("style") || "");
+				source = match ? match[2].trim() : "";
+			}
+			if (source && !spacer.test(source) && !/^\s*javascript:/i.test(source)) {
+				video.setAttribute("poster", source);
+				// Until the picture decodes, the video takes the shape of the
+				// 1x1 spacer it replaced, a square, and then shrinks. Its own
+				// width and height fix the box from the first frame.
+				// Plain numbers only: "100%" is not a shape.
+				var plain = /^\s*\d+(?:\.\d+)?\s*$/;
+				var width = plain.test(video.getAttribute("width") || "") ? parseFloat(video.getAttribute("width")) : 0;
+				var height = plain.test(video.getAttribute("height") || "") ? parseFloat(video.getAttribute("height")) : 0;
+				if (width > 0 && height > 0) {
+					video.style.aspectRatio = width + " / " + height;
+				}
+			}
+		});
+	}
+
+	// NetNewsWire captions a podcast player with "title · duration · size",
+	// and with the audio file's name when the feed gives no title. Keep the
+	// title and say the duration in words; drop the file name and size.
+	function quietAudioCaptions() {
+		var captions = document.querySelectorAll ? document.querySelectorAll(".nnw-enclosure-audio .nnw-enclosure-caption") : [];
+		Array.prototype.forEach.call(captions, function (caption) {
+			var parts = caption.innerHTML.split(" · ");
+			var kept = [];
+			parts.forEach(function (part) {
+				var text = part.replace(/<[^>]*>/g, "").trim();
+				var time = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(text);
+				if (!text || /^[\d.,]+\s?(?:bytes|KB|MB|GB)$/i.test(text) || (/^<a\b/i.test(part.trim()) && /\.(?:mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|m4v|mov)$/i.test(text))) {
+					return;
+				}
+				if (time) {
+					var hours = Number(time[1] || 0);
+					var minutes = Math.round(Number(time[2]) + Number(time[3]) / 60);
+					if (minutes === 60) {
+						hours += 1;
+						minutes = 0;
+					}
+					kept.push(hours ? hours + " hr" + (minutes ? " " + minutes + " min" : "") : Math.max(minutes, 1) + " min");
+					return;
+				}
+				kept.push(part);
+			});
+			if (kept.length) {
+				caption.innerHTML = kept.join(" · ");
+			} else {
+				caption.hidden = true;
+			}
+		});
+	}
+
+	// On the Mac, a picture shown smaller than its real size opens larger on
+	// click, on a plain backdrop with its caption. iPhone and iPad have
+	// NetNewsWire's own image viewer, so this stays off there. Linked images
+	// keep their links.
+	function enableImageViewer() {
+		var fineHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
+		if (!body || !fineHover || !fineHover.matches || /iPhone|iPad/.test(navigator.userAgent) || ("ontouchend" in document && navigator.maxTouchPoints > 1)) {
+			return;
+		}
+
+		var viewer = null;
+		var lastFocus = null;
+
+		// WebKit scales naturalWidth by the srcset candidate's density, so a
+		// 2070-pixel file picked for a 690-pixel slot reads as 690 (Six Colors).
+		// The widest "w" candidate is the real size on offer, and the viewer
+		// shows that file.
+		function widest(image) {
+			var best = { width: image.naturalWidth, src: image.currentSrc || image.src };
+			(image.getAttribute("srcset") || "").split(/,\s+/).forEach(function (part) {
+				var match = /^(\S+)\s+(\d+)w$/.exec(part.trim());
+				if (match && Number(match[2]) > best.width) {
+					best = { width: Number(match[2]), src: match[1] };
+				}
+			});
+			return best;
+		}
+
+		function isZoomable(image) {
+			var width = widest(image).width;
+			return width > image.getBoundingClientRect().width * 1.25 && width >= 400;
+		}
+
+		function close() {
+			if (!viewer) {
+				return;
+			}
+			viewer.remove();
+			viewer = null;
+			document.removeEventListener("keydown", onKey, true);
+			if (lastFocus && lastFocus.focus) {
+				lastFocus.focus();
+			}
+		}
+
+		function onKey(event) {
+			if (event.key === "Escape" || event.key === " ") {
+				event.preventDefault();
+				close();
+			}
+		}
+
+		function open(image) {
+			lastFocus = document.activeElement;
+			viewer = document.createElement("div");
+			viewer.className = "calmViewer";
+			viewer.setAttribute("role", "dialog");
+			viewer.setAttribute("aria-modal", "true");
+			viewer.setAttribute("aria-label", image.alt || "Image");
+			viewer.tabIndex = -1;
+			var large = document.createElement("img");
+			large.src = widest(image).src;
+			large.alt = image.alt || "";
+			viewer.appendChild(large);
+			var figure = image.closest("figure");
+			var captionSource = figure ? figure.querySelector("figcaption") : null;
+			var captionText = captionSource ? captionSource.textContent.trim() : "";
+			if (captionText) {
+				var caption = document.createElement("p");
+				caption.className = "calmViewerCaption";
+				caption.textContent = captionText;
+				viewer.appendChild(caption);
+			}
+			viewer.addEventListener("click", close);
+			document.body.appendChild(viewer);
+			document.addEventListener("keydown", onKey, true);
+			viewer.focus();
+		}
+
+		// Decide when the pointer reaches a picture, once it is laid out and
+		// loaded, so a resized window or a late image is judged correctly.
+		body.addEventListener("mouseover", function (event) {
+			var image = event.target;
+			if (!image || image.tagName !== "IMG" || image.closest("a, button") || image.hasAttribute("data-calm-inline")) {
+				return;
+			}
+			image.classList.toggle("isZoomable", image.complete && isZoomable(image));
+		});
+
+		body.addEventListener("click", function (event) {
+			var image = event.target && event.target.closest ? event.target.closest("img.isZoomable") : null;
+			if (image && isZoomable(image)) {
+				event.preventDefault();
+				open(image);
+			}
+		});
+	}
+
+	// NetNewsWire 7.3 can show a feed's own lead picture above the body as
+	// primary media. When the body opens with that same picture (Latent Space
+	// does), the reader sees it twice; keep the body's copy, which carries the
+	// feed's link and caption.
+	function dropDuplicateLeadImage() {
+		var lead = document.querySelector(".nnw-primary-image img");
+		if (!body || !lead) {
+			return;
+		}
+		function pictureKey(image) {
+			var source = image.getAttribute("data-nnw-src") || image.getAttribute("src") || "";
+			try {
+				source = decodeURIComponent(new URL(source, document.baseURI).pathname);
+			} catch (error) {
+				source = source.split(/[?#]/)[0];
+			}
+			// Image CDNs put resizing options in the path, so compare the file name,
+			// less a size suffix: Latent Space's lead is "cover-1400x1400.png" and
+			// the body's "cover.png".
+			return (source.split("/").filter(Boolean).pop() || "").replace(/-\d+x\d+(\.[a-z0-9]+)$/i, "$1");
+		}
+		var key = pictureKey(lead);
+		var first = body.querySelector("img");
+		if (!key || !first || pictureKey(first) !== key) {
+			return;
+		}
+		// Only when the picture opens the body, before any real text.
+		var range = document.createRange();
+		range.setStart(body, 0);
+		range.setEndBefore(first);
+		if (range.toString().trim().length > 40) {
+			return;
+		}
+		var media = lead.closest(".nnw-primary-media");
+		var image = lead.closest(".nnw-primary-image");
+		image.hidden = true;
+		if (media && !media.querySelector(".nnw-enclosure, video, audio, iframe")) {
+			media.hidden = true;
+		}
+	}
+
+	// X's embed script draws a white card unless the blockquote asks for dark.
+	// Ask before it draws. Never reload or redraw a card afterwards: the swap
+	// shows as a late, flickering card. A card X already drew stays as it is.
+	function matchTweetTheme() {
+		var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+		if (!body || !dark) {
+			return;
+		}
+		Array.prototype.forEach.call(body.querySelectorAll("blockquote.twitter-tweet"), function (quote) {
+			if (!quote.hasAttribute("data-theme")) {
+				quote.setAttribute("data-theme", "dark");
+			}
+		});
+	}
+
+	// The language a code block declares ("language-swift" from Markdown and
+	// Prism, "lang-js", GitHub's "highlight-source-js" on the wrapper, or a
+	// data-lang attribute), as a name to show beside Copy. Blocks that declare
+	// none, or only plain text, get no label.
+	var codeLanguageNames = {
+		bash: "Shell", sh: "Shell", shell: "Shell", zsh: "Shell", console: "Shell", shellsession: "Shell",
+		js: "JavaScript", javascript: "JavaScript", jsx: "JSX", ts: "TypeScript", typescript: "TypeScript", tsx: "TSX",
+		py: "Python", python: "Python", rb: "Ruby", ruby: "Ruby", rs: "Rust", rust: "Rust", go: "Go", golang: "Go",
+		swift: "Swift", objc: "Objective-C", objectivec: "Objective-C", "objective-c": "Objective-C",
+		c: "C", cpp: "C++", "c++": "C++", cs: "C#", csharp: "C#", java: "Java", kotlin: "Kotlin", kt: "Kotlin",
+		php: "PHP", sql: "SQL", html: "HTML", xml: "XML", css: "CSS", scss: "SCSS", json: "JSON", yaml: "YAML", yml: "YAML",
+		toml: "TOML", md: "Markdown", markdown: "Markdown", diff: "Diff", dockerfile: "Dockerfile", make: "Makefile", makefile: "Makefile",
+		lua: "Lua", r: "R", elixir: "Elixir", haskell: "Haskell", hs: "Haskell", markup: "HTML", wl: "Wolfram", scala: "Scala", dart: "Dart", graphql: "GraphQL", powershell: "PowerShell", ps1: "PowerShell"
+	};
+	var plainCodeLanguages = /^(?:plain|plaintext|plain-text|text|txt|none|nohighlight|no-highlight|output|raw)$/;
+
+	// Where each platform names it: Markdown, Prism, highlight.js and Shiki put
+	// "language-x" on <code> or <pre>, Hugo adds data-lang, Jekyll's Rouge puts
+	// "language-x" on a wrapper two levels up, GitHub "highlight-source-x" on
+	// the wrapper, WordPress's SyntaxHighlighter "brush: x" on <pre>, Pandoc and
+	// Quarto "sourceCode x", and some blogs just "javascript".
+	var codeHelperClasses = /^(?:sourcecode|literate|numbersource|code-with-copy|cell-code|highlight|chroma|hljs|shiki|prettyprint|notranslate|wp-block-code)$/i;
+
+	function codeLanguageOf(node, wrapper) {
+		var value = wrapper ? "" : node.getAttribute("data-lang") || node.getAttribute("data-language") || "";
+		if (value) {
+			return value;
+		}
+		var classes = (node.getAttribute("class") || "") + " " + (node.getAttribute("data-sanitized-class") || "");
+		var match = wrapper ?
+			classes.match(/(?:^|\s)(?:language|highlight-source)-([\w+#.-]+)/) :
+			classes.match(/(?:^|\s)(?:language|lang|highlight-source)-([\w+#.-]+)/) || classes.match(/(?:^|\s)brush:\s*([\w+#-]+)/);
+		if (match) {
+			return match[1];
+		}
+		if (wrapper) {
+			return "";
+		}
+		var tokens = classes.trim().split(/\s+/);
+		var pandoc = /(?:^|\s)sourceCode(?:\s|$)/.test(classes);
+		for (var index = 0; index < tokens.length; index++) {
+			var token = tokens[index];
+			if (pandoc ? token && !codeHelperClasses.test(token) : token.length > 1 && codeLanguageNames[token.toLowerCase()]) {
+				return token;
+			}
+		}
+		return "";
+	}
+
+	function codeLanguage(pre) {
+		var code = pre.querySelector("code");
+		var nodes = [pre, code].filter(Boolean);
+		// A wrapper names the language only when it holds just this block.
+		for (var parent = pre.parentElement, depth = 0; parent && parent !== body && depth < 2; parent = parent.parentElement, depth++) {
+			if (parent.getElementsByTagName("pre").length === 1) {
+				nodes.push(parent);
+			}
+		}
+		for (var index = 0; index < nodes.length; index++) {
+			var value = codeLanguageOf(nodes[index], index >= (code ? 2 : 1)).trim();
+			if (value) {
+				var key = value.toLowerCase();
+				// Plain text, or something that isn't a language name at all.
+				if (plainCodeLanguages.test(key) || !/^[a-z][\w+#.-]{0,23}$/i.test(value)) {
+					return "";
+				}
+				return codeLanguageNames[key] || value;
+			}
+		}
+		return "";
+	}
+
+	// The text Copy takes. Rouge and Chroma tables put line numbers in their own
+	// column; copy only the code column.
+	function codeText(pre) {
+		var columns = pre.querySelectorAll("td.code pre, td.rouge-code pre, td.lntd:last-child pre");
+		var parts = columns.length ? Array.prototype.slice.call(columns) : [pre];
+		return parts.map(function (part) {
+			return (part.innerText || part.textContent || "").replace(/\n$/, "");
+		}).join("\n");
+	}
+
+	// On the Mac, a code block shows a quiet Copy button while the pointer is
+	// over it, beside the block's language when it names one. Touch screens
+	// select text instead, so they get neither.
+	function enableCodeCopy() {
+		var fineHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
+		if (!body || !fineHover || !fineHover.matches) {
+			return;
+		}
+
+		function copyText(text, done) {
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(done, function () {
+					copyWithSelection(text, done);
+				});
+			} else {
+				copyWithSelection(text, done);
+			}
+		}
+
+		function copyWithSelection(text, done) {
+			var area = document.createElement("textarea");
+			area.value = text;
+			area.setAttribute("readonly", "");
+			area.style.position = "fixed";
+			area.style.opacity = "0";
+			document.body.appendChild(area);
+			area.select();
+			var copied = false;
+			try {
+				copied = document.execCommand("copy");
+			} catch (error) {}
+			area.remove();
+			if (copied) {
+				done();
+			}
+		}
+
+		// Read every block before changing any, and count lines from the text and
+		// its <br>s (Medium breaks lines with <br>), not innerText: innerText lays
+		// out the page, and doing that between changes would lay it out once per
+		// block.
+		var blocks = [];
+		Array.prototype.forEach.call(body.querySelectorAll("pre"), function (pre) {
+			if (pre.closest("table")) {
+				return;
+			}
+			var text = (pre.textContent || "").replace(/\n$/, "");
+			var lines = text.split("\n").length + pre.getElementsByTagName("br").length;
+			if (lines < 2 && text.length < 40) {
+				return;
+			}
+			// Read the language before wrapping: GitHub names it on the block's wrapper.
+			blocks.push({ pre: pre, language: codeLanguage(pre), oneLine: lines < 2 });
+		});
+
+		blocks.forEach(function (block) {
+			var pre = block.pre;
+			var language = block.language;
+			var wrap = document.createElement("div");
+			// A one-line command gets a full-height Copy cap (see .calmCodeOneLine).
+			wrap.className = block.oneLine ? "calmCode calmCodeOneLine" : "calmCode";
+			pre.parentNode.insertBefore(wrap, pre);
+			wrap.appendChild(pre);
+			var button = document.createElement("button");
+			button.type = "button";
+			button.className = "calmCopy";
+			button.textContent = "Copy";
+			button.setAttribute("aria-label", "Copy code");
+			button.addEventListener("click", function () {
+				copyText(codeText(pre), function () {
+					button.textContent = "Copied";
+					setTimeout(function () {
+						button.textContent = "Copy";
+					}, 1400);
+				});
+			});
+			var tools = document.createElement("div");
+			tools.className = "calmCodeTools";
+			if (language) {
+				var label = document.createElement("span");
+				label.className = "calmCodeLanguage";
+				label.textContent = language;
+				tools.appendChild(label);
+			}
+			tools.appendChild(button);
+			wrap.appendChild(tools);
+		});
+	}
+
+	// One odd feed shouldn't stop the reading map or the steps after it.
+	function safely(step) {
+		try {
+			step();
+		} catch (error) {}
+	}
+
+	function normalizeMetadata() {
+		Array.prototype.forEach.call(metadataItems, function (metadataItem) {
+			if (metadataItem === readingTime) {
+				return;
+			}
+
+			var text = (metadataItem.textContent || "").trim();
+			metadataItem.hidden = !text || isPlaceholderValue(text);
+		});
+	}
+
+	function updateMetadataVisibility() {
+		if (!articleMeta) {
+			return;
+		}
+
+		var hasVisibleMetadata = Array.prototype.some.call(metadataItems, function (metadataItem) {
+			return !metadataItem.hidden;
+		});
+		articleMeta.hidden = !hasVisibleMetadata;
+	}
+
+	function hideReadingTime() {
+		if (!readingTime) {
+			return;
+		}
+		readingTime.hidden = true;
+		readingTime.textContent = "";
+		readingTime.removeAttribute("aria-label");
+	}
+
+	function updateReadingTime() {
+		if (!body || !readingTime) {
+			hideReadingTime();
+			return;
+		}
+
+		var text = (body.innerText || body.textContent || "").trim();
+		var words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+		var minutes = Math.ceil(words / 225);
+		if (minutes < 4) {
+			hideReadingTime();
+			return;
+		}
+
+		readingTime.textContent = minutes + " min";
+		readingTime.setAttribute("aria-label", "Estimated reading time: " + minutes + " minutes");
+		readingTime.hidden = false;
+	}
+
+	function initToc() {
+		if (!body || !toc || !tocList || shouldDisableRail()) {
+			if (toc) {
+				toc.hidden = true;
+			}
+			return;
+		}
+
+		var titleText = title ? title.textContent.trim() : "";
+		var markerCount = 5;
+		var root = document.documentElement;
+		var markerLabels = ["Top", "25%", "50%", "75%", "Bottom"];
+		var reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+		var hasPointerEvents = "PointerEvent" in window;
+		var isScrubbing = false;
+		var scrubIndex = -1;
+		var activePointerId = null;
+		var activeTouchId = null;
+		var markerCenters = [];
+		var cachedTargetTops = [];
+		var scrollFrame = null;
+		var MAX_HEADING_MARKERS = 8;
+		var MIN_HEADING_MARKERS = 5;
+		// Scroll positions round to whole or device pixels, so a heading scrolled
+		// to the marker line can sit a fraction below it. Count it as reached.
+		var ACTIVE_SECTION_TOLERANCE = 2;
+		var noisyHeadingPattern = /^(advertisement|sponsored|related(?: posts|stories)?|share(?: this)?|comments?|more(?: stories)?|newsletter|subscribe)$/i;
+
+		function getScrollMax() {
+			return Math.max(0, root.scrollHeight - window.innerHeight);
+		}
+
+		function getMarkerOffset() {
+			return Math.max(72, Math.min(128, window.innerHeight * 0.12));
+		}
+
+		function observeLayoutChanges(callback) {
+			var frame = null;
+			var observer = null;
+
+			function runCallback() {
+				frame = null;
+				callback();
+			}
+
+			function scheduleCallback() {
+				if (frame === null) {
+					frame = window.requestAnimationFrame(runCallback);
+				}
+			}
+
+			// NetNewsWire 7.3 places media beside the body inside <article>, so
+			// watch the whole article for late-loading images and size changes.
+			var layoutRoot = (body.closest && body.closest("article")) || body;
+			window.addEventListener("resize", scheduleCallback);
+			layoutRoot.addEventListener("load", scheduleCallback, true);
+			if ("ResizeObserver" in window) {
+				observer = new window.ResizeObserver(scheduleCallback);
+				observer.observe(layoutRoot);
+			}
+
+			return function stopObservingLayout() {
+				window.removeEventListener("resize", scheduleCallback);
+				layoutRoot.removeEventListener("load", scheduleCallback, true);
+				if (observer) {
+					observer.disconnect();
+				}
+				if (frame !== null) {
+					window.cancelAnimationFrame(frame);
+				}
+			};
+		}
+
+		function normalizeHeadingText(text) {
+			return text.replace(/\s+/g, " ").trim().toLowerCase();
+		}
+
+		function capHeadingMarkers(candidates) {
+			if (candidates.length <= MAX_HEADING_MARKERS) {
+				return candidates;
+			}
+			var sampled = [];
+			for (var index = 0; index < MAX_HEADING_MARKERS; index++) {
+				var sourceIndex = Math.round(index * (candidates.length - 1) / (MAX_HEADING_MARKERS - 1));
+				sampled.push(candidates[sourceIndex]);
+			}
+			return sampled;
+		}
+
+		var rawHeadings = Array.prototype.slice.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"))
+			.filter(function (heading) {
+				// A Ghost toggle card's heading is a question in an FAQ, not a section.
+				return heading.textContent.trim().length > 0 && !(heading.closest && heading.closest(".kg-toggle-card"));
+			});
+		var titleKey = normalizeHeadingText(titleText);
+		var seenHeadingKeys = {};
+		var sectionHeadings = rawHeadings.filter(function (heading) {
+			var text = heading.textContent.replace(/\s+/g, " ").trim();
+			var key = normalizeHeadingText(text);
+			if (!key || (titleKey && key === titleKey) || text.length > 100 || noisyHeadingPattern.test(text) || seenHeadingKeys[key]) {
+				return false;
+			}
+			seenHeadingKeys[key] = true;
+			return true;
+		});
+		var primaryLevel = sectionHeadings.reduce(function (level, heading) {
+			return Math.min(level, Number(heading.tagName.slice(1)));
+		}, 6);
+		var headingCandidates = sectionHeadings.filter(function (heading) {
+			var level = Number(heading.tagName.slice(1));
+			return level === primaryLevel;
+		});
+		if (headingCandidates.length < MIN_HEADING_MARKERS) {
+			headingCandidates = sectionHeadings.filter(function (heading) {
+				return Number(heading.tagName.slice(1)) <= primaryLevel + 1;
+			});
+		}
+		var headings = capHeadingMarkers(headingCandidates);
+		var useHeadingTargets = headings.length >= MIN_HEADING_MARKERS;
+
+		if (root.scrollHeight < window.innerHeight * 2) {
+			toc.hidden = true;
+
+			function rebuildIfArticleGrows() {
+				if (root.scrollHeight < window.innerHeight * 2) {
+					return;
+				}
+				var cleanup = tocCleanup;
+				tocCleanup = null;
+				if (cleanup) {
+					cleanup();
+				}
+				tocCleanup = initToc() || null;
+			}
+
+			var stopWatchingShortArticle = observeLayoutChanges(rebuildIfArticleGrows);
+
+			return function cleanupShortArticleWatch() {
+				stopWatchingShortArticle();
+				resetToc();
+			};
+		}
+		toc.classList.toggle("is-heading-based", useHeadingTargets);
+
+		if (titleText) {
+			markerLabels[0] = titleText;
+		}
+
+		function addTocItem(text, className) {
+			var item = document.createElement("li");
+			var control = document.createElement("button");
+			item.className = className;
+			control.type = "button";
+			control.setAttribute("aria-label", text);
+			control.setAttribute("data-label", text);
+			control.textContent = text;
+			item.appendChild(control);
+			tocList.appendChild(item);
+		}
+
+		tocList.textContent = "";
+		var sectionTargets = [];
+		if (useHeadingTargets) {
+			if (titleText && header) {
+				addTocItem(titleText, "article");
+				sectionTargets.push({ element: header, top: 0 });
+			}
+			headings.forEach(function (heading) {
+				addTocItem(heading.textContent.trim(), heading.tagName.toLowerCase());
+				sectionTargets.push({ element: heading });
+			});
+		} else {
+			for (var i = 0; i < markerCount; i++) {
+				var ratio = i / (markerCount - 1);
+				var label = markerLabels[i] || ("Section " + (i + 1));
+				var cssClass = i === 0 ? "article" : "section";
+				addTocItem(label, cssClass);
+				sectionTargets.push({ ratio: ratio });
+			}
+		}
+
+		if (tocList.children.length < 1) {
+			toc.hidden = true;
+			return;
+		}
+		toc.hidden = false;
+
+		var controls = Array.prototype.slice.call(tocList.querySelectorAll("button"));
+
+		function setActiveSection(activeIndex) {
+			controls.forEach(function (control, index) {
+				var item = control.parentElement;
+				var isActive = index === activeIndex;
+				control.classList.toggle("active", isActive);
+				if (isActive) {
+					control.setAttribute("aria-current", "location");
+				} else {
+					control.removeAttribute("aria-current");
+				}
+				if (!item) {
+					return;
+				}
+				item.classList.toggle("is-before", activeIndex > -1 && index < activeIndex);
+				item.classList.toggle("is-after", activeIndex > -1 && index > activeIndex);
+			});
+
+			var activeControl = activeIndex > -1 ? controls[activeIndex] : null;
+			if (tocContext && useHeadingTargets && activeControl) {
+				var activeRect = activeControl.getBoundingClientRect();
+				var tocRect = toc.getBoundingClientRect();
+				tocContext.textContent = activeControl.getAttribute("data-label") || "";
+				tocContext.style.top = (activeRect.top - tocRect.top + activeRect.height / 2) + "px";
+			} else if (tocContext) {
+				tocContext.textContent = "";
+				tocContext.style.top = "";
+			}
+		}
+
+		if (controls[0]) {
+			setActiveSection(0);
+		}
+
+		function getTargetTop(section) {
+			var scrollTop = window.pageYOffset || root.scrollTop || document.body.scrollTop || 0;
+			if (section.element) {
+				return typeof section.top === "number" ? section.top : section.element.getBoundingClientRect().top + scrollTop;
+			}
+			return Math.round(getScrollMax() * section.ratio);
+		}
+
+		// Cache where the page should scroll for each marker, not where each
+		// target sits. Headings scroll to the marker line, depth markers to their
+		// share of the scroll range, so "Bottom" reaches the true end.
+		function getTargetScrollTop(section, markerOffset, scrollMax) {
+			var top = getTargetTop(section);
+			if (section.element) {
+				top = top <= 0 ? 0 : top - markerOffset;
+			}
+			return Math.max(0, Math.min(scrollMax, top));
+		}
+
+		function cacheTargetOffsets() {
+			var markerOffset = getMarkerOffset();
+			var scrollMax = getScrollMax();
+			cachedTargetTops = sectionTargets.map(function (section) {
+				return getTargetScrollTop(section, markerOffset, scrollMax);
+			});
+
+			// Headings on the article's last screen can't scroll up to the marker
+			// line, so they would all share the bottom position and only the last
+			// could ever be current. Spread them across the final stretch of
+			// scrolling, in order, so each one gets its own place.
+			var firstUnreachable = -1;
+			for (var index = 0; index < cachedTargetTops.length; index++) {
+				if (index > 0 && cachedTargetTops[index] >= scrollMax) {
+					firstUnreachable = index;
+					break;
+				}
+			}
+			if (firstUnreachable < 0) {
+				return;
+			}
+			var start = cachedTargetTops[firstUnreachable - 1];
+			var count = cachedTargetTops.length - firstUnreachable;
+			for (var step = 0; step < count; step++) {
+				cachedTargetTops[firstUnreachable + step] = Math.round(start + (scrollMax - start) * (step + 1) / count);
+			}
+		}
+
+		function cacheMarkerCenters() {
+			markerCenters = controls.map(function (control) {
+				var rect = control.getBoundingClientRect();
+				return rect.top + rect.height / 2;
+			});
+		}
+
+		function getNearestMarkerIndexFromY(clientY) {
+			if (markerCenters.length < 1) {
+				return -1;
+			}
+
+			var activeIndex = 0;
+			var bestDistance = Infinity;
+			markerCenters.forEach(function (centerY, index) {
+				var distance = Math.abs(centerY - clientY);
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					activeIndex = index;
+				}
+			});
+			return activeIndex;
+		}
+
+		function setScrubTargetFromY(clientY) {
+			var nextIndex = getNearestMarkerIndexFromY(clientY);
+			if (nextIndex !== scrubIndex) {
+				scrubIndex = nextIndex;
+				setActiveSection(scrubIndex);
+			}
+		}
+
+		function beginScrub(pointerId, clientY) {
+			isScrubbing = true;
+			activePointerId = pointerId;
+			cacheMarkerCenters();
+			setScrubTargetFromY(clientY);
+			toc.classList.add("isScrubbing");
+		}
+
+		function moveScrub(clientY) {
+			if (!isScrubbing) {
+				return;
+			}
+			setScrubTargetFromY(clientY);
+		}
+
+		function endScrub() {
+			if (!isScrubbing) {
+				return;
+			}
+			isScrubbing = false;
+			toc.classList.remove("isScrubbing");
+			activePointerId = null;
+			activeTouchId = null;
+			var indexToScroll = scrubIndex;
+			scrubIndex = -1;
+			if (indexToScroll > -1) {
+				scrollToSection(sectionTargets[indexToScroll], indexToScroll);
+			}
+			updateActiveFromScroll();
+		}
+
+		function getBehavior() {
+			if (reducedMotionQuery && reducedMotionQuery.matches) {
+				return "auto";
+			}
+			return "smooth";
+		}
+
+		function updateActiveFromScroll() {
+			if (sectionTargets.length < 1) {
+				return;
+			}
+
+			var scrollTop = window.pageYOffset || root.scrollTop || document.body.scrollTop || 0;
+			var activeIndex = 0;
+			cachedTargetTops.forEach(function (targetScrollTop, index) {
+				if (scrollTop + ACTIVE_SECTION_TOLERANCE >= targetScrollTop) {
+					activeIndex = index;
+				}
+			});
+			setActiveSection(activeIndex);
+		}
+
+		function scrollToSection(section, sectionIndex) {
+			if (!section) {
+				return;
+			}
+			var nextTop = cachedTargetTops[sectionIndex];
+			if (typeof nextTop !== "number") {
+				nextTop = getTargetScrollTop(section, getMarkerOffset(), getScrollMax());
+			}
+			try {
+				window.scrollTo({
+					top: nextTop,
+					left: 0,
+					behavior: getBehavior()
+				});
+			} catch (error) {
+				window.scrollTo(0, nextTop);
+			}
+		}
+
+		function getTouchPoint(event, touchId) {
+			var points = event.touches || event.changedTouches;
+			if (!points || points.length < 1) {
+				return null;
+			}
+			for (var i = 0; i < points.length; i++) {
+				var touch = points[i];
+				if (touch.identifier === touchId) {
+					return touch;
+				}
+			}
+			return points[0];
+		}
+
+		function onPointerDown(event) {
+			if (event.button && event.button !== 0) {
+				return;
+			}
+			if (!event.isPrimary) {
+				return;
+			}
+			event.preventDefault();
+			if (toc.setPointerCapture) {
+				try {
+					toc.setPointerCapture(event.pointerId);
+				} catch (error) {
+					// Without capture, the pointerleave listener still ends the scrub.
+				}
+			}
+			beginScrub(event.pointerId, event.clientY);
+		}
+
+		function onPointerMove(event) {
+			if (!isScrubbing || event.pointerId !== activePointerId) {
+				return;
+			}
+			event.preventDefault();
+			moveScrub(event.clientY);
+		}
+
+		function onPointerEnd(event) {
+			if (!isScrubbing) {
+				return;
+			}
+			if (activePointerId !== null && event.pointerId !== activePointerId) {
+				return;
+			}
+			event.preventDefault();
+			endScrub();
+		}
+
+		function onTouchStart(event) {
+			if (isScrubbing || !event.touches || event.touches.length < 1) {
+				return;
+			}
+			var touch = event.touches[0];
+			activeTouchId = touch.identifier;
+			event.preventDefault();
+			beginScrub(null, touch.clientY);
+		}
+
+		function onTouchMove(event) {
+			if (!isScrubbing || !event.touches || event.touches.length < 1) {
+				return;
+			}
+			var touch = getTouchPoint(event, activeTouchId);
+			if (!touch) {
+				return;
+			}
+			event.preventDefault();
+			moveScrub(touch.clientY);
+		}
+
+		function onTouchEnd(event) {
+			if (!isScrubbing) {
+				return;
+			}
+			if (!event.changedTouches || event.changedTouches.length < 1) {
+				return;
+			}
+			var touch = getTouchPoint(event, activeTouchId);
+			if (!touch) {
+				return;
+			}
+			event.preventDefault();
+			endScrub();
+		}
+
+		if (hasPointerEvents) {
+			toc.addEventListener("pointerdown", onPointerDown, { passive: false });
+			toc.addEventListener("pointermove", onPointerMove, { passive: false });
+			toc.addEventListener("pointerup", onPointerEnd, { passive: false });
+			toc.addEventListener("pointercancel", onPointerEnd, { passive: false });
+			toc.addEventListener("pointerleave", onPointerEnd, { passive: false });
+		} else {
+			toc.addEventListener("touchstart", onTouchStart, { passive: false });
+			toc.addEventListener("touchmove", onTouchMove, { passive: false });
+			toc.addEventListener("touchend", onTouchEnd, { passive: false });
+			toc.addEventListener("touchcancel", onTouchEnd, { passive: false });
+		}
+
+		var controlClickHandlers = controls.map(function (control, index) {
+			var clickHandler = function (event) {
+				event.preventDefault();
+				scrollToSection(sectionTargets[index], index);
+				setActiveSection(index);
+			};
+			control.addEventListener("click", clickHandler);
+			return clickHandler;
+		});
+
+		function refreshLayout() {
+			cacheTargetOffsets();
+			cacheMarkerCenters();
+			toc.hidden = root.scrollHeight < window.innerHeight * 2;
+			updateActiveFromScroll();
+		}
+
+		function runActiveUpdate() {
+			scrollFrame = null;
+			updateActiveFromScroll();
+		}
+
+		function requestActiveUpdate() {
+			if (scrollFrame === null) {
+				scrollFrame = window.requestAnimationFrame(runActiveUpdate);
+			}
+		}
+
+		refreshLayout();
+		window.addEventListener("scroll", requestActiveUpdate, { passive: true });
+		var stopObservingLayout = observeLayoutChanges(refreshLayout);
+
+		return function cleanupToc() {
+			if (hasPointerEvents) {
+				toc.removeEventListener("pointerdown", onPointerDown);
+				toc.removeEventListener("pointermove", onPointerMove);
+				toc.removeEventListener("pointerup", onPointerEnd);
+				toc.removeEventListener("pointercancel", onPointerEnd);
+				toc.removeEventListener("pointerleave", onPointerEnd);
+			} else {
+				toc.removeEventListener("touchstart", onTouchStart);
+				toc.removeEventListener("touchmove", onTouchMove);
+				toc.removeEventListener("touchend", onTouchEnd);
+				toc.removeEventListener("touchcancel", onTouchEnd);
+			}
+			controls.forEach(function (control, index) {
+				control.removeEventListener("click", controlClickHandlers[index]);
+			});
+			window.removeEventListener("scroll", requestActiveUpdate);
+			stopObservingLayout();
+			if (scrollFrame !== null) {
+				window.cancelAnimationFrame(scrollFrame);
+			}
+			resetToc();
+		};
+	}
+
+	function resetToc() {
+		if (!toc || !tocList) {
+			return;
+		}
+		toc.hidden = true;
+		toc.classList.remove("is-heading-based");
+		toc.classList.remove("isScrubbing");
+		tocList.textContent = "";
+		if (tocContext) {
+			tocContext.textContent = "";
+			tocContext.style.top = "";
+		}
+	}
+
+	// Footnotes open in the text. A tap on the number puts the note on its own
+	// lines right under the line that holds the number, pushing what follows
+	// down; another tap on the number, or Escape, closes it and the text goes
+	// back exactly as it was. NetNewsWire's own popover (newsfoot.js) floats
+	// over the lines below and covers them, so this takes the tap first. At
+	// load this adds one listener and touches no footnote; a note is built only
+	// when it is opened.
+	function enableFootnoteNotes() {
+		if (!body) {
+			return;
+		}
+
+		var openNotes = [];
+		var count = 0;
+		var blocks = "p, li, dd, dt, blockquote, td, th, figcaption, h1, h2, h3, h4, h5, h6";
+		var backLinks = "a[href*='#fnr'], a[href^='#'][href$='-link'], [role='doc-backlink'], [data-footnote-backref], .footnote-back, .footnote-backref, .footnote-return, .reversefootnote, .footnoteBackLink";
+
+		// A back link (to #fnref..., or one of the platforms' back-link
+		// classes) is never a marker, even where a platform calls it "footnote".
+		function isMarker(link) {
+			if (link.matches(backLinks) || /^#(?:user-content-)?fnref/i.test(link.hash)) {
+				return false;
+			}
+			return link.classList.contains("footnote") || link.matches("a[id^='footnote-anchor-']");
+		}
+
+		// The note's text, without the back arrow and without ids that would
+		// repeat ones already on the page.
+		function noteFor(link) {
+			var id = "";
+			try {
+				id = link.hash ? decodeURIComponent(link.hash.slice(1)) : "";
+			} catch (error) {
+				return null;
+			}
+			var target = id && document.getElementById(id);
+			if (!target || !body.contains(target) || target.contains(link)) {
+				return null;
+			}
+			var note = document.createElement("span");
+			if (link.matches("a[id^='footnote-anchor-']")) {
+				// Substack: the target is the note's own number, and its text
+				// follows in the elements after it.
+				for (var node = target.nextElementSibling; node && !node.matches("a[id^='footnote-']"); node = node.nextElementSibling) {
+					note.appendChild(node.cloneNode(true));
+				}
+			} else {
+				Array.prototype.forEach.call(target.childNodes, function (child) {
+					note.appendChild(child.cloneNode(true));
+				});
+			}
+			Array.prototype.forEach.call(note.querySelectorAll("a"), function (anchor) {
+				var href = anchor.getAttribute("href") || "";
+				if (anchor.matches(backLinks) || href.charAt(0) === "#" && /^[\s↩↑⏎⤴^︎️]*$/.test(anchor.textContent)) {
+					anchor.remove();
+				}
+			});
+			Array.prototype.forEach.call(note.querySelectorAll("[id]"), function (element) {
+				element.removeAttribute("id");
+			});
+			if (!note.textContent.trim()) {
+				return null;
+			}
+			var number = document.createElement("span");
+			number.className = "calmNoteNumber";
+			number.textContent = link.textContent.trim().replace(/^\[(.*)\]$/, "$1");
+			// The number leads the note's first line: inside its first
+			// paragraph, also when a wrapper holds that paragraph (Substack's
+			// div.footnote-content).
+			var lead = note;
+			for (var first = note.firstChild; first; first = first.firstChild) {
+				while (first && (first.nodeType === 8 || (first.nodeType === 3 && !first.data.trim()))) {
+					first = first.nextSibling;
+				}
+				if (!first || first.nodeType !== 1 || !/^(?:P|DIV|SECTION)$/.test(first.tagName)) {
+					break;
+				}
+				lead = first;
+				if (first.tagName === "P") {
+					break;
+				}
+			}
+			while (lead.firstChild && (lead.firstChild.nodeType === 8 || (lead.firstChild.nodeType === 3 && !lead.firstChild.data.trim()))) {
+				lead.firstChild.remove();
+			}
+			lead.insertBefore(document.createTextNode(" "), lead.firstChild);
+			lead.insertBefore(number, lead.firstChild);
+			note.className = "calmNote";
+			note.setAttribute("role", "note");
+			note.id = "calm-note-" + (++count);
+			return note;
+		}
+
+		// Where the line holding the marker ends: the first character after it
+		// that sits on a lower line. The note goes there, so the lines above it
+		// keep their words. If that point is inside a link, the link ends at
+		// the line's end and continues after the note.
+		function place(link, note) {
+			var marker = link.closest("sup") || link;
+			var block = marker.closest(blocks);
+			if (!block || !body.contains(block)) {
+				marker.parentNode.insertBefore(note, marker.nextSibling);
+				return null;
+			}
+			var bottom = marker.getBoundingClientRect().bottom;
+			var range = document.createRange();
+			var walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, null, false);
+			walker.currentNode = marker;
+			var text;
+			while ((text = walker.nextNode())) {
+				if (marker.contains(text) || !text.data.trim()) {
+					continue;
+				}
+				range.setStart(text, text.data.length - 1);
+				range.setEnd(text, text.data.length);
+				var last = range.getBoundingClientRect();
+				if (!last.height || last.top < bottom) {
+					continue;
+				}
+				var low = 0;
+				var high = text.data.length - 1;
+				while (low < high) {
+					var middle = (low + high) >> 1;
+					range.setStart(text, middle);
+					range.setEnd(text, middle + 1);
+					var rect = range.getBoundingClientRect();
+					if (rect.height && rect.top >= bottom) {
+						high = middle;
+					} else {
+						low = middle + 1;
+					}
+				}
+				// The new line starts at this character, or at the outermost
+				// element that begins with it.
+				var point = text;
+				if (low === 0) {
+					while (point.parentNode !== block && !point.previousSibling) {
+						point = point.parentNode;
+					}
+				}
+				var inText = point === text && low > 0;
+				// Inside emphasis or a span the note can go in place; a link
+				// would carry its tap and underline into the note.
+				var anchor = null;
+				for (var up = point.parentNode; up !== block; up = up.parentNode) {
+					if (up.tagName === "A") {
+						anchor = up;
+					}
+				}
+				if (!anchor) {
+					if (!inText) {
+						point.parentNode.insertBefore(note, point);
+						return null;
+					}
+					var rest = text.splitText(low);
+					text.parentNode.insertBefore(note, rest);
+					return { before: text, rest: rest };
+				}
+				// The line ends inside a link: end the link there and carry on
+				// in a copy of it after the note. Closing joins them again.
+				var depth = 0;
+				for (var level = inText ? text.parentNode : point.parentNode; level !== anchor; level = level.parentNode) {
+					depth++;
+				}
+				if (inText) {
+					range.setStart(text, low);
+				} else {
+					range.setStartBefore(point);
+				}
+				range.setEnd(anchor, anchor.childNodes.length);
+				var tail = anchor.cloneNode(false);
+				tail.appendChild(range.extractContents());
+				for (var copy = tail, i = 0; copy && copy.nodeType === 1 && i <= depth; copy = copy.firstChild, i++) {
+					copy.removeAttribute("id");
+				}
+				anchor.parentNode.insertBefore(tail, anchor.nextSibling);
+				anchor.parentNode.insertBefore(note, tail);
+				return { head: anchor, tail: tail, depth: depth, inText: inText };
+			}
+			block.appendChild(note);
+			return null;
+		}
+
+		// Puts back together a link that place() ended at a line's end: each
+		// copied level takes its children back, down to the split text.
+		function rejoin(head, tail, depth, inText) {
+			var seam = head.lastChild;
+			var first = tail.firstChild;
+			while (tail.firstChild) {
+				head.appendChild(tail.firstChild);
+			}
+			tail.remove();
+			if (!seam || !first) {
+				return;
+			}
+			if (depth > 0) {
+				if (seam.nodeType === 1 && first.nodeType === 1) {
+					rejoin(seam, first, depth - 1, inText);
+				}
+			} else if (inText && seam.nodeType === 3 && first.nodeType === 3) {
+				seam.appendData(first.data);
+				first.remove();
+			}
+		}
+
+		function reveal(link, note) {
+			var noteBox = note.getBoundingClientRect();
+			var overflow = noteBox.bottom + 16 - window.innerHeight;
+			if (overflow > 0) {
+				window.scrollBy(0, Math.min(overflow, Math.max(0, link.getBoundingClientRect().top - 16)));
+			}
+		}
+
+		function open(link, note, quietly) {
+			var entry = { link: link, note: note, split: place(link, note) };
+			openNotes.push(entry);
+			link.setAttribute("aria-expanded", "true");
+			link.setAttribute("aria-controls", note.id);
+			if (openNotes.length === 1) {
+				document.addEventListener("keydown", onKey, true);
+				window.addEventListener("resize", onResize);
+			}
+			if (!quietly) {
+				reveal(link, note);
+			}
+		}
+
+		// Notes opened later may sit inside this one's split (two numbers on
+		// one line), so they come out first, newest first, and go back after.
+		function close(entry) {
+			var later = openNotes.slice(openNotes.indexOf(entry) + 1);
+			later.slice().reverse().forEach(shut);
+			shut(entry);
+			later.forEach(function (item) {
+				open(item.link, item.note, true);
+			});
+		}
+
+		function shut(entry) {
+			entry.note.remove();
+			var split = entry.split;
+			if (split && split.tail) {
+				if (split.tail.parentNode && split.head.nextSibling === split.tail) {
+					rejoin(split.head, split.tail, split.depth, split.inText);
+				}
+			} else if (split && split.rest.parentNode && split.rest.previousSibling === split.before) {
+				split.before.appendData(split.rest.data);
+				split.rest.remove();
+			}
+			entry.link.setAttribute("aria-expanded", "false");
+			openNotes.splice(openNotes.indexOf(entry), 1);
+			if (!openNotes.length) {
+				document.removeEventListener("keydown", onKey, true);
+				window.removeEventListener("resize", onResize);
+			}
+		}
+
+		function onKey(event) {
+			if (event.key === "Escape" && openNotes.length) {
+				event.preventDefault();
+				openNotes.slice().reverse().forEach(shut);
+			}
+		}
+
+		// A new width moves the line ends, so put open notes back at their
+		// marker's new line end.
+		function onResize() {
+			var entries = openNotes.slice();
+			entries.slice().reverse().forEach(shut);
+			entries.forEach(function (entry) {
+				open(entry.link, entry.note, true);
+			});
+		}
+
+		document.addEventListener("click", function (event) {
+			var link = event.target && event.target.closest ? event.target.closest("a[href*='#']") : null;
+			if (!link || !body.contains(link) || link.closest(".calmNote") || !isMarker(link)) {
+				return;
+			}
+			var entry = null;
+			openNotes.forEach(function (item) {
+				if (item.link === link) {
+					entry = item;
+				}
+			});
+			var note = entry ? null : noteFor(link);
+			if (!entry && !note) {
+				return;
+			}
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			if (entry) {
+				close(entry);
+			} else {
+				open(link, note);
+			}
+		}, true);
+	}
+
+	function syncTocMode() {
+		if (!body || !toc || !tocList || shouldDisableRail()) {
+			if (tocCleanup) {
+				tocCleanup();
+				tocCleanup = null;
+			} else {
+				resetToc();
+			}
+			return;
+		}
+
+		if (!tocCleanup) {
+			tocCleanup = initToc() || null;
+		}
+	}
+
+	function observeCompactRail() {
+		if (!compactRailQuery) {
+			return;
+		}
+		if (compactRailQuery.addEventListener) {
+			compactRailQuery.addEventListener("change", syncTocMode);
+		} else if (compactRailQuery.addListener) {
+			compactRailQuery.addListener(syncTocMode);
+		}
+	}
+
+	safely(markInlineImages);
+	safely(removeStrayBreaks);
+	safely(hideFeedCredit);
+	safely(offerSignupPages);
+	safely(restoreFootnoteIds);
+	safely(markFootnotes);
+	safely(markUntitled);
+	safely(markArticleLanguage);
+	safely(layoutGalleries);
+	safely(showVideoThumbnails);
+	safely(quietAudioCaptions);
+	safely(dropDuplicateLeadImage);
+	safely(matchTweetTheme);
+	hideBlankBlocks();
+	normalizeMetadata();
+	hideEmptyExternalLink();
+	updateReadingTime();
+	updateMetadataVisibility();
+	safely(enableCodeCopy);
+	safely(enableImageViewer);
+	safely(enableFootnoteNotes);
+	observeCompactRail();
+	syncTocMode();
+})();
+(function () {
+	// Update line. In the two weeks after a Calm release, a long article can
+	// end with one faint line naming the new version and a link that installs
+	// it. Calm asks GitHub at most once a week, only from long articles, and
+	// sends nothing about what you read.
+	var BUILD = 17;
+	var SOURCE = "https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/updates.json";
+	var DAY = 24 * 60 * 60 * 1000;
+	var CHECK_EVERY = 7 * DAY;
+	var WINDOW = 14 * DAY;
+	var KEY = "calm.updates";
+	var line = document.getElementById("calmUpdate");
+	var body = document.getElementById("bodyContainer");
+	if (!line || !body) return;
+
+	var words = (body.textContent || "").split(/\s+/).filter(Boolean).length;
+	if (words < 250) return;
+
+	function show(entry) {
+		if (!entry || !(entry.build > BUILD)) return;
+		var released = Date.parse(entry.released);
+		if (!(Date.now() - released < WINDOW)) return;
+		line.querySelector(".calmUpdateText").textContent = "Calm " + entry.version + " is out.";
+		line.hidden = false;
+	}
+
+	var cached = null;
+	try { cached = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+	if (cached && Date.now() - cached.at < CHECK_EVERY) {
+		show(cached.entry);
+		return;
+	}
+	if (typeof fetch !== "function") return;
+	fetch(SOURCE, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" })
+		.then(function (r) { return r.ok ? r.json() : null; })
+		.then(function (entry) {
+			try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), entry: entry })); } catch (e) {}
+			show(entry);
+		})
+		.catch(function () {});
+})();
+</script>
+</body></html>
