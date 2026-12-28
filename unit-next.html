@@ -2890,7 +2890,8 @@ test("@webkit shows a whole section name beside the widest columns", async ({ pa
 				const node = document.querySelector(".readerTocContext");
 				node.textContent = "What the room gave me";
 				const box = node.getBoundingClientRect();
-				return { cut: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight + 1, left: box.left, width: box.width };
+				// 50vw counts a scroll bar that takes up room; the Mac's floats over the page.
+				return { cut: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight + 1, left: box.left + (innerWidth - document.documentElement.clientWidth) / 2, width: box.width };
 			}, size);
 			expect.soft(label.width, `${size} @${width}: has room`).toBeGreaterThan(60);
 			expect.soft(label.cut, `${size} @${width}: not cut`).toBe(false);
