@@ -6592,15 +6592,19 @@ article {
 }
 
 .articleMeta {
+	--reader-meta-gap: calc(0.7rem + 0.28em);
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.35rem;
+	gap: 0.35rem var(--reader-meta-gap);
 	margin-top: 0.95rem;
 	color: var(--reader-muted);
 	font-family: var(--reader-sans);
 	font-size: 0.96rem;
 	font-weight: 500;
 	line-height: 1.35;
+	/* Each dot hangs in the gap before its item. When an item starts a new line its
+	   dot falls outside the row and is cut off; 4px leaves room for focus rings. */
+	clip-path: inset(-1rem -4px);
 }
 
 /* Posts with no title (Bluesky, Mastodon, micro.blog) start at the source line. */
@@ -6614,7 +6618,11 @@ article {
 
 .articleMeta > span:not([hidden]) ~ span:not([hidden])::before {
 	content: &quot;·&quot;;
-	margin-right: 0.35rem;
+	display: inline-block;
+	width: var(--reader-meta-gap);
+	/* A hair more than its width, so rounding never pushes a long name to a new line. */
+	margin-inline-start: calc(var(--reader-meta-gap) * -1 - 0.1px);
+	text-align: center;
 	color: var(--reader-faint);
 }
 
