@@ -3008,21 +3008,24 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 							const range = document.createRange();
 							range.selectNodeContents(item);
 							const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
-							const first = rects[0];
-							return { start: rtl ? edge.right - first.right : first.left - edge.left, box: item.getBoundingClientRect() };
+							const lineTop = Math.min(...rects.map((rect) => rect.top));
+							const line = rects.filter((rect) => rect.top < lineTop + 4);
+							const start = rtl ? edge.right - Math.max(...line.map((rect) => rect.right)) : Math.min(...line.map((rect) => rect.left)) - edge.left;
+							return { start, top: lineTop, bottom: Math.max(...rects.map((rect) => rect.bottom)), box: item.getBoundingClientRect() };
 						});
 						const gap = parseFloat(getComputedStyle(row).columnGap);
 						const dateRange = document.createRange();
 						dateRange.selectNodeContents(row.querySelector(".metaDate a"));
 						return {
-							dateLines: dateRange.getClientRects().length,
+							dateLines: new Set(Array.from(dateRange.getClientRects(), (rect) => Math.round(rect.top))).size,
+							tap: innerWidth > 820 ? 44 : parseFloat(getComputedStyle(row.querySelector(".metaDate a"), "::after").height),
 							clip: getComputedStyle(row).clipPath,
 							gap,
 							items: text.map((item, index) => {
 								const before = text[index - 1];
-								const startsLine = !before || item.box.top >= before.box.bottom - 13;
+								const startsLine = !before || item.top > before.top + 8;
 								const end = before && (rtl ? edge.right - before.box.left : before.box.right - edge.left);
-								return { startsLine: Boolean(before) && startsLine, first: !before, start: item.start, space: before && item.start - end };
+								return { startsLine: Boolean(before) && startsLine, first: !before, start: item.start, space: before && item.start - end, level: before && item.top - before.top, clear: before && item.top - before.bottom };
 							}),
 							overflow: document.documentElement.scrollWidth - innerWidth,
 						};
@@ -3031,14 +3034,17 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 					expect.soft(seen.clip, where).toMatch(/^inset\(-\d+px -4px\)$/);
 					expect.soft(seen.gap, `${where}: the dot's middle is outside the clip`).toBeGreaterThan(12);
 					expect.soft(seen.dateLines, `${where}: the date stays on one line`).toBe(1);
+					expect.soft(seen.tap, `${where}: tap target`).toBeGreaterThanOrEqual(43.9);
 					expect.soft(seen.overflow, `${where}: fits`).toBeLessThanOrEqual(0);
 					for (const item of seen.items) {
 						if (item.first) continue;
 						if (item.startsLine) {
 							wrapped += 1;
+							expect.soft(item.clear, `${where}: lines don't touch`).toBeGreaterThan(2);
 							expect.soft(Math.abs(item.start), `${where}: wrapped item flush, got ${item.start}`).toBeLessThan(1);
 						} else {
 							inline += 1;
+							expect.soft(Math.abs(item.level), `${where}: on one level`).toBeLessThan(1);
 							expect.soft(Math.abs(item.space - seen.gap), `${where}: room for one dot, got ${item.space}`).toBeLessThan(1);
 						}
 					}
