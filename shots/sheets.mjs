@@ -8,6 +8,7 @@ const P = [
 	"When people ask how I got through that year, I tell them about the hour. They nod and ask which app I used to keep track of it. I say it was a man with a key.",
 ].map((t) => `<p>${t}</p>`);
 const essay = { title: "The Hour Before Opening", feedTitle: "Field Notes", byline: "Ana Whitlock", date: "Dec 28, 2026", html: P.join("") + "<h2>What the room taught me</h2>" + P.slice(3).join("") + P.join("") };
+const long = { ...essay, html: P.join("") };
 const folds = { ...essay, title: "Birds in the Courtyard", html: P[4] + `<details><summary>The full list for June</summary><p>Swift, wren, blackbird, two goldfinches, and a heron that stayed eleven minutes.</p></details>` + `<details class="b"><summary>Why the heron came back on the <em>fourteenth</em>, and what the driver said about it</summary><p>The pond had been cleaned the day before.</p></details>` + P[5] };
 const open = "document.querySelector('details').open=true";
 const gist = (src) => ({ ...essay, title: "Counting Birds With a Short Script", html: `<p>The list grew long enough that I wanted totals. This is the whole script:</p>${src}<p>It reads the file, counts each bird and prints the most common first.</p>${P[5]}` });
@@ -25,7 +26,7 @@ export const sheets = [
 	...three("fold-arrow", { dev: "iphone", w: 402, h: 600, article: folds, y: 130 }, [{ which: "before", label: "Before" }, { which: "after", label: "After, closed" }, { which: "after", label: "After, open", js: open }]),
 	...both("fold-arrow-mac", { dev: "mac", w: 760, h: 600, article: folds, y: 60, js: open }, 1.2, "Mac, before (this browser's own triangle)", "Mac, after"),
 	...three("gist", { dev: "iphone", w: 402, h: 610, article: gist(drawn), y: 150 }, [{ which: "before", label: "Before" }, { which: "after", label: "After" }, { which: "after", label: "After, when the code can't load", article: gist(missing) }]),
-	{ id: "dark-bands", zoom: 1.05, sheetRadius: 44, base: { dev: "iphone", dark: true, w: 402, h: 874, band: true, article: { ...essay, html: P.join("") } }, panes: [{ which: "before", label: "Before, top (modeled)" }, { which: "after", label: "After, top (modeled)" }, { which: "before", at: "end", y: "end", label: "Before, end (modeled)" }, { which: "after", at: "end", y: "end", label: "After, end (modeled)" }] },
+	...[["black", "after", "Pure black page"], ["fade", "fade", "Charcoal page with a fade"]].map(([id, which, name]) => ({ id: `bands-${id}`, zoom: 1.05, sheetRadius: 44, base: { dev: "iphone", dark: true, w: 402, h: 874, band: true, article: long }, panes: [{ which: "before", label: "Now (modeled)" }, { which, label: `${name}, top` }, { which, at: "end", y: "end", label: `${name}, end` }, { which, label: `${name}, short article`, article: { ...essay, title: "A Note on Tuesday", html: P[5] } }] })),
 	pair("same-mac", { dev: "mac", w: 900, h: 930, article: essay, js: m }, 1, "Mac, Calm 1.5.1", "Mac, Calm 1.5.2"),
 	pair("same-iphone", { dev: "iphone", w: 402, h: 874, article: essay, js: m }, 1.05, "iPhone, Calm 1.5.1", "iPhone, Calm 1.5.2"),
 	pair("same-mac-dark", { dev: "mac", dark: true, w: 900, h: 930, article: essay, js: m }, 1, "Mac, Calm 1.5.1", "Mac, Calm 1.5.2"),

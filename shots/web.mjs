@@ -7,7 +7,7 @@ import { sheets, checks } from "./sheets.mjs";
 const S = process.env.NNW, OUT = process.env.OUT; mkdirSync(OUT, { recursive: true });
 const R = (f) => readFileSync(`${S}/${f}`, "utf8"), AR = "Shared/Article Rendering";
 const core = R(`${AR}/core.css`);
-const themes = { before: process.env.BEFORE, after: process.env.AFTER };
+const themes = { before: process.env.BEFORE, after: process.env.AFTER, fade: "/home/claude/fade/Calm.nnwtheme" };
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const font = ["400-normal", "700-normal", "400-italic", "700-italic"].map((v) => { const [w, st] = v.split("-"); return `@font-face{font-family:"Iowan Old Style";font-weight:${w};font-style:${st};src:url("charis-sil-latin-${v}.woff2")}`; }).join("\n");
 export function page(s, which) {
