@@ -1,0 +1,13 @@
+{
+  "name": "calm-nnwtheme",
+  "version": "1.5.2",
+  "private": true,
+  "scripts": {
+    "before-after": "node scripts/before-after.mjs",
+    "test": "scripts/validate.sh",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1"
+  }
+}

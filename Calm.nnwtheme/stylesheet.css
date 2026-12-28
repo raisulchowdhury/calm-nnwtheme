@@ -1,0 +1,2388 @@
+/*
+ * Calm — A NetNewsWire theme for macOS and iOS.
+ * Matches the plain reader surface in the supplied screenshots:
+ * a narrow serif article column, quiet metadata, light/dark system colors,
+ * desktop section rail, and image-first article rendering.
+ *
+ * Dark palette base values from Flexoki by Steph Ango (MIT License):
+ * https://stephango.com/flexoki
+ */
+
+:root {
+	color-scheme: light dark;
+
+	--reader-bg: #ffffff;
+	--reader-text: #24201d;
+	--reader-heading: #171514;
+	--reader-muted: #706b64;
+	--reader-faint: #ada59b;
+	--reader-rule: #e6e4e1;
+	--reader-code-bg: #f3f2f0;
+	--reader-progress: rgba(36, 32, 29, 0.18);
+	--reader-selection: rgba(201, 154, 68, 0.22);
+	--reader-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.6 9.6 3.6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	--reader-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 1.8 8.2 6 4 10.2' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	--reader-popover-bg: #ffffff;
+	--reader-popover-shadow: 0 10px 30px rgba(36, 32, 29, 0.12), 0 1px 3px rgba(36, 32, 29, 0.1);
+
+	--reader-serif-display: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, "Times New Roman", Times, serif;
+	--reader-serif-body: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, "Times New Roman", Times, serif;
+	--reader-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+	--reader-mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+	--reader-base-size: 17.5px;
+	--reader-measure: 41.5625rem;
+	--reader-half-measure: 20.78125rem;
+	--reader-page-pad-x: clamp(20px, 7vw, 88px);
+	--reader-page-pad-y: clamp(64px, 7vw, 104px);
+	--reader-radius: 8px;
+
+	--article-title-color: var(--reader-heading);
+	--article-date-color: var(--reader-muted);
+	--body-code-color: var(--reader-text);
+	--code-background-color: var(--reader-code-bg);
+	--feedlink-color: var(--reader-muted);
+	--header-color: var(--reader-muted);
+	--header-table-border-color: var(--reader-rule);
+	--system-message-color: var(--reader-muted);
+	--table-cell-border-color: var(--reader-rule);
+	--block-quote-border-color: var(--reader-rule);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--reader-bg: #100f0f;
+		--reader-text: #cecdc3;
+		--reader-heading: #fffcf0;
+		--reader-muted: #878580;
+		--reader-faint: #575653;
+		--reader-rule: #343331;
+		--reader-code-bg: #1c1b1a;
+		--reader-progress: rgba(255, 252, 240, 0.18);
+		--reader-selection: rgba(218, 169, 95, 0.24);
+		--reader-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.6 9.6 3.6' fill='none' stroke='%23100f0f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+		--reader-popover-bg: #1c1b1a;
+		--reader-popover-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+	}
+}
+
+/*
+ * Increase Contrast (Accessibility settings on Mac, iPhone, and iPad).
+ * Secondary text and rules get darker in light mode and lighter in dark mode.
+ */
+@media (prefers-contrast: more) {
+	:root {
+		--reader-text: #1a1714;
+		--reader-muted: #4d4842;
+		--reader-faint: #6f6a63;
+		--reader-rule: #c4c1bc;
+	}
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+	:root {
+		--reader-text: #e6e4d9;
+		--reader-muted: #b7b5ac;
+		--reader-faint: #8f8d87;
+		--reader-rule: #5a5855;
+	}
+}
+
+/*
+ * Mac: the column follows NetNewsWire's text size, so a line holds about the
+ * same number of letters (75 or so) at every size. The column used to stay at
+ * 665px, which ran from about 60 letters at the largest size to 90 at the
+ * smallest. Large keeps that 665px. The size class is on the article, so the
+ * column is set from the root for the title, the text and the reading map.
+ * iPhone and iPad keep the measure above.
+ */
+@supports not (-webkit-touch-callout: none) {
+	:root:has(.articleBody.smallText) {
+		--reader-measure: 34rem;
+		--reader-half-measure: 17rem;
+	}
+
+	:root:has(.articleBody.mediumText) {
+		--reader-measure: 37.75rem;
+		--reader-half-measure: 18.875rem;
+	}
+
+	:root:has(.articleBody.largeText) {
+		--reader-measure: 41.5625rem;
+		--reader-half-measure: 20.78125rem;
+	}
+
+	:root:has(.articleBody.xlargeText) {
+		--reader-measure: 45.875rem;
+		--reader-half-measure: 22.9375rem;
+	}
+
+	:root:has(.articleBody.xxlargeText) {
+		--reader-measure: 50.1875rem;
+		--reader-half-measure: 25.09375rem;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--reader-bg);
+	scroll-behavior: smooth;
+}
+
+body {
+	margin: 0;
+	padding: var(--reader-page-pad-y) var(--reader-page-pad-x) calc(var(--reader-page-pad-y) + 24px);
+	background: var(--reader-bg);
+	color: var(--reader-text);
+	font-family: var(--reader-sans);
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	word-wrap: break-word;
+	overflow-wrap: break-word;
+}
+
+::selection {
+	background: var(--reader-selection);
+	color: inherit;
+}
+
+a,
+a:visited {
+	color: inherit;
+	text-decoration-color: currentColor;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.15em;
+}
+
+a:hover {
+	color: var(--reader-muted);
+}
+
+.articleHeader,
+article {
+	width: min(100%, var(--reader-measure));
+	margin-right: auto;
+	margin-left: auto;
+}
+
+.articleHeader {
+	margin-bottom: 2.5rem;
+}
+
+.articleTitle h1 {
+	margin: 0;
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	font-size: calc(var(--reader-base-size) * 1.8);
+	font-weight: 700;
+	line-height: 1.16;
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+}
+
+.articleTitle a,
+.articleTitle a:visited {
+	color: var(--reader-heading);
+	text-decoration: none;
+}
+
+.articleMeta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	margin-top: 0.95rem;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.96rem;
+	font-weight: 500;
+	line-height: 1.35;
+}
+
+/* Posts with no title (Bluesky, Mastodon, micro.blog) start at the source line. */
+.articleHeader.isUntitled .articleTitle {
+	display: none;
+}
+
+.articleHeader.isUntitled .articleMeta {
+	margin-top: 0;
+}
+
+.articleMeta > span:not([hidden]) ~ span:not([hidden])::before {
+	content: "·";
+	margin-right: 0.35rem;
+	color: var(--reader-faint);
+}
+
+.articleMeta a,
+.articleMeta a:visited,
+.byline a,
+.byline a:visited {
+	color: inherit;
+	text-decoration: none;
+}
+
+.articleMeta[hidden],
+.byline:empty,
+.feedName:empty,
+.metaDate:empty,
+.readingTime:empty,
+.articleMeta > span[hidden] {
+	display: none;
+}
+
+.externalLink {
+	max-width: 100%;
+	margin-top: 0.75rem;
+	overflow: hidden;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.86rem;
+	line-height: 1.35;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.externalLink[hidden] {
+	display: none;
+}
+
+.externalLink a,
+.externalLink a:visited {
+	color: inherit;
+	text-decoration: none;
+}
+
+.articleBody {
+	max-width: var(--reader-measure);
+	color: var(--reader-text);
+	font-family: var(--reader-serif-body);
+	font-size: var(--reader-font-size, var(--reader-base-size));
+	line-height: 1.6;
+	font-variant-numeric: oldstyle-nums;
+}
+
+.articleBody.smallText {
+	--reader-font-size: 15.75px;
+}
+
+.articleBody.mediumText {
+	--reader-font-size: 17.5px;
+}
+
+.articleBody.largeText {
+	--reader-font-size: 19.25px;
+}
+
+.articleBody.xlargeText {
+	--reader-font-size: 21.25px;
+}
+
+.articleBody.xxlargeText {
+	--reader-font-size: 23.25px;
+}
+
+.articleBody > :first-child {
+	margin-top: 0;
+}
+
+/*
+ * Feed cleanup. The template script marks blocks with no text and no media
+ * (an editor's blank line, Blogger's separators) so they add no gap.
+ * !important: some are drawn with an inline display, such as Ghost's
+ * "display: flex" embed skeletons.
+ */
+.articleBody [data-calm-blank] {
+	display: none !important;
+}
+
+/* The article's own title, sent again as its first heading. */
+.articleBody [data-calm-repeat] {
+	display: none !important;
+}
+
+.articleBody [data-calm-repeat] + * {
+	margin-top: 0;
+}
+
+.articleBody [data-calm-blank="clear"] {
+	display: block !important;
+	height: 0;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+}
+
+/*
+ * Some feeds give a block a fixed width inline. WordPress's classic captions
+ * do (style="width: 1034px"), which pushed the image past the column and off
+ * an iPhone screen. Keep every block inside the measure. NetNewsWire's
+ * footnote popover sizes itself, so it is left alone.
+ */
+.articleBody :is(div, figure, section, p, blockquote):not([class*="newsfoot"]) {
+	max-width: 100%;
+}
+
+/* Substack's restack and expand buttons under each image only work on Substack. */
+.articleBody .image-link-expand,
+.articleBody [data-sanitized-class~="image-link-expand"],
+.articleBody a:has(img) button {
+	display: none;
+}
+
+.articleBody p,
+.articleBody li,
+.articleBody td,
+.articleBody th,
+.articleBody blockquote {
+	font-family: var(--reader-serif-body);
+}
+
+/* The gap between paragraphs grows with the reader's text size: 1rem at the
+   default size, as before, plus 0.9 of every pixel larger (or smaller), so the
+   whole page grows together instead of the text crowding a fixed gap. */
+.articleBody p {
+	margin: calc(1rem + (var(--reader-font-size, var(--reader-base-size)) - var(--reader-base-size)) * 0.9) 0;
+}
+
+.articleBody p,
+.articleBody li {
+	text-wrap: pretty;
+}
+
+.articleBody strong,
+.articleBody b {
+	color: var(--reader-heading);
+	font-weight: 700;
+}
+
+.articleBody em,
+.articleBody i {
+	font-style: italic;
+}
+
+.articleBody h1,
+.articleBody h2,
+.articleBody h3,
+.articleBody h4,
+.articleBody h5,
+.articleBody h6 {
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	letter-spacing: 0;
+	text-wrap: balance;
+}
+
+.articleBody h1 {
+	margin: 2.2em 0 0.55em;
+	font-size: 1.6em;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+}
+
+/* Clear steps between levels: readers tell a new section from a sub-point by
+   size, and at 1.3em over 1.225em the h2 and h3 read as one level. */
+.articleBody h2 {
+	margin: 1.8em 0 0.5em;
+	font-size: 1.45em;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+}
+
+/* 1.75em of the h3 is a little less space above it than an h2 gets, so the
+   gap before a heading follows its rank. */
+.articleBody h3 {
+	margin: 1.75em 0 0.5em;
+	font-size: 1.12em;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.articleBody h4,
+.articleBody h5,
+.articleBody h6 {
+	margin: 1.8em 0 0.6em;
+	font-family: var(--reader-sans);
+	font-size: 0.86em;
+	font-weight: 650;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.articleBody a,
+.articleBody a:visited {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--reader-faint);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+.articleBody a:hover {
+	color: var(--reader-heading);
+	text-decoration-color: currentColor;
+}
+
+.articleBody ul,
+.articleBody ol {
+	margin: 1.1em 0;
+	padding-left: 1.35em;
+}
+
+.articleBody li {
+	margin: 0.35em 0;
+	padding-left: 0.1em;
+}
+
+.articleBody li::marker {
+	color: var(--reader-muted);
+}
+
+/*
+ * Task lists: GitHub, kramdown and markdown-it (li.task-list-item), Obsidian
+ * (data-task), Pandoc (ul.task-list, the box in a label) and Hugo's bare
+ * disabled box at the start of an item. The bullet goes; a text-size box in
+ * the muted text colour, a little lighter than the text, takes its place in
+ * the gutter, on the first line. No colour of its own: a checklist is text.
+ * Drawn by hand because WebKit greys out the disabled boxes feeds send. A
+ * live checkbox in an interactive demo, in a list item or not, is left alone.
+ */
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li),
+.articleBody li:has(> input[type="checkbox"][disabled]:first-child) {
+	list-style: none;
+}
+
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > input[type="checkbox"]:first-child,
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > :is(label, p):first-child > input[type="checkbox"]:first-child,
+.articleBody li > input[type="checkbox"][disabled]:first-child {
+	-webkit-appearance: none;
+	appearance: none;
+	display: inline-block;
+	width: 0.85em;
+	height: 0.85em;
+	margin: 0 0.5em 0 -1.35em;
+	font-size: inherit;
+	padding: 0;
+	border: 1.5px solid var(--reader-muted);
+	border-radius: 0.2em;
+	background: transparent center / 80% no-repeat;
+	vertical-align: -0.08em;
+	opacity: 1;
+	cursor: default;
+}
+
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > input[type="checkbox"]:first-child:checked,
+.articleBody :is(li.task-list-item, li[data-task], ul.task-list > li) > :is(label, p):first-child > input[type="checkbox"]:first-child:checked,
+.articleBody li > input[type="checkbox"][disabled]:first-child:checked {
+	background-color: var(--reader-muted);
+	background-image: var(--reader-check);
+}
+
+.articleBody dl {
+	margin: 1.1em 0;
+}
+
+.articleBody dt {
+	color: var(--reader-heading);
+	font-weight: 700;
+}
+
+.articleBody dd {
+	margin: 0.2em 0 0.8em 1.35em;
+}
+
+.articleBody blockquote {
+	margin: 1.6em 0;
+	padding: 0 0 0 1em;
+	border-left: 2px solid var(--reader-faint);
+	/* Italic in the text colour: the italic says "quoted" at a glance, and
+	   full contrast keeps a paragraph-long quote (Daring Fireball) easy to
+	   read, which muted italic was not. */
+	color: var(--reader-text);
+	font-style: italic;
+}
+
+/* The writer's own italics inside a quote turn upright, so they still stand out. */
+.articleBody blockquote :is(em, i) {
+	font-style: normal;
+}
+
+/* Social posts arrive as a <blockquote> until their script draws them (or for
+   good, offline). They are posts, not quotes, so they stay upright. */
+.articleBody blockquote:is(.twitter-tweet, .twitter-video, .bluesky-embed, .mastodon-embed, .instagram-media, .tiktok-embed, .threads-embed, .text-post-media) {
+	font-style: normal;
+}
+
+.articleBody blockquote > :first-child {
+	margin-top: 0;
+}
+
+/*
+ * Bold inside a quiet block (a quote, an aside, a caption) stays in that
+ * block's colour; the weight alone marks it. In the heading colour it jumped
+ * out of the muted text, brightest of all in dark mode. A pull-quote is drawn
+ * in the heading colour, so its bold inherits that.
+ */
+.articleBody :is(blockquote, aside, figcaption, .wp-caption-text, .wp-caption-dd, .thecap, td.tr-caption, .image-caption) :is(strong, b) {
+	color: inherit;
+}
+
+.articleBody blockquote > :last-child {
+	margin-bottom: 0;
+}
+
+.articleBody mark {
+	padding: 0.05em 0.15em;
+	border-radius: 3px;
+	background: var(--reader-selection);
+	color: inherit;
+}
+
+.articleBody details {
+	margin: 1.6em 0;
+	padding: 0.7em 1em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+}
+
+/* A small arrow before the title says the box opens, and turns down when it
+   does. It is drawn here on every device: the system's own triangle showed on
+   the Mac and was lost in compact layouts. The title stays ordinary text, not
+   a flex row, so spaces around a bold word or code in it survive, and the
+   arrow sits on the first line of a long title. */
+.articleBody summary {
+	position: relative;
+	display: block;
+	padding-inline-start: 1.15em;
+	color: var(--reader-heading);
+	font-family: var(--reader-sans);
+	font-size: 0.9em;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.articleBody summary::-webkit-details-marker {
+	display: none;
+}
+
+.articleBody summary::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	width: 0.72em;
+	height: 1.6em;
+	height: 1lh;
+	background: var(--reader-muted);
+	-webkit-mask: var(--reader-chevron) center / 0.72em 0.72em no-repeat;
+	mask: var(--reader-chevron) center / 0.72em 0.72em no-repeat;
+	transition: transform 160ms ease;
+}
+
+.articleBody summary:dir(rtl)::before {
+	transform: scaleX(-1);
+}
+
+.articleBody details[open] > summary::before {
+	transform: rotate(90deg);
+}
+
+/* GitHub and others wrap the title in a heading or a paragraph, whose own
+   margins would push it away from the arrow. */
+.articleBody summary > :is(h1, h2, h3, h4, h5, h6, p) {
+	display: inline;
+	margin: 0;
+	color: inherit;
+	font: inherit;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.articleBody details[open] summary {
+	margin-bottom: 0.6em;
+}
+
+.articleBody hr {
+	width: 100%;
+	height: 1px;
+	margin: 3.4em 0;
+	border: 0;
+	background: var(--reader-rule);
+}
+
+.articleBody img,
+.articleBody figure,
+.articleBody video,
+.articleBody object {
+	max-width: 100%;
+	height: auto !important;
+}
+
+.articleBody img,
+.articleBody video {
+	display: block;
+	margin: 2.15em auto;
+	border-radius: var(--reader-radius);
+	background: var(--reader-bg);
+}
+
+.articleBody a:has(img),
+.articleBody a:has(img):visited,
+.articleBody a:has(img):hover {
+	text-decoration: none;
+}
+
+/*
+ * Icons and emoji drawn as images stay in the line at text size. The script
+ * marks them (data-calm-inline); the class and style selectors cover them
+ * when Article JavaScript is off. Without this, the forced image height
+ * above turns a 1em icon into a full-size image on its own line.
+ */
+.articleBody img[data-calm-inline],
+.articleBody img.wp-smiley,
+.articleBody img.emoji,
+.articleBody img[src*="/images/core/emoji/"],
+.articleBody img[style*="height: 1em"],
+.articleBody img[style*="height:1em"] {
+	display: inline;
+	width: auto;
+	height: 1em !important;
+	max-height: 1.25em;
+	margin: 0 0.05em;
+	border-radius: 0;
+	background: none;
+	vertical-align: -0.12em;
+}
+
+/*
+ * Floated images (align="left", WordPress's alignleft, an inline float) sit
+ * beside the text at no more than half the column, with room on the text
+ * side. Compact layouts unfloat them below.
+ */
+.articleBody img:is([align="left"], .alignleft, [style*="float: left"], [style*="float:left"]),
+.articleBody :is(figure, div).alignleft {
+	float: left;
+	max-width: 50%;
+	margin: 0.35em 1.5em 0.9em 0;
+}
+
+.articleBody img:is([align="right"], .alignright, [style*="float: right"], [style*="float:right"]),
+.articleBody :is(figure, div).alignright {
+	float: right;
+	max-width: 50%;
+	margin: 0.35em 0 0.9em 1.5em;
+}
+
+.articleBody :is(figure, div):is(.alignleft, .alignright) img {
+	margin: 0;
+}
+
+/* NetNewsWire strips an inline max-width and keeps the width, so a small
+   floated picture sized as "max-width: 150px; width: 100%" (Prof G) filled
+   the column, or half of it, blurred. A floated picture keeps its own size,
+   up to its cap. */
+.articleBody img:is([align="left"], [align="right"], .alignleft, .alignright, [style*="float"]):is([style*="width: 100%"], [style*="width:100%"]) {
+	width: auto !important;
+}
+
+.articleBody :is(h1, h2, h3, hr, figure:not(.alignleft):not(.alignright)) {
+	clear: both;
+}
+
+.articleBody figure {
+	margin: 2.15em 0;
+}
+
+.articleBody figure img {
+	width: 100%;
+	margin: 0 auto;
+}
+
+.articleBody audio {
+	display: block;
+	width: 100%;
+	margin: 2.15em 0;
+}
+
+.articleBody figcaption {
+	margin-top: 0.7em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	line-height: 1.35;
+	text-align: center;
+}
+
+/*
+ * Captions sent as plain blocks, not <figcaption>: WordPress classic
+ * (.wp-caption-text), Jekyll themes (.imgcap .thecap), Blogger's image tables
+ * (td.tr-caption) and MacStories (.media-wrapper .image-caption). They get the
+ * figcaption look, and the box around the picture acts like a figure, so the
+ * caption sits just under it. Matched by exact class, inside the box that
+ * holds the picture; a "caption" in any other class name is left alone.
+ */
+.articleBody :is(.wp-caption, .imgcap, .media-wrapper) {
+	margin: 2.15em auto;
+}
+
+.articleBody :is(.wp-caption, .imgcap, .media-wrapper) img {
+	margin: 0 auto;
+}
+
+/* Vertical margins only: an auto side margin here makes Chrome and WebKit lay
+   the page out again as each picture in the table loads. */
+.articleBody table.tr-caption-container {
+	margin-top: 2.15em;
+	margin-bottom: 2.15em;
+	font-size: 1em;
+}
+
+.articleBody table.tr-caption-container td {
+	padding: 0;
+	border: 0;
+	text-align: center;
+}
+
+.articleBody table.tr-caption-container img {
+	margin: 0 auto;
+}
+
+.articleBody .wp-caption > .wp-caption-text,
+.articleBody .wp-caption .wp-caption-dd,
+.articleBody .imgcap .thecap,
+.articleBody table.tr-caption-container td.tr-caption,
+.articleBody .media-wrapper > .image-caption {
+	margin: 0.7em 0 0;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	line-height: 1.35;
+	text-align: center;
+}
+
+.articleBody table.tr-caption-container td.tr-caption {
+	padding-top: 0.9em;
+}
+
+/* Squarespace and others put a paragraph inside the caption. */
+.articleBody figcaption p {
+	margin: 0;
+	font-family: inherit;
+}
+
+.articleBody iframe {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	margin: 2.15em auto;
+	border: 0;
+	border-radius: var(--reader-radius);
+}
+
+/* A video player paints black, but an embedded page with no colour scheme of
+   its own gets an opaque white canvas under Calm's "light dark", so in dark
+   mode it flashes white before the player draws. A light scheme makes that
+   canvas transparent and the box is black from the first frame. Only players:
+   a frame that paints no background of its own would put dark text on black,
+   so players are known by host. Full-screen and autoplay permissions don't
+   say "video": CodePen, Maps, Mastodon and audio embeds ask for them too.
+   (In light mode the scheme already matches, so nothing changes there.) */
+.articleBody iframe:is([src*="youtube.com/embed"], [src*="youtube-nocookie.com/embed"], [src*="player.vimeo.com/"], [src*="loom.com/embed"], [src*="fast.wistia."], [src*="dailymotion.com/embed"], [src*="player.twitch.tv"], [src*="embed.ted.com"]),
+.nnw-primary-media iframe,
+.nnw-enclosure iframe {
+	color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+	.articleBody iframe:is([src*="youtube.com/embed"], [src*="youtube-nocookie.com/embed"], [src*="player.vimeo.com/"], [src*="loom.com/embed"], [src*="fast.wistia."], [src*="dailymotion.com/embed"], [src*="player.twitch.tv"], [src*="embed.ted.com"]),
+	.nnw-primary-media iframe,
+	.nnw-enclosure iframe {
+		background: #000;
+	}
+}
+
+/* An X or Bluesky post draws its own card, white or dark, with rounded
+   corners. Under Calm's "light dark" its frame gets the same opaque white
+   canvas in dark mode, which shows as white tips outside the card's corners.
+   A light scheme makes the canvas transparent, so the page shows there
+   instead. Both cards paint their own background and still follow dark mode. */
+.articleBody iframe:is([src*="platform.twitter.com/embed"], [src*="platform.x.com/embed"], [src*="embed.bsky.app/embed"]) {
+	color-scheme: light;
+}
+
+.iframeWrap {
+	position: relative;
+	display: block;
+	margin: 2.15em 0;
+	padding-top: 56.25%;
+}
+
+/* NetNewsWire pins an unsized video to its 16:9 box, so the spacing lives on
+   the box. A margin on the video itself would push it out over the next line. */
+.articleBody .iframeWrap iframe {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100% !important;
+	height: 100% !important;
+	margin: 0;
+}
+
+/*
+ * NetNewsWire 7.3 article media (template7.3.html). The primary image, audio,
+ * or video sits above the body and other enclosures follow it, all inside the
+ * reading measure.
+ */
+.nnw-primary-media {
+	margin: 0 0 2.15rem;
+}
+
+.nnw-enclosures {
+	margin-top: 2.5rem;
+}
+
+.nnw-enclosure {
+	margin: 1.5rem 0;
+}
+
+.nnw-primary-media img,
+.nnw-primary-media video,
+.nnw-enclosure img,
+.nnw-enclosure video {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 0 auto;
+	border-radius: var(--reader-radius);
+}
+
+.nnw-primary-media iframe,
+.nnw-enclosure iframe {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 16 / 9;
+	border: 0;
+	border-radius: var(--reader-radius);
+}
+
+.nnw-primary-media audio,
+.nnw-enclosure audio {
+	display: block;
+	width: 100%;
+}
+
+.nnw-primary-image-caption,
+.nnw-enclosure-caption {
+	margin-top: 0.6rem;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.82rem;
+	font-weight: 500;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.nnw-primary-image-caption {
+	text-align: center;
+}
+
+.nnw-primary-image-caption a,
+.nnw-enclosure-caption a {
+	color: inherit;
+}
+
+code,
+pre {
+	background: var(--reader-code-bg);
+	color: var(--body-code-color);
+	font-family: var(--reader-mono);
+	-webkit-hyphens: none;
+	hyphens: none;
+}
+
+code {
+	padding: 0.12em 0.28em;
+	border-radius: 4px;
+	font-size: 0.86em;
+}
+
+pre {
+	max-width: 100%;
+	margin: 1.7em 0;
+	padding: 1rem;
+	overflow: auto;
+	border-radius: var(--reader-radius);
+	font-size: 0.82em;
+	line-height: 1.5;
+	word-break: normal;
+	word-wrap: normal;
+}
+
+pre code {
+	padding: 0;
+	background: transparent;
+	font-size: inherit;
+}
+
+/*
+ * Poems. A <pre> only so the poet's line breaks and indents hold, so it reads
+ * as the article's own text: no code face, box or side-scrolling. A line too
+ * long for the column wraps. The theme script leaves these out of Copy; keep
+ * its list the same.
+ */
+.articleBody pre:is(.wp-block-verse, [data-sanitized-class~="wp-block-verse"], .verseblock > pre),
+.articleBody pre:is(.verse, .poem, .poetry):not(:has(code)) {
+	margin: calc(1rem + (var(--reader-font-size, var(--reader-base-size)) - var(--reader-base-size)) * 0.9) 0;
+	padding: 0;
+	overflow: visible;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-variant-numeric: inherit;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	text-wrap: wrap;
+}
+
+/*
+ * Line-numbered code: Jekyll's Rouge (and any highlighter that lays its
+ * lines out as a table inside the code block) puts a table, and a <pre> per
+ * column, inside the block. Each took the full block and table styles, so the
+ * code shrank twice and sat in boxes inside a box with wide gaps. One box;
+ * the numbers in the muted colour. A table of code samples (a <pre> in a
+ * cell) keeps its boxes.
+ */
+.articleBody pre :is(pre, table, .nnw-overflow) {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border-radius: 0;
+	background: transparent;
+	font-size: inherit;
+}
+
+.articleBody pre :is(td, th) {
+	padding: 0;
+	border: 0;
+	vertical-align: top;
+}
+
+.articleBody pre td:first-child:not(:last-child) {
+	padding-right: 1.25em;
+	color: var(--reader-muted);
+	text-align: right;
+}
+
+/* The numbers sit in a <pre> of their own (Rouge's pre.lineno), which takes
+   the code colour from the pre rule; it inherits the gutter's muted tone. */
+.articleBody pre td:first-child:not(:last-child) :is(pre, code) {
+	color: inherit;
+}
+
+kbd {
+	padding: 0.12em 0.4em;
+	border: 1px solid var(--reader-rule);
+	border-bottom-width: 2px;
+	border-radius: 4px;
+	background: var(--reader-code-bg);
+	font-family: var(--reader-mono);
+	font-size: 0.82em;
+}
+
+.nnw-overflow {
+	overflow-x: auto;
+}
+
+.nnw-overflow table {
+	width: 100%;
+	margin: 1.8em 0;
+	border-collapse: collapse;
+	font-size: 0.9em;
+}
+
+.nnw-overflow th,
+.nnw-overflow td {
+	padding: 0.55em 0.7em;
+	border-bottom: 1px solid var(--table-cell-border-color);
+	text-align: left;
+	-webkit-hyphens: none;
+	word-break: normal;
+}
+
+.nnw-overflow th {
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	font-weight: 650;
+	letter-spacing: 0.035em;
+	text-transform: uppercase;
+}
+
+sup,
+sub {
+	position: relative;
+	font-size: 0.68em;
+	line-height: 0;
+}
+
+sup {
+	top: -0.45em;
+}
+
+sub {
+	bottom: -0.2em;
+}
+
+/*
+ * An opened footnote sits in the text, under the line that holds its number
+ * (the theme script puts it there on a tap). It is set small in mono and
+ * muted, indented, with its number in the text colour: no box, rule or
+ * shadow, so it reads as an aside without hiding any of the article.
+ */
+.articleBody .calmNote {
+	display: block;
+	margin-block: 0.35em 0.9em;
+	margin-inline: 1.4em 0;
+	color: var(--reader-muted);
+	font-family: ui-monospace, var(--reader-mono);
+	/* 0.7 of the reader's text size, also when the number sits in a heading
+	   or a small table cell. */
+	font-size: calc(var(--reader-font-size, var(--reader-base-size)) * 0.7);
+	font-style: normal;
+	font-weight: 400;
+	letter-spacing: -0.01em;
+	line-height: 1.55;
+	text-align: start;
+	text-indent: 0;
+	text-transform: none;
+	overflow-wrap: anywhere;
+}
+
+.articleBody .calmNote * {
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+}
+
+.articleBody .calmNote :is(p, ul, ol, blockquote, pre) {
+	margin: 0 0 0.6em;
+}
+
+.articleBody .calmNote :is(ul, ol) {
+	padding-inline-start: 1.4em;
+}
+
+.articleBody .calmNote blockquote {
+	padding-inline-start: 1em;
+	border-inline-start: 1px solid var(--reader-rule);
+}
+
+.articleBody .calmNote > :last-child {
+	margin-bottom: 0;
+}
+
+.articleBody .calmNoteNumber {
+	color: var(--reader-text);
+	font-weight: 500;
+}
+
+/*
+ * NetNewsWire footnotes. newsfoot.js inserts the popover inside the reference's
+ * <sup>, so it would inherit the superscript's size and zero line height.
+ * Reset both. The marker is a plain raised number in the muted colour: readers
+ * know a small number is a note, so it needs no pill. The opened note is
+ * muted text on the page itself under one hairline, with no card, shadow or
+ * arrow, the way a printed note sits under a rule. It keeps the page colour
+ * as its background so the lines it covers don't show through.
+ */
+.articleBody a.footnote,
+.articleBody a.footnote:visited,
+.articleBody a[id^="footnote-anchor-"],
+.articleBody a[id^="footnote-anchor-"]:visited {
+	margin-left: 0.1em;
+	padding: 0 0.1em;
+	background: none;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.85em;
+	font-variant-numeric: lining-nums;
+	font-weight: 500;
+	text-decoration: none;
+	transition: color 120ms ease;
+}
+
+.articleBody a.footnote:hover,
+.articleBody a.footnote[aria-expanded="true"],
+.articleBody a[id^="footnote-anchor-"]:is(:hover, [aria-expanded="true"]),
+.articleBody .newsfoot-footnote-popover + a.footnote {
+	background: none;
+	color: var(--reader-heading);
+}
+
+/* On a touch screen the small number is hard to hit. An empty box a little
+   taller than the number takes the tap; the number looks the same. It stays
+   within the number's own width and half a line above and below, so a link
+   right before it, a link on the line above and the next number keep their
+   own taps. A 44 pt box took all three. */
+@media (any-pointer: coarse) {
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"]) {
+		position: relative;
+	}
+
+	.articleBody :is(a.footnote, a[id^="footnote-anchor-"])::after {
+		content: "";
+		position: absolute;
+		inset: -0.45em 0;
+	}
+}
+
+/* Substack's number is a bare link with no <sup> around it: raise it and
+   size it the way a <sup> would, so it doesn't sit on the line. NetNewsWire
+   makes it an inline block, so its line height is its box: 1 keeps a box to
+   tap and to ring on focus, and stays shorter than the line it sits in.
+   A link that holds its own <sup> is already raised. */
+.articleBody a:is(.footnote, [id^="footnote-anchor-"]):not(sup a):not(:has(sup)) {
+	position: relative;
+	top: -0.45em;
+	font-size: 0.58em;
+	line-height: 1;
+}
+
+.newsfoot-footnote-popover {
+	padding: 0;
+	border-top: 1px solid var(--reader-faint);
+	border-radius: 0;
+	background: var(--reader-bg);
+	box-shadow: none;
+	color: var(--reader-muted);
+	font-family: var(--reader-serif-body);
+	font-size: calc(var(--reader-font-size, var(--reader-base-size)) * 0.9);
+	font-style: normal;
+	font-weight: 400;
+	line-height: 1.5;
+	letter-spacing: 0;
+	text-align: start;
+	text-transform: none;
+	white-space: normal;
+}
+
+.newsfoot-footnote-popover-inner {
+	padding: 0.6em 0 0.5em;
+	border-radius: 0;
+	background: var(--reader-bg);
+}
+
+/* The note covers the lines below it. A page-coloured fade about one line tall
+   under it hides the half-covered line instead of slicing through it. */
+.newsfoot-footnote-popover::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	right: 0;
+	left: 0;
+	height: 2em;
+	background: linear-gradient(var(--reader-bg) 80%, transparent);
+	pointer-events: none;
+}
+
+.newsfoot-footnote-popover-arrow {
+	display: none;
+}
+
+.newsfoot-footnote-popover a[href*="#fnr"],
+.newsfoot-footnote-popover a[href^="#"][href$="-link"],
+.newsfoot-footnote-popover [role="doc-backlink"],
+.newsfoot-footnote-popover .footnoteBackLink {
+	display: none;
+}
+
+.newsfoot-footnote-popover-inner p {
+	margin: 0.6em 0;
+}
+
+.newsfoot-footnote-popover-inner sup {
+	line-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.articleBody a.footnote,
+	.articleBody summary::before {
+		transition: none;
+	}
+}
+
+.systemMessage {
+	position: absolute;
+	top: 45%;
+	left: 50%;
+	transform: translateX(-55%) translateY(-50%);
+	color: var(--system-message-color);
+	font-family: var(--reader-sans);
+	-webkit-user-select: none;
+	cursor: default;
+}
+
+.readerToc {
+	display: none;
+	position: fixed;
+	z-index: 1;
+	top: 0;
+	/* Beside the text, whether the text fills its measure or the pane is
+	   narrower and the page padding sets its edge. */
+	right: calc(min(50% + var(--reader-half-measure), 100% - var(--reader-page-pad-x)) + 0.75rem);
+	left: auto;
+	width: 1.9rem;
+	height: 100vh;
+	margin: 0;
+	padding: 0;
+	align-items: center;
+	justify-content: flex-start;
+	overflow-x: hidden;
+	overflow-y: hidden;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0;
+	line-height: 1;
+	-webkit-overflow-scrolling: touch;
+	touch-action: none;
+	cursor: default;
+}
+
+@supports (height: 100dvh) {
+	.readerToc {
+		height: 100dvh;
+	}
+}
+
+.readerToc:not([hidden]) {
+	display: flex;
+}
+
+.readerToc::before {
+	display: none;
+}
+
+.readerToc[hidden] {
+	display: none !important;
+}
+
+.readerToc ol {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 0.36rem;
+	margin: auto 0;
+	padding: 0.12rem 0;
+	max-height: calc(100vh - 4rem);
+	overflow-x: hidden;
+	overflow-y: auto;
+	list-style: none;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+}
+
+@supports (height: 100dvh) {
+	.readerToc ol {
+		max-height: calc(100dvh - 4rem);
+	}
+}
+
+.readerToc ol::-webkit-scrollbar {
+	display: none;
+}
+
+.readerToc li {
+	flex: 0 0 auto;
+	margin: 0;
+}
+
+.readerToc button {
+	appearance: none;
+	-webkit-appearance: none;
+	display: block;
+	position: relative;
+	width: 1.55rem;
+	height: 1rem;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	color: transparent;
+	cursor: pointer;
+	font-size: 0;
+	font-family: inherit;
+	line-height: 1;
+	text-decoration: none;
+	text-indent: 0;
+	touch-action: manipulation;
+	white-space: nowrap;
+	transition: opacity 0.12s ease;
+}
+
+.readerTocTitle {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.readerTocContext {
+	display: none;
+}
+
+.readerToc button::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 0.56rem;
+	width: 5px;
+	height: 2px;
+	border-radius: 999px;
+	background: var(--reader-heading);
+	opacity: 0.2;
+	transform: translateY(-50%);
+	transition: width 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+}
+
+.readerToc li.article button::before,
+.readerToc li.h1 button::before,
+.readerToc li.h2 button::before {
+	width: 6px;
+}
+
+.readerToc li.h4 button::before,
+.readerToc li.h5 button::before,
+.readerToc li.h6 button::before {
+	width: 4px;
+}
+
+.readerToc li.is-before button::before {
+	opacity: 0.26;
+}
+
+.readerToc button:hover,
+.readerToc button.active {
+	color: var(--reader-heading);
+	opacity: 1;
+}
+
+.readerToc li button.active::before {
+	width: 7px;
+	background: var(--reader-heading);
+	opacity: 0.78;
+}
+
+.readerToc button:hover::before {
+	background: var(--reader-muted);
+	opacity: 0.72;
+}
+
+.readerToc button:focus:not(:focus-visible) {
+	outline: 0;
+	box-shadow: none;
+}
+
+.readerToc button:focus-visible {
+	outline: 2px solid -webkit-focus-ring-color;
+	outline-offset: -2px;
+	border-radius: 4px;
+}
+
+.readerToc button:focus-visible::before {
+	background: var(--reader-heading);
+	opacity: 1;
+}
+
+.readerToc.isScrubbing button::before {
+	opacity: 0.46;
+}
+
+@media (min-width: 1180px) {
+	.readerToc {
+		font-size: 0.82rem;
+	}
+
+	.readerTocTitle {
+		position: absolute;
+	}
+
+	.readerToc li {
+		display: flex;
+	}
+
+	.readerToc button:hover,
+	.readerToc button.active {
+		color: transparent;
+	}
+}
+
+@media (min-width: 1080px) and (hover: hover) and (pointer: fine) {
+	.readerToc.is-heading-based {
+		overflow: visible;
+	}
+
+	.readerToc.is-heading-based .readerTocContext {
+		display: block;
+		position: absolute;
+		right: calc(100% + 0.75rem);
+		width: min(12rem, calc(50vw - var(--reader-half-measure) - 3.75rem));
+		overflow: hidden;
+		color: var(--reader-muted);
+		font-family: var(--reader-sans);
+		font-size: 0.78rem;
+		font-weight: 500;
+		line-height: 1.25;
+		letter-spacing: 0.01em;
+		opacity: 0;
+		pointer-events: none;
+		text-align: right;
+		text-overflow: ellipsis;
+		transform: translateY(-50%);
+		transition: opacity 120ms ease;
+		white-space: nowrap;
+	}
+
+	.readerToc.is-heading-based:hover .readerTocContext,
+	.readerToc.is-heading-based:focus-within .readerTocContext,
+	.readerToc.is-heading-based.isScrubbing .readerTocContext {
+		opacity: 1;
+	}
+}
+
+@media (any-pointer: coarse) {
+	.readerTocContext {
+		display: none !important;
+	}
+}
+
+@media (any-pointer: coarse) and (min-width: 821px) {
+	.readerToc {
+		width: 44px;
+	}
+
+	.readerToc ol {
+		gap: 0;
+	}
+
+	.readerToc button {
+		width: 44px;
+		height: 44px;
+	}
+
+	.readerToc button::before {
+		left: 19px;
+	}
+}
+
+@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+	body {
+		padding: 34px 16px 56px;
+	}
+
+	.readerToc,
+	.readerToc:not([hidden]) {
+		display: none !important;
+	}
+
+	.articleHeader {
+		margin-bottom: 2rem;
+	}
+
+	.articleTitle h1 {
+		font-size: calc(var(--reader-base-size) * 1.6);
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+	}
+
+	.articleTitle a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-block: -5px;
+	}
+
+	.articleMeta {
+		font-size: 0.92rem;
+		margin-top: calc(0.95rem + 2px);
+	}
+
+	.articleMeta a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-block: -12px;
+	}
+
+	.articleBody {
+		font-size: calc(var(--reader-font-size, var(--reader-base-size)) + 1px);
+		max-width: 100%;
+		line-height: 1.48;
+	}
+
+	.articleBody p,
+	.articleBody li {
+		text-wrap: wrap;
+	}
+
+	.articleBody details {
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	.articleBody details[open] {
+		padding-bottom: 0.7em;
+	}
+
+	.articleBody summary {
+		min-height: 44px;
+		padding-block: calc((44px - 1.48em) / 2);
+		padding-block: max(0px, calc((44px - 1lh) / 2));
+	}
+
+	.articleBody img,
+	.articleBody video,
+	.articleBody figure,
+	.articleBody iframe,
+	.articleBody .iframeWrap {
+		margin-top: 2rem;
+		margin-bottom: 2rem;
+	}
+
+	/* A float on a phone leaves a strip of a few words beside it. */
+	.articleBody img:is([align="left"], [align="right"], .alignleft, .alignright, [style*="float"]),
+	.articleBody :is(figure, div):is(.alignleft, .alignright) {
+		float: none !important;
+		max-width: 100%;
+		margin: 2rem auto !important;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.readerTocContext {
+		transition: none;
+	}
+}
+
+@supports (-webkit-touch-callout: none) {
+	body {
+		padding: 30px 20px 56px;
+		word-break: break-word;
+		-webkit-hyphens: auto;
+	}
+
+	.articleBody {
+		line-height: 1.6;
+	}
+
+	@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+		body {
+			padding: 30px 16px 56px;
+		}
+
+		.articleBody {
+			line-height: 1.48;
+		}
+	}
+}
+
+@media print {
+	:root {
+		--reader-bg: #ffffff;
+		--reader-text: #111111;
+		--reader-heading: #000000;
+		--reader-muted: #666666;
+		--reader-rule: #d9d9d9;
+	}
+
+	body {
+		padding: 0;
+	}
+
+	.readerToc {
+		display: none !important;
+	}
+}
+
+/* iPhone and iPad follow the system text size (Dynamic Type), the way
+   NetNewsWire's own theme does. On iOS, NetNewsWire replaces the font-size
+   macro below with the system body size (17px at the default setting).
+   The @supports test keeps this block off the Mac, which keeps
+   NetNewsWire's text size setting. The multipliers keep Calm's
+   default sizes: 17.5px on iPad and 18.5px on iPhone.
+   --reader-font-size follows the system size too, so paragraph gaps and
+   opened footnotes grow with it. It is 17.5px at the default setting, the
+   same as --reader-base-size, so the default page doesn't move; titles
+   stay on --reader-base-size. NetNewsWire also adds a text size class on
+   iOS: .articleBody[class] ties with .articleBody.mediumText and wins by
+   coming later, so this block must stay below the size classes. A page
+   that loads this file without NetNewsWire's macros (preview/index.html)
+   loses its paragraph gaps in iOS Safari. */
+@supports (-webkit-touch-callout: none) {
+	.articleBody[class] {
+		--reader-font-size: calc([[font-size]]px * 17.5 / 17);
+	}
+
+	.articleBody {
+		font-size: calc([[font-size]]px * 1.03);
+	}
+
+	@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+		.articleBody {
+			font-size: calc([[font-size]]px * 1.09);
+		}
+	}
+
+	/* iPad. The iPad used the Mac's 17.5px, which read small: an iPad is held
+	   further away than a phone and packs fewer CSS pixels per inch, so the
+	   same pixel size looks smaller. At the default setting the text is 20px,
+	   about the size the iPhone's 18.5px looks in the hand.
+	   device-width is the screen's width, not the pane's, so the iPad keeps
+	   this size in Split View and in a narrow NetNewsWire pane, and iPhones
+	   (440px or less, in either orientation) never match. Paragraph gaps
+	   and opened footnotes grow with it, as with Dynamic Type. */
+	@media (min-device-width: 744px) {
+		.articleBody[class] {
+			--reader-font-size: calc([[font-size]]px * 20 / 17);
+		}
+
+		.articleBody {
+			font-size: calc([[font-size]]px * 20 / 17);
+		}
+	}
+}
+
+/* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
+   bars at the top and bottom of an article, and a theme can't draw there. Over
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
+@supports (-webkit-touch-callout: none) {
+	@media screen and (prefers-color-scheme: dark) {
+		html {
+			min-height: 100%;
+			background:
+				linear-gradient(#000000, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 70%, transparent) top / 100% 96px no-repeat,
+				linear-gradient(transparent, rgba(0, 0, 0, 0.18) 30%, rgba(0, 0, 0, 0.55) 65%, #000000) bottom / 100% 96px no-repeat,
+				var(--reader-bg);
+		}
+
+		body {
+			background: transparent;
+		}
+	}
+}
+
+/*
+ * Articles in Chinese, Japanese, Korean, Arabic, and Hebrew. Iowan has none
+ * of these scripts, so each gets a serif (or the closest book face) that
+ * the system has. The script sets lang when the feed doesn't.
+ */
+.articleBody:lang(ja),
+.articleHeader:lang(ja) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Hiragino Mincho ProN", "YuMincho", "Songti SC", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+	line-break: strict;
+}
+
+.articleBody:lang(zh),
+.articleHeader:lang(zh) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Songti SC", "Songti TC", "STSong", "Hiragino Mincho ProN", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+}
+
+.articleBody:lang(ko),
+.articleHeader:lang(ko) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "AppleMyungjo", "Nanum Myeongjo", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+	word-break: keep-all;
+}
+
+.articleBody:lang(ar),
+.articleHeader:lang(ar) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Al Nile", "Geeza Pro", "Times New Roman", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+	line-height: 1.8;
+}
+
+.articleBody:lang(he),
+.articleHeader:lang(he) .articleTitle h1 {
+	--reader-serif-body: "Iowan Old Style", "Times New Roman", "Raanana", serif;
+	--reader-serif-display: var(--reader-serif-body);
+	font-family: var(--reader-serif-body);
+}
+
+.articleBody:is(:lang(ja), :lang(zh), :lang(ko)) :is(em, i) {
+	font-style: normal;
+	text-emphasis: filled sesame;
+	-webkit-text-emphasis: filled sesame;
+}
+
+/* Abbreviations with a meaning: a dotted underline, and the meaning on hover. */
+.articleBody abbr[title] {
+	text-decoration: underline dotted var(--reader-faint);
+	text-underline-offset: 0.18em;
+	cursor: help;
+}
+
+/*
+ * Galleries. Ghost sends rows of images and WordPress a group of figures;
+ * both stack as full-width images without their own styles. Lay them out
+ * as rows with a small gap, the way the site shows them.
+ */
+.articleBody .kg-gallery-container {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+
+.articleBody .kg-gallery-row {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.articleBody .kg-gallery-image {
+	flex: 1 1 0%;
+	min-width: 0;
+}
+
+.articleBody .kg-gallery-image img {
+	display: block;
+	width: 100%;
+	height: auto !important;
+	margin: 0;
+}
+
+.articleBody .wp-block-gallery {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+
+.articleBody .wp-block-gallery > figure {
+	flex: 1 1 calc(50% - 0.2rem);
+	min-width: 0;
+	margin: 0;
+}
+
+.articleBody .wp-block-gallery > figure img {
+	width: 100%;
+	margin: 0;
+}
+
+.articleBody .wp-block-gallery > figcaption {
+	flex-basis: 100%;
+}
+
+/*
+ * Link cards: a post Substack embeds from another newsletter, and Ghost's
+ * bookmark cards. A linked post extends the article rather than starting a
+ * second one, so the card is quiet: the title in the body face and weight,
+ * two muted lines of its text, and the source. Likes, comment counts, and
+ * "Read more" stay on the site.
+ */
+.articleBody .embedded-post,
+.articleBody .kg-bookmark-container {
+	display: block;
+	margin: 1.4em 0;
+	padding: 0.75em 0.95em 0.8em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+	color: inherit;
+	text-decoration: none !important;
+	transition: border-color 120ms ease;
+}
+
+.articleBody .embedded-post:hover,
+.articleBody .kg-bookmark-container:hover {
+	border-color: var(--reader-muted);
+	color: inherit;
+}
+
+.articleBody .embedded-post-header,
+.articleBody .kg-bookmark-metadata {
+	display: flex;
+	align-items: center;
+	gap: 0.45em;
+	margin-bottom: 0.45em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.7em;
+	font-weight: 400;
+	line-height: 1.3;
+}
+
+.articleBody .kg-bookmark-metadata {
+	order: 3;
+	margin: 0.5em 0 0;
+}
+
+.articleBody .embedded-post-header img,
+.articleBody .kg-bookmark-icon {
+	width: 1.35em;
+	height: 1.35em !important;
+	margin: 0;
+	border-radius: 4px;
+	object-fit: cover;
+}
+
+.articleBody .embedded-post-title,
+.articleBody .kg-bookmark-title {
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-body);
+	font-size: 0.95em;
+	font-weight: 400;
+	line-height: 1.35;
+}
+
+.articleBody .embedded-post-body,
+.articleBody .kg-bookmark-description {
+	display: -webkit-box;
+	margin-top: 0.25em;
+	overflow: hidden;
+	color: var(--reader-muted);
+	font-size: 0.82em;
+	line-height: 1.45;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.articleBody .kg-bookmark-content {
+	display: flex;
+	flex-direction: column;
+}
+
+.articleBody .kg-bookmark-content small {
+	font-size: inherit;
+}
+
+.articleBody .embedded-post-cta-wrapper,
+.articleBody .embedded-post-meta,
+.articleBody .kg-bookmark-thumbnail {
+	display: none;
+}
+
+/*
+ * GitHub Gists. The embed is a script that writes the code into the article
+ * as a table, one row a line, and NetNewsWire then drops GitHub's stylesheet.
+ * The lines came out as a table of serif text with the indents lost. Draw it
+ * as one of Calm's code blocks, with the file name under it like a caption.
+ * A gist's Markdown and CSV files keep the look of the article. When the
+ * script can't load, a link card takes its place (see offerGistLinks).
+ */
+.articleBody .gist {
+	margin: 1.4em 0;
+}
+
+.articleBody .gist .gist-file + .gist-file {
+	margin-top: 1.4em;
+}
+
+.articleBody .gist :is(td.blob-num, .blob-interaction-bar) {
+	display: none;
+}
+
+.articleBody .gist .blob-wrapper:has(td.blob-code) {
+	padding: 1em;
+	overflow: auto;
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+	color: var(--body-code-color);
+	font-family: var(--reader-mono);
+	font-size: 0.82em;
+	line-height: 1.5;
+}
+
+.articleBody .gist .nnw-overflow:has(td.blob-code) {
+	overflow: visible;
+}
+
+.articleBody .gist table:has(td.blob-code) {
+	width: auto;
+	margin: 0;
+	border-collapse: collapse;
+	font-size: inherit;
+}
+
+.articleBody .gist td.blob-code {
+	padding: 0;
+	border: 0;
+	font: inherit;
+	text-align: start;
+	white-space: pre;
+	tab-size: 4;
+	-webkit-hyphens: none;
+	hyphens: none;
+}
+
+.articleBody .gist .gist-meta {
+	margin-top: 0.7em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	line-height: 1.35;
+}
+
+/*
+ * Buttons publishers draw from a link: Substack (.button-wrapper a.button),
+ * Ghost (.kg-btn, the call-to-action card's .kg-cta-button), Jekyll themes
+ * (a.btn), WordPress (.wp-block-button__link) and Squarespace. One quiet
+ * pill filled with the code-block tint: it reads as something to tap
+ * without adding a colour, and the larger padding makes a full-size target
+ * on iPhone. The colours win over the inline white some send, which would
+ * vanish on Calm's page.
+ */
+.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element),
+.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element):visited {
+	display: inline-block;
+	max-width: 100%;
+	padding: 0.82em 1.3em;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: var(--reader-code-bg) !important;
+	color: var(--reader-heading) !important;
+	font-family: var(--reader-sans);
+	font-size: 0.9rem;
+	font-weight: 600;
+	line-height: 1.3;
+	text-align: center;
+	text-decoration: none !important;
+	transition: border-color 120ms ease;
+}
+
+.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element):hover {
+	border-color: var(--reader-muted);
+}
+
+/* With Increase Contrast the faint tint alone is not enough: outline it. */
+@media (prefers-contrast: more) {
+	.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element) {
+		border-color: var(--reader-rule);
+	}
+}
+
+.articleBody :is(.button-wrapper, .kg-button-card, .wp-block-buttons) {
+	margin: 1.4em 0;
+}
+
+/*
+ * Newsletter sign-up forms inside the article: Substack's subscribe widget,
+ * Mailchimp, Kit (ConvertKit), Ghost's sign-up card, Jetpack and MailPoet,
+ * and any form with an email field that posts to a mailing service. In a
+ * reader the feed is already the subscription, and the form can't work here.
+ * A search box, a contact form, or a form with no mailing address to post to
+ * stays.
+ */
+.articleBody :is(.subscription-widget-wrap, .subscription-widget-wrap-editor, [data-component-name="SubscribeWidgetToDOM"], #mc_embed_signup, #mc_embed_shell, .formkit-form, .kg-signup-card, .wp-block-jetpack-subscriptions, .mailpoet_form),
+.articleBody form:has(input[type="email"]):is([action*="list-manage.com"], [action*="subscribe" i], [action*="signup" i], [action*="newsletter" i], [action*="convertkit"], [action*="buttondown"], [action*="beehiiv"], [action*="substack.com"]),
+.articleBody iframe:is([src*="substack.com/embed"], [src*="embeds.beehiiv.com"]) {
+	display: none !important;
+}
+
+/* A feed's closing credit line, such as WordPress's "The post ... appeared
+   first on ..." (see hideFeedCredit). */
+.articleBody [data-calm-feed-credit] {
+	display: none;
+}
+
+/* KaTeX sends each formula twice: as MathML, which WebKit draws itself, and
+   as HTML that only KaTeX's stylesheet can lay out (NetNewsWire strips it), so
+   without it the HTML copy runs as one unbroken line far off the page. Show
+   the MathML; let a wide display formula scroll inside the column. */
+.articleBody .katex-mathml + .katex-html {
+	display: none;
+}
+
+.articleBody .katex-display,
+.articleBody math[display="block"] {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+/* Text pasted from Google Docs (Blogger) wraps each picture in a span with a
+   fixed width and height; keep it inside the column. */
+.articleBody span[style*="inline-block"]:has(> img:only-child) {
+	max-width: 100%;
+	height: auto !important;
+}
+
+/*
+ * WordPress post embeds: a block quote linking to the post, then a frame
+ * that WordPress's own script reveals and resizes once it reports its
+ * height. Resizing after the page shows would make it jump, so the link
+ * shows as one quiet card and the frame stays out.
+ */
+.articleBody blockquote.wp-embedded-content {
+	margin: 1.8em 0;
+	padding: 1em 1.15em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	font-style: normal;
+	font-weight: 700;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.articleBody blockquote.wp-embedded-content a,
+.articleBody blockquote.wp-embedded-content a:visited {
+	color: inherit;
+	text-decoration: none;
+}
+
+.articleBody iframe.wp-embedded-content {
+	display: none !important;
+}
+
+/*
+ * Ghost cards. A toggle card shows open, its question styled like a summary
+ * line (Ghost's script, which collapses it, doesn't run here). A callout is a
+ * tinted box with its emoji. A video card keeps the video and drops Ghost's
+ * own player controls, which need its script; NetNewsWire adds the system's.
+ */
+.articleBody .kg-toggle-card {
+	margin: 1.6em 0;
+	padding: 0.7em 1em;
+	border: 1px solid var(--reader-rule);
+	border-radius: var(--reader-radius);
+}
+
+.articleBody .kg-toggle-heading-text {
+	margin: 0 0 0.5em;
+	color: var(--reader-heading);
+	font-family: var(--reader-sans);
+	font-size: 0.9em;
+	font-weight: 600;
+	letter-spacing: 0;
+	line-height: 1.35;
+	text-transform: none;
+}
+
+.articleBody .kg-toggle-card-icon {
+	display: none;
+}
+
+.articleBody .kg-toggle-content > :first-child,
+.articleBody .kg-callout-text > :first-child,
+.articleBody aside > :first-child {
+	margin-top: 0;
+}
+
+.articleBody .kg-toggle-content > :last-child,
+.articleBody .kg-callout-text > :last-child,
+.articleBody aside > :last-child {
+	margin-bottom: 0;
+}
+
+.articleBody .kg-callout-card {
+	display: flex;
+	gap: 0.65em;
+	margin: 1.6em 0;
+	padding: 0.85em 1.1em;
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+}
+
+.articleBody .kg-callout-emoji {
+	flex: none;
+}
+
+.articleBody .kg-callout-text {
+	min-width: 0;
+}
+
+.articleBody .kg-video-card video {
+	width: 100%;
+	margin: 0;
+}
+
+.articleBody .kg-video-overlay,
+.articleBody .kg-video-player-container {
+	display: none;
+}
+
+/*
+ * Pull-quotes repeat a line from the text, so they get a quieter turn than a
+ * magazine's: the line in the heading colour between two hairlines, upright,
+ * a little larger. Ghost's alternate quote style (.kg-blockquote-alt) is its
+ * pull-quote. A feed's <aside> is a side note: a tinted box in smaller,
+ * muted text.
+ */
+.articleBody :is(figure.wp-block-pullquote, div.pullquote, p.pullquote, figure.pullquote, aside.pullquote, blockquote.pullquote, blockquote.pull-quote, blockquote.kg-blockquote-alt) {
+	margin: 2em 0;
+	padding: 0.85em 0;
+	border: 0;
+	border-top: 1px solid var(--reader-rule);
+	border-bottom: 1px solid var(--reader-rule);
+	border-radius: 0;
+	background: none;
+	color: var(--reader-heading);
+	font-family: var(--reader-serif-display);
+	font-size: 1.08em;
+	font-style: normal;
+	line-height: 1.45;
+}
+
+.articleBody :is(.wp-block-pullquote, .pullquote) blockquote {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	font-style: normal;
+}
+
+.articleBody :is(.wp-block-pullquote, .pullquote, .pull-quote) p {
+	margin: 0;
+}
+
+.articleBody :is(.wp-block-pullquote, .pullquote, .pull-quote) cite {
+	display: block;
+	margin-top: 0.55em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.72em;
+	font-style: normal;
+	font-weight: 500;
+}
+
+.articleBody aside {
+	margin: 1.6em 0;
+	padding: 0.85em 1.1em;
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+	color: var(--reader-muted);
+	font-size: 0.92em;
+	line-height: 1.5;
+}
+
+/*
+ * NetNewsWire 7.3 podcast audio: the player, then the episode's title and
+ * length in one muted line (the script drops the file name and size).
+ */
+.nnw-enclosure-audio .nnw-enclosure-caption {
+	margin-top: 0.5rem;
+}
+
+.nnw-enclosure-caption[hidden] {
+	display: none;
+}
+
+/* Code copy button, Mac only (see enableCodeCopy), with the block's language
+   beside it when the feed names one. */
+.calmCode {
+	position: relative;
+}
+
+.calmCodeTools {
+	position: absolute;
+	top: 0.5rem;
+	right: 0.5rem;
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+}
+
+.calmCopy {
+	appearance: none;
+	-webkit-appearance: none;
+	padding: 0.2rem 0.5rem;
+	border: 1px solid var(--reader-rule);
+	border-radius: 6px;
+	background: var(--reader-bg);
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.72rem;
+	font-weight: 500;
+	line-height: 1.3;
+	cursor: pointer;
+}
+
+/* The label sits over the end of the first line, so it takes the code's
+   background and hides what runs beneath it. */
+.calmCodeLanguage {
+	padding: 0.2rem 0.1rem 0.2rem 0.4rem;
+	border-radius: 4px;
+	background: var(--reader-code-bg);
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.72rem;
+	font-weight: 500;
+	line-height: 1.3;
+	pointer-events: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.calmCopy,
+.calmCodeLanguage {
+	opacity: 0;
+	transition: opacity 120ms ease;
+}
+
+/* A one-line command gets a full-height cap at the line's end. The cap
+   takes its own room in the block, after the line, rather than sitting over
+   it: over the line it hid the command's last words in a narrow pane. It
+   shows on hover, as on any block. */
+.calmCodeOneLine {
+	display: flex;
+	margin: calc(1.7em * 0.82) 0; /* the pre's own gap, which is set in its 0.82em size */
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+}
+
+.calmCodeOneLine > pre {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+
+/* In an opened note a block keeps the note's tighter spacing. */
+.articleBody .calmNote .calmCodeOneLine {
+	margin: 0 0 0.6em;
+}
+
+.articleBody .calmNote .calmCodeOneLine > pre {
+	margin: 0;
+}
+
+.calmCodeOneLine .calmCodeTools {
+	position: static;
+	flex: none;
+	align-items: stretch;
+	gap: 0;
+}
+
+.calmCodeOneLine .calmCopy {
+	padding: 0 0.9rem;
+	border: 0;
+	border-left: 1px solid var(--reader-rule);
+	border-radius: 0 var(--reader-radius) var(--reader-radius) 0;
+	background: var(--reader-code-bg);
+}
+
+.calmCodeOneLine .calmCodeLanguage {
+	display: flex;
+	align-items: center;
+	padding: 0 0.7rem;
+	border-radius: 0;
+}
+
+.calmCode:hover :is(.calmCopy, .calmCodeLanguage),
+.calmCodeTools:focus-within > * {
+	opacity: 1;
+}
+
+.calmCopy:hover {
+	color: var(--reader-heading);
+}
+
+/* Click a picture to see it larger, Mac only (see enableImageViewer). */
+.articleBody img.isZoomable {
+	cursor: zoom-in;
+}
+
+.calmViewer {
+	position: fixed;
+	z-index: 10;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.9rem;
+	padding: 4vh 4vw;
+	background: color-mix(in srgb, var(--reader-bg) 96%, transparent);
+	cursor: zoom-out;
+	outline: 0;
+	animation: calmViewerIn 140ms ease-out;
+}
+
+.calmViewer img {
+	max-width: 100%;
+	max-height: calc(100% - 3rem);
+	object-fit: contain;
+	border-radius: var(--reader-radius);
+}
+
+.calmViewerCaption {
+	max-width: 40rem;
+	margin: 0;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.86rem;
+	line-height: 1.4;
+	text-align: center;
+}
+
+@keyframes calmViewerIn {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.calmViewer {
+		animation: none;
+	}
+
+	.calmCopy,
+	.calmCodeLanguage,
+	.articleBody .embedded-post,
+	.articleBody .kg-bookmark-container,
+	.articleBody :is(a.button, a.btn, a.wp-block-button__link, a.kg-btn, a.kg-cta-button, a.sqs-block-button-element) {
+		transition: none;
+	}
+}
+
+@media print {
+	.calmCodeTools,
+	.calmViewer {
+		display: none !important;
+	}
+}
+
+/* Update line: after a long article, in the week after a Calm release. */
+.calmUpdate {
+	width: min(100%, var(--reader-measure));
+	margin: 3.5rem auto 0;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.86rem;
+	line-height: 1.4;
+}
+
+.calmUpdate[hidden] {
+	display: none;
+}
+
+.calmUpdate a,
+.calmUpdate a:visited {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--reader-rule);
+	text-underline-offset: 0.25em;
+}
+
+.calmUpdate a:hover {
+	text-decoration-color: currentColor;
+}

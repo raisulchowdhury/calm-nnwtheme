@@ -1,0 +1,2191 @@
+<!-- Template Variables
+
+title: The title of the article
+preferred_link: The best link to associate with the article for linking out.
+
+external_link_label: A localized label for the external link.
+external_link_stripped: The external link minus the scheme. Useful for displaying the external link.
+external_link: The external link of the article if there is one provided by the author.
+
+feed_link_title: The name of the feed associated with this article.
+feed_link: The URL of the feed associated with this article.
+byline: HTML that combines all the authors and links to them if available.
+avatar_src: The image source URL for the feed icon / avatar.
+dateline_style: Either "articleDateline" or "articleDatelineTitle" depending on if the title was populated or not.
+
+datetime_long: Long version of a combined publish date and time.
+datetime_medium: Medium length version of a combined publish date and time.
+datetime_short: Short version of a combined publish date and time.
+
+date_long: Long version of the publish date.
+date_medium: Medium version of the publish date.
+date_short: Medium version of the publish date.
+
+time_long: Long version of the publish time.
+time_medium: Medium version of the publish time.
+time_short: Medium version of the publish time.
+
+text_size_class: The size class that the user has selected in Preferences for article text.
+body: The body of the article.
+
+-->
+
+<nav class="readerToc" aria-label="Article sections" hidden>
+	<div class="readerTocTitle">Sections</div>
+	<div class="readerTocContext" aria-hidden="true"></div>
+	<ol id="readerTocList"></ol>
+</nav>
+
+<header class="articleHeader" id="readerTop">
+	<div class="articleTitle"><h1><a href="[[preferred_link]]">[[title]]</a></h1></div>
+	<div class="articleMeta">
+		<span class="byline">[[byline]]</span>
+		<span class="metaDate"><a href="[[preferred_link]]">[[date_medium]]</a></span>
+		<span class="feedName"><a href="[[feed_link]]">[[feed_link_title]]</a></span>
+		<span class="readingTime" id="readingTime" hidden></span>
+	</div>
+	<div class="externalLink">[[external_link_label]] <a href="[[external_link]]">[[external_link_stripped]]</a></div>
+</header>
+
+<article>
+	<div id="bodyContainer" class="articleBody [[text_size_class]]">[[body]]</div>
+</article>
+
+<footer class="calmUpdate" id="calmUpdate" hidden>
+	<span class="calmUpdateText"></span>
+	<a href="netnewswire://theme/add?url=https%3A%2F%2Fgithub.com%2Fraisulchowdhury%2Fcalm-nnwtheme%2Freleases%2Flatest%2Fdownload%2FCalm.nnwtheme.zip">Update</a>
+</footer>
+
+<script>
+(function () {
+	var body = document.getElementById("bodyContainer");
+	var toc = document.querySelector(".readerToc");
+	var tocList = document.getElementById("readerTocList");
+	var tocContext = toc ? toc.querySelector(".readerTocContext") : null;
+	var readingTime = document.getElementById("readingTime");
+	var articleMeta = document.querySelector(".articleMeta");
+	var metadataItems = articleMeta ? articleMeta.children : [];
+	var title = document.querySelector(".articleTitle h1");
+	var header = document.getElementById("readerTop");
+	var externalLink = document.querySelector(".externalLink");
+	var externalLinkAnchor = externalLink ? externalLink.querySelector("a") : null;
+	var compactRailQuery = window.matchMedia ?
+		window.matchMedia("(max-width: 820px), (pointer: coarse) and (max-height: 500px)") :
+		null;
+	var tocCleanup = null;
+
+	function shouldDisableRail() {
+		return compactRailQuery && compactRailQuery.matches;
+	}
+
+	function isPlaceholderValue(value) {
+		return /^\s*\[\[[^\]]+\]\]\s*$/.test(value || "");
+	}
+
+	function hideEmptyExternalLink() {
+		if (!externalLink) {
+			return;
+		}
+
+		var href = externalLinkAnchor ? externalLinkAnchor.getAttribute("href") || "" : "";
+		var label = externalLink.textContent.trim();
+		var linkText = externalLinkAnchor ? externalLinkAnchor.textContent.trim() : "";
+		if (!externalLinkAnchor || !href || !linkText || isPlaceholderValue(href) || isPlaceholderValue(linkText) || isPlaceholderValue(label)) {
+			externalLink.hidden = true;
+		}
+	}
+
+	// Feeds often pad an article with empty paragraphs or divs, such as an
+	// editor's blank line or Blogger's separators, and each one adds a gap.
+	// Mark a block only when it has no text, no media, and nothing a link
+	// could point to. Blocks drawn with a background or border stay. A
+	// clearing block keeps clearing floats but takes no height.
+	function hideBlankBlocks() {
+		if (!body) {
+			return;
+		}
+
+		var invisibleText = /^[\s\u00a0\u200b\u200c\u200d\u2060\ufeff]*$/;
+		var keepInside = "img, picture, video, audio, iframe, object, embed, svg, canvas, hr, table, input, select, textarea, button, [id], a[name]";
+		Array.prototype.forEach.call(body.querySelectorAll("p, div"), function (block) {
+			var style = block.getAttribute("style") || "";
+			if (
+				!invisibleText.test(block.textContent || "") ||
+				block.id ||
+				/background|border/i.test(style) ||
+				block.querySelector(keepInside)
+			) {
+				return;
+			}
+			block.setAttribute("data-calm-blank", /clear/i.test(style) ? "clear" : "");
+		});
+	}
+
+	// Some feeds wrap every block in line breaks (MacRumors sends
+	// "<p><br><br><img><br><br>"), and each break adds a blank line around
+	// images and paragraphs. Remove breaks at the start or end of a block,
+	// between two blocks (MacRumors' deal buttons), and next to an image shown
+	// on its own line. Breaks inside a run of text, such as a poem or an
+	// address, stay.
+	function removeStrayBreaks() {
+		if (!body) {
+			return;
+		}
+
+		function isBlank(node) {
+			return node && node.nodeType === 3 && !/[^\s ​﻿]/.test(node.textContent);
+		}
+
+		function isBreak(node) {
+			return node && node.nodeType === 1 && node.tagName === "BR";
+		}
+
+		function isBlockImage(node) {
+			return node && node.nodeType === 1 && node.tagName === "IMG" && !node.hasAttribute("data-calm-inline");
+		}
+
+		var blockTags = /^(?:P|DIV|FIGURE|BLOCKQUOTE|UL|OL|DL|PRE|TABLE|H[1-6]|HR|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|DETAILS)$/;
+		function isBlock(node) {
+			return node && node.nodeType === 1 && blockTags.test(node.tagName);
+		}
+
+		function sibling(node, direction) {
+			var next = node[direction];
+			while (isBlank(next)) {
+				next = next[direction];
+			}
+			return next;
+		}
+
+		Array.prototype.forEach.call(body.querySelectorAll("br"), function (br) {
+			var parent = br.parentNode;
+			if (!parent || br.closest("pre, code, td, th") || (parent !== body && !/^(?:P|DIV|LI|BLOCKQUOTE|FIGURE|FIGCAPTION|SECTION|ARTICLE|DD|DT)$/.test(parent.tagName))) {
+				return;
+			}
+			var before = sibling(br, "previousSibling");
+			var after = sibling(br, "nextSibling");
+			var run = [br];
+			while (isBreak(after)) {
+				run.push(after);
+				after = sibling(after, "nextSibling");
+			}
+			while (isBreak(before)) {
+				run.unshift(before);
+				before = sibling(before, "previousSibling");
+			}
+			if (!before || !after || isBlockImage(before) || isBlockImage(after) || isBlock(before) && isBlock(after)) {
+				run.forEach(function (node) {
+					if (node.parentNode) {
+						node.parentNode.removeChild(node);
+					}
+				});
+			}
+		});
+	}
+
+	// Icons and emoji drawn as images (Daring Fireball's 1em menu icons,
+	// WordPress and Mastodon emoji) belong inside the line. Calm shows other
+	// images as blocks, so mark these to keep them at text size. NetNewsWire's
+	// image cleanup can't do it once Calm forces image heights, and Feedbin
+	// strips the class and style that would say so.
+	function markInlineImages() {
+		if (!body) {
+			return;
+		}
+
+		var emojiSource = /\/images\/core\/emoji\/|twemoji|\/custom_emojis\//i;
+		Array.prototype.forEach.call(body.querySelectorAll("img"), function (image) {
+			var height = (image.style && image.style.height) || "";
+			var sizedInEm = /^(?:0?\.\d+|1(?:\.\d+)?|2)(?:em|rem)$/.test(height);
+			var smallPixels = /^\d+(?:\.\d+)?px$/.test(height) && parseFloat(height) <= 32;
+			var attributeHeight = parseInt(image.getAttribute("height"), 10);
+			var attributeWidth = parseInt(image.getAttribute("width"), 10);
+			var smallAttributes = attributeHeight > 0 && attributeHeight <= 32 && (!attributeWidth || attributeWidth <= 64);
+			var emoji = /(?:^|\s)(?:emoji|wp-smiley|custom-emoji|twemoji)(?:\s|$)/.test(image.className || "") || emojiSource.test(image.getAttribute("src") || "");
+			if (attributeWidth > 64 || attributeHeight > 64) {
+				return;
+			}
+			if (attributeHeight === 1 && attributeWidth === 1) {
+				image.setAttribute("data-calm-blank", "");
+			} else if (sizedInEm || smallPixels || smallAttributes || emoji) {
+				image.setAttribute("data-calm-inline", "");
+			}
+		});
+	}
+
+	// FreshRSS renames every id in an article to data-sanitized-id, and Feedly
+	// drops ids altogether, so a footnote link points at nothing and opens no
+	// popover. Put back the ids that a link in the article points at. With
+	// Feedly, the note is the list item holding the back link: the item that
+	// links to #fnref-1 is the note #fn-1. An id already on the page stays
+	// where it is.
+	function restoreFootnoteIds() {
+		if (!body) {
+			return;
+		}
+
+		var targets = {};
+		Array.prototype.forEach.call(body.querySelectorAll("a[href*='#']"), function (link) {
+			var id = "";
+			try {
+				id = link.hash ? decodeURIComponent(link.hash.slice(1)) : "";
+			} catch (error) {
+				return;
+			}
+			if (id && !targets[id] && !document.getElementById(id)) {
+				targets[id] = link;
+			}
+		});
+
+		Array.prototype.forEach.call(body.querySelectorAll("[data-sanitized-id]"), function (element) {
+			var id = element.getAttribute("data-sanitized-id");
+			if (id && targets[id] && !element.id && !document.getElementById(id)) {
+				element.id = id;
+			}
+		});
+
+		Object.keys(targets).forEach(function (referenceId) {
+			if (!/fnref/i.test(referenceId) || document.getElementById(referenceId)) {
+				return;
+			}
+			var noteId = referenceId.replace(/fnref/i, "fn");
+			var reference = targets[noteId];
+			var note = targets[referenceId].closest("li");
+			if (!reference || !note || note.id || note.contains(reference) || document.getElementById(noteId)) {
+				return;
+			}
+			note.id = noteId;
+			var marker = reference.closest("sup");
+			if (marker && !marker.id) {
+				marker.id = referenceId;
+			}
+		});
+	}
+
+	// Six Colors and other WordPress sites link footnotes to the site's home
+	// page plus the note's id ("https://sixcolors.com#fn-1"), so NetNewsWire
+	// doesn't see them as footnotes and a tap leaves the app. When the note is
+	// in this article, mark the link so it opens NetNewsWire's popover.
+	function markFootnotes() {
+		if (!body) {
+			return;
+		}
+
+		// Pandoc and GitHub mark the reference with role or data attributes, and
+		// GitHub prefixes ids with "user-content-". WordPress's footnotes block
+		// names notes by a random id inside sup[data-fn].
+		var references = "sup a[href*='#'], a[rel='footnote'][href*='#'], a[role='doc-noteref'][href*='#'], a.footnote-ref[href*='#'], a[data-footnote-ref][href*='#']";
+		Array.prototype.forEach.call(body.querySelectorAll(references), function (link) {
+			var hash = "";
+			try {
+				hash = link.hash ? decodeURIComponent(link.hash.slice(1)) : "";
+			} catch (error) {
+				return;
+			}
+			var key = hash.replace(/^user-content-/i, "");
+			var wordPressNote = link.closest("sup[data-fn]");
+			if (!link.classList.contains("footnote")) {
+				if (!wordPressNote && (!/^(?:fn|footnote)/i.test(key) || /^fnref/i.test(key))) {
+					return;
+				}
+				var note = document.getElementById(hash);
+				if (!note || !body.contains(note) || note.contains(link) || wordPressNote && !note.closest(".wp-block-footnotes")) {
+					return;
+				}
+				link.classList.add("footnote");
+			}
+			// Pandoc puts the <sup> inside the link, so a tap lands on the <sup>
+			// and NetNewsWire, which listens for taps on links, opens nothing.
+			// Turn <a><sup>1</sup></a> into <sup><a>1</a></sup>, as other
+			// platforms write it; it looks the same.
+			var inner = link.firstElementChild;
+			if (inner && inner.tagName === "SUP" && link.children.length === 1 && !link.closest("sup") && link.textContent.trim() === inner.textContent.trim()) {
+				link.parentNode.insertBefore(inner, link);
+				while (inner.firstChild) {
+					link.appendChild(inner.firstChild);
+				}
+				inner.appendChild(link);
+			}
+		});
+	}
+
+	// Many WordPress feeds end each post with "The post <title> appeared first
+	// on <site>." (WPBeginner: "first appeared on"), Medium with "<title> was
+	// originally published in <publication> on Medium, where people are
+	// continuing the conversation...", and OMG! Ubuntu with "You're reading
+	// <title>, a blog post from <site>. Do not reproduce elsewhere without
+	// permission." The sites never show these lines. Hide one when it is the
+	// article's last block and holds the two links, to the post and the site.
+	var feedCreditPatterns = [/^(?:The post|Der Beitrag|L['\u2019]article|La entrada|Il post|O post|Het bericht|Inl\u00e4gget|Indl\u00e6gget) [\s\S]{1,300} (?:appeared first on|first appeared on|erschien zuerst auf|est apparu en premier sur|apareci\u00f3 primero en|\u00e8 apparso per primo su|apareceu primeiro em|verscheen eerst op|d\u00f6k upp f\u00f6rst p\u00e5|dukkede op f\u00f8rst p\u00e5) [\s\S]{1,200}$/i,
+		/^[\s\S]{1,300} was originally published in [\s\S]{1,200} on Medium, where people are continuing the conversation by highlighting and responding to this story\.?$/,
+		/^You['\u2019]re reading [\s\S]{1,300}, a blog post from [\s\S]{1,200}\. Do not reproduce elsewhere without permission\.?$/];
+
+	function hideFeedCredit() {
+		if (!body) {
+			return;
+		}
+
+		function hasContent(element) {
+			if (element.hasAttribute("data-calm-blank")) {
+				return false;
+			}
+			if ((element.textContent || "").trim()) {
+				return true;
+			}
+			var media = "img, video, audio, iframe, svg, hr";
+			return element.matches(media) || Array.prototype.some.call(element.querySelectorAll(media), function (node) {
+				return !node.hasAttribute("data-calm-blank");
+			});
+		}
+
+		var container = body;
+		var last = null;
+		while (container) {
+			last = null;
+			for (var child = container.lastElementChild; child; child = child.previousElementSibling) {
+				if (hasContent(child)) {
+					last = child;
+					break;
+				}
+			}
+			if (last && /^(?:DIV|SECTION|ARTICLE)$/.test(last.tagName) && !last.className) {
+				container = last;
+			} else {
+				container = null;
+			}
+		}
+		if (!last || last.tagName !== "P" || last.querySelectorAll("a").length < 2) {
+			return;
+		}
+		var text = (last.textContent || "").replace(/\s+/g, " ").trim();
+		if (!feedCreditPatterns.some(function (pattern) { return pattern.test(text); })) {
+			return;
+		}
+		last.setAttribute("data-calm-feed-credit", "");
+		// Medium draws a rule above its line; with the line gone it would end the article.
+		var before = last.previousElementSibling;
+		while (before && !hasContent(before)) {
+			before = before.previousElementSibling;
+		}
+		if (before && before.tagName === "HR") {
+			before.setAttribute("data-calm-feed-credit", "");
+		}
+	}
+
+	// A newsletter sign-up form can't work inside a reader, so the stylesheet
+	// hides it. Where the form says where to sign up, put one quiet pill in its
+	// place that opens that page: Mailchimp's hosted form, Substack's and
+	// Ghost's subscribe pages, or a sign-up link inside the block. No usable
+	// page, or a sign-up link already beside the form, means no pill. Labelled
+	// with the form's own button text.
+	// Most articles have no form or frame, so the cheap check runs first and the
+	// full selector, with its :has() tests, only when a candidate is there.
+	var signupWidgets = ".subscription-widget-wrap, .subscription-widget-wrap-editor, [data-component-name='SubscribeWidgetToDOM'], #mc_embed_signup, #mc_embed_shell, .formkit-form, .kg-signup-card, .wp-block-jetpack-subscriptions, .mailpoet_form";
+	var signupBlocks = signupWidgets + ", form[action*='list-manage.com']:has(input[type='email']), form[action*='subscribe' i]:has(input[type='email']), form[action*='signup' i]:has(input[type='email']), form[action*='newsletter' i]:has(input[type='email']), form[action*='convertkit']:has(input[type='email']), form[action*='buttondown']:has(input[type='email']), form[action*='beehiiv']:has(input[type='email']), form[action*='substack.com']:has(input[type='email']), iframe[src*='substack.com/embed']";
+	var signupWords = /\b(?:sign[\s-]?up|subscribe|newsletter|join (?:the|our|my) (?:list|newsletter|mailing list))\b/i;
+	// "subscribe" or "sign-up" as a whole path word, so /unsubscribe doesn't count.
+	var signupPath = /(?:^|[\/#._-])(?:subscribe|sign-?up)(?:$|[\/?#._-])/i;
+
+	function signupPage(block) {
+		function isSignupLink(link) {
+			return /^https?:/i.test(link.href) && (signupWords.test(link.textContent || "") || signupPath.test(link.pathname + link.hash));
+		}
+		var inside = Array.prototype.find.call(block.querySelectorAll("a[href]"), isSignupLink);
+		if (inside) {
+			return inside.href;
+		}
+		var form = block.matches("form") ? block : block.querySelector("form");
+		var action = block.matches("iframe") ? block.getAttribute("src") || "" : form ? form.getAttribute("action") || "" : "";
+		var url = null;
+		try {
+			url = action ? new URL(action, document.baseURI) : null;
+		} catch (error) {}
+		if (url && /^https?:$/.test(url.protocol)) {
+			// Mailchimp posts to /subscribe/post; /subscribe with the same list is its hosted form.
+			if (/(^|\.)list-manage\.com$/i.test(url.hostname) && /^\/subscribe\/post(?:-json)?\/?$/.test(url.pathname) && url.searchParams.get("u")) {
+				return url.origin + "/subscribe?u=" + encodeURIComponent(url.searchParams.get("u")) + (url.searchParams.get("id") ? "&id=" + encodeURIComponent(url.searchParams.get("id")) : "");
+			}
+			// Substack's own form posts to its API; the publication's /subscribe page signs up.
+			if (/(^|\.)substack\.com$/i.test(url.hostname) && url.hostname.toLowerCase() !== "substack.com") {
+				return url.origin + "/subscribe";
+			}
+		}
+		var page = null;
+		try {
+			page = new URL(document.baseURI);
+		} catch (error) {}
+		if (!page || !/^https?:$/.test(page.protocol)) {
+			return null;
+		}
+		if (block.matches(".subscription-widget-wrap, .subscription-widget-wrap-editor, [data-component-name='SubscribeWidgetToDOM']")) {
+			return page.origin + "/subscribe";
+		}
+		if (block.matches(".kg-signup-card")) {
+			return page.origin + "/#/portal/signup";
+		}
+		return null;
+	}
+
+	function hasSignupLinkBeside(block) {
+		// Read the text just before and just after the block in document order, so
+		// broken feed markup (MacRumors puts the form inside stray p and div
+		// wrappers, after a "Sign up" sentence) still counts as "beside".
+		function isSignupLink(node) {
+			return node.nodeType === 1 && node.matches("a[href]") && !block.contains(node) && !node.closest("[data-calm-signup]") &&
+				(signupWords.test(node.textContent || "") || (signupPath.test(node.pathname + node.hash) || /(?:^|\.)eepurl\.com$/i.test(node.hostname)));
+		}
+		function scan(walker, step, limit) {
+			var seen = 0;
+			var node;
+			while ((node = walker[step]()) && seen < limit) {
+				if (node.nodeType === 3) {
+					seen += node.nodeValue.trim().length;
+				} else if (isSignupLink(node)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		var before = document.createTreeWalker(body, 5);
+		before.currentNode = block;
+		var after = document.createTreeWalker(body, 5);
+		after.currentNode = block.lastChild ? block.lastChild : block;
+		while (after.currentNode.lastChild) {
+			after.currentNode = after.currentNode.lastChild;
+		}
+		return scan(before, "previousNode", 240) || scan(after, "nextNode", 120);
+	}
+
+	function offerSignupPages() {
+		if (!body || !(body.getElementsByTagName("form").length || body.getElementsByTagName("iframe").length || body.querySelector(signupWidgets))) {
+			return;
+		}
+		var signups = Array.prototype.filter.call(body.querySelectorAll(signupBlocks), function (block) {
+			return !(block.parentElement && block.parentElement.closest(signupBlocks));
+		});
+		signups.forEach(function (block) {
+			if (hasSignupLinkBeside(block)) {
+				return;
+			}
+			var href = signupPage(block);
+			if (!href) {
+				return;
+			}
+			var submit = block.querySelector("button[type='submit'], form button:not([type]), input[type='submit']");
+			var label = submit ? (submit.matches("input") ? submit.value : submit.textContent) : "";
+			label = (label || "").replace(/\s+/g, " ").trim();
+			if (!label || label.length > 40) {
+				label = "Subscribe";
+			}
+			var wrapper = document.createElement("p");
+			wrapper.className = "button-wrapper";
+			wrapper.setAttribute("data-calm-signup", "");
+			var link = document.createElement("a");
+			link.className = "button";
+			link.href = href;
+			link.textContent = label;
+			wrapper.appendChild(link);
+			block.parentNode.insertBefore(wrapper, block);
+		});
+	}
+
+	// A GitHub Gist is a script that writes its code into the page as the page
+	// loads. Offline, or once the gist is deleted, it writes nothing and the code
+	// is missing without a word. By the time this runs a gist that loaded is on
+	// the page under its own id, so only a missing one gets a card linking to it.
+	function offerGistLinks() {
+		if (!body || !body.getElementsByTagName("script").length) {
+			return;
+		}
+		Array.prototype.forEach.call(body.querySelectorAll("script[src*='gist.github.com/']"), function (script) {
+			var match = /^(?:https?:)?\/\/gist\.github\.com\/(?:([\w-]+)\/)?([0-9a-f]+)(?:\/[0-9a-f]{40})?\.js(?:\?(.*))?$/i.exec((script.getAttribute("src") || "").trim());
+			if (!match || body.querySelector("[id='gist" + match[2] + "']")) {
+				return;
+			}
+			var file = new URLSearchParams(match[3] || "").get("file") || "";
+			var card = document.createElement("a");
+			card.className = "kg-bookmark-container";
+			card.href = "https://gist.github.com/" + (match[1] ? match[1] + "/" : "") + match[2] + (file ? "#file-" + file.toLowerCase().replace(/[^\w]+/g, "-") : "");
+			var content = document.createElement("span");
+			content.className = "kg-bookmark-content";
+			card.appendChild(content);
+			function line(name, text) {
+				var element = document.createElement("span");
+				element.className = name;
+				element.textContent = text;
+				content.appendChild(element);
+			}
+			line("kg-bookmark-title", file || "Code on GitHub Gist");
+			line("kg-bookmark-metadata", (file ? "Code on GitHub Gist" : "gist.github.com") + (match[1] ? " \u00b7 " + match[1] : ""));
+			script.parentNode.insertBefore(card, script);
+		});
+	}
+
+	// Bluesky, Mastodon, and micro.blog posts have no title. Drop the empty
+	// heading so the post starts right under its source and date.
+	function markUntitled() {
+		if (!header || !title) {
+			return;
+		}
+		var text = title.textContent.trim();
+		if (!text || isPlaceholderValue(text)) {
+			header.classList.add("isUntitled");
+		}
+	}
+
+	// One spelling for comparing a heading with the title: case, spaces, and the
+	// typewriter and curly forms of quotes, dashes and dots don't matter.
+	function headingKey(text) {
+		return (text || "")
+			.replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
+			.replace(/[\u2018\u2019]/g, "'")
+			.replace(/[\u201c\u201d]/g, "\"")
+			.replace(/[\u2010-\u2015]/g, "-")
+			.replace(/\u2026/g, "...")
+			.replace(/\s+/g, " ")
+			.trim()
+			.toLowerCase();
+	}
+
+	// Some articles open with their own title (Medium, many blogs, and most pages
+	// in Reader View), so it shows twice. Hide the second one only when it is a
+	// heading, the very first thing in the article, and says exactly the same. A
+	// heading that holds a picture, a link to somewhere else, or the place a link
+	// in the article points to stays.
+	function hideRepeatedTitle() {
+		var key = title ? headingKey(title.textContent) : "";
+		if (!body || !key || isPlaceholderValue(key)) {
+			return;
+		}
+		var media = "img, picture, video, audio, iframe, object, embed, svg, canvas, hr, input, button";
+		var node = body.firstChild;
+		while (node) {
+			if (node.nodeType === 3 ? !headingKey(node.data) : node.nodeType !== 1) {
+				node = node.nextSibling;
+				continue;
+			}
+			if (node.nodeType === 3) {
+				return;
+			}
+			if (/^H[1-6]$/.test(node.tagName)) {
+				break;
+			}
+			if (/^(BR|SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(node.tagName)) {
+				node = node.nextSibling;
+			} else if (/^(DIV|ARTICLE|SECTION|HEADER|MAIN)$/.test(node.tagName) && node.firstChild) {
+				node = node.firstChild;
+			} else if (!headingKey(node.textContent) && !node.matches(media) && !node.querySelector(media)) {
+				node = node.nextSibling;
+			} else {
+				return;
+			}
+		}
+		if (!node || headingKey(node.textContent) !== key || node.querySelector(media)) {
+			return;
+		}
+		var own = title.querySelector("a");
+		var address = function (link) {
+			return link.href.replace(/[?#].*$/, "").replace(/\/$/, "");
+		};
+		var leadsAway = Array.prototype.some.call(node.querySelectorAll("a[href]"), function (link) {
+			return link.getAttribute("href").charAt(0) !== "#" && (!own || address(link) !== address(own));
+		});
+		var target = node.id && Array.prototype.some.call(body.querySelectorAll("a[href*='#']"), function (link) {
+			return !node.contains(link) && link.getAttribute("href").split("#")[1] === node.id;
+		});
+		if (!leadsAway && !target) {
+			node.setAttribute("data-calm-repeat", "");
+		}
+	}
+
+	// Curly quotes and apostrophes for a title typed with straight ones. Each mark
+	// changes only when it can mean one thing. Feet and inches (5'10", 12"), code,
+	// a quote whose other half is missing, and an opening mark that could also be
+	// an apostrophe stay as they came. Quote marks in pairs change in English
+	// articles only, since other languages use other marks; an apostrophe between
+	// two letters is the same in all of them.
+	function curlQuotes(text, isEnglish) {
+		var letter = /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/;
+		var before = /[\s(\[{\/"'\u201c\u2018\u2010-\u2015-]/;
+		var after = /[\s.,;:!?)\]}\/"'\u2026\u201d\u2019\u2010-\u2015-]/;
+		if (/[`\\<>{}=]|\$\(|\w\(["')]|\[["']|["']\]|(?:^|\s)--?[a-z]/i.test(text)) {
+			return text;
+		}
+		var marks = text.split("");
+		var otherMarks = /[\u00ab\u00bb\u2039\u203a\u201a\u201e\u300a-\u300f]/.test(text);
+		var kept = {};
+		// The okina in Hawaiian names is a letter, not an apostrophe.
+		text.replace(/(?:hawai'i|o'ahu|kaua'i|moloka'i|lana'i|ni'ihau|kaho'olawe)(?![a-z])/gi, function (word, at) {
+			kept[at + word.indexOf("'")] = true;
+		});
+		// Rock 'n' roll.
+		text.replace(/(^|\s)'n'(?=\s)/gi, function (word, space, at) {
+			marks[at + space.length] = marks[at + space.length + 2] = "\u2019";
+			kept[at + space.length] = kept[at + space.length + 2] = true;
+		});
+
+		var doubles = [];
+		var singles = [];
+		var unclear = /[\u201c\u201d]/.test(text);
+		for (var i = 0; i < text.length; i++) {
+			var mark = text.charAt(i);
+			if ((mark !== "'" && mark !== "\"") || kept[i]) {
+				continue;
+			}
+			var left = text.charAt(i - 1);
+			var right = text.charAt(i + 1);
+			var opens = (!left || before.test(left)) && right && !/\s/.test(right);
+			var closes = (letter.test(left) || /[\d.,!?%)\]"'\u2026\u201d\u2019]/.test(left)) && (!right || after.test(right));
+			var kind = /\d/.test(left) ? (closes ? "digit" : "") : opens && closes ? "either" : opens ? "open" : closes ? "close" : "";
+			if (mark === "\"") {
+				if (kind === "either" || (!kind && !/\d/.test(left))) {
+					unclear = true;
+				} else if (kind) {
+					doubles.push({ at: i, kind: kind });
+				}
+			} else if (letter.test(left) && letter.test(right)) {
+				marks[i] = "\u2019";
+			} else if (/\d/.test(left) && /^s(?![A-Za-z])/.test(text.slice(i + 1))) {
+				marks[i] = "\u2019";
+			} else if (kind) {
+				singles.push({ at: i, kind: kind });
+			}
+		}
+
+		// Double quotes must pair up from first to last. A mark after a digit is an
+		// inch mark or the end of a quote ("Blade Runner 2049"): read it whichever
+		// way pairs everything up, and if both or neither do, leave them all.
+		function pairs(list) {
+			return list.length > 0 && list.length % 2 === 0 && list.every(function (item, index) {
+				return index % 2 ? item.kind !== "open" : item.kind === "open";
+			});
+		}
+		var clear = doubles.filter(function (item) { return item.kind !== "digit"; });
+		var chosen = clear.length === doubles.length ? (pairs(clear) ? clear : null) :
+			pairs(doubles) !== pairs(clear) ? (pairs(doubles) ? doubles : clear) : null;
+		if (chosen && !unclear && !otherMarks && isEnglish()) {
+			chosen.forEach(function (item) {
+				marks[item.at] = item.kind === "open" ? "\u201c" : "\u201d";
+			});
+		}
+
+		// Single quotes, one stretch at a time: from one opening mark to the next.
+		// A mark after a letter is the same curl whether it ends a quote or stands
+		// for a dropped letter. An opening mark is a quote only when something
+		// closes it, and a dropped letter ('27, 'tis) only when nothing does.
+		var dropped = /^(?:\d\ds?|tis|twas|til|em|cause|bout|round|tween|neath)(?![A-Za-z0-9])/i;
+		var stretches = [{ open: null, ends: [], digits: [] }];
+		singles.forEach(function (item) {
+			if (item.kind === "open" || item.kind === "either") {
+				stretches.push({ open: item, ends: [], digits: [] });
+			} else {
+				stretches[stretches.length - 1][item.kind === "digit" ? "digits" : "ends"].push(item);
+			}
+		});
+		stretches.forEach(function (stretch) {
+			var ends = stretch.ends;
+			if (stretch.open) {
+				var short = dropped.test(text.slice(stretch.open.at + 1));
+				if (!ends.length && stretch.digits.length === 1) {
+					ends = stretch.digits;
+				}
+				if (stretch.open.kind === "either" || otherMarks || short === ends.length > 0 || (!short && !isEnglish())) {
+					return;
+				}
+				marks[stretch.open.at] = short ? "\u2019" : "\u2018";
+			}
+			ends.forEach(function (item) {
+				marks[item.at] = "\u2019";
+			});
+		});
+		return marks.join("");
+	}
+
+	function curlTitleQuotes() {
+		if (!title || !/['"]/.test(title.textContent)) {
+			return;
+		}
+		// The title can hold markup (<em>, <code>), so work on its text nodes. A
+		// title with code in it stays as it came.
+		if (title.querySelector("code, kbd, samp, pre, tt")) {
+			return;
+		}
+		var nodes = [];
+		var walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			nodes.push(walker.currentNode);
+		}
+		var text = nodes.map(function (node) { return node.data; }).join("");
+		var english = null;
+		var curled = curlQuotes(text, function () {
+			if (english === null) {
+				var sample = " " + (text + " " + (body ? body.textContent : "").slice(0, 1500)).toLowerCase().replace(/[^a-z\u00df-\u024f]+/g, "  ") + " ";
+				var count = function (words) { return (sample.match(words) || []).length; };
+				var ours = count(/ (?:the|and|that|with|this|from|are|you|your|how|why|what|has|have|to|of|is) /g);
+				var others = count(/ (?:der|das|und|nicht|ist|mit|ein|eine|von|les|des|une|est|dans|pour|qui|el|los|las|que|una|por|il|che|di|della|het|een|van|niet|dat|och|att|det|som|\u00e4r|og|er|n\u00e3o|uma|para|w|na|si\u0119|nie|jest|ve|bir) /g);
+				english = ours > others;
+			}
+			return english;
+		});
+		var at = 0;
+		nodes.forEach(function (node) {
+			var part = curled.slice(at, at + node.data.length);
+			at += node.data.length;
+			if (part !== node.data) {
+				node.data = part;
+			}
+		});
+	}
+
+	// A poem comes in a <pre> only so its line breaks hold: WordPress's verse
+	// block, Asciidoctor's, and a <pre> the writer marked as a poem. The class has
+	// to stand alone ("language-verse" is a programming language).
+	var poem = "pre:is(.wp-block-verse, [data-sanitized-class~='wp-block-verse'], .verseblock > pre), pre:is(.verse, .poem, .poetry):not(:has(code))";
+
+	// NetNewsWire leaves the page's language unset, so Chinese, Japanese,
+	// Korean, Arabic, and Hebrew articles get Latin line breaking and whatever
+	// font the system picks. When most of the opening text is one of those
+	// scripts, say so; the stylesheet then picks a serif for it.
+	function markArticleLanguage() {
+		if (!body || !body.closest || body.closest("[lang]")) {
+			return;
+		}
+		var sample = (body.textContent || "").slice(0, 1500);
+		var letters = sample.replace(/[\s\d\p{P}\p{S}]/gu, "").length;
+		if (letters < 20) {
+			return;
+		}
+		function share(pattern) {
+			return (sample.match(pattern) || []).length / letters;
+		}
+		var lang = "";
+		if (share(/[぀-ヿ]/g) > 0.1) {
+			lang = "ja";
+		} else if (share(/[가-힯]/g) > 0.3) {
+			lang = "ko";
+		} else if (share(/[一-鿿]/g) > 0.3) {
+			lang = "zh";
+		} else if (share(/[؀-ۿ]/g) > 0.3) {
+			lang = "ar";
+		} else if (share(/[֐-׿]/g) > 0.3) {
+			lang = "he";
+		}
+		if (lang) {
+			body.setAttribute("lang", lang);
+			if (header) {
+				header.setAttribute("lang", lang);
+			}
+		}
+	}
+
+	// Ghost galleries come as rows of images that Ghost's own script sizes.
+	// Give each image a share of its row in proportion to its shape, so a row
+	// lines up at one height the way it does on the site.
+	function layoutGalleries() {
+		if (!body) {
+			return;
+		}
+		Array.prototype.forEach.call(body.querySelectorAll(".kg-gallery-image"), function (cell) {
+			var image = cell.querySelector("img");
+			var width = image ? parseFloat(image.getAttribute("width")) : 0;
+			var height = image ? parseFloat(image.getAttribute("height")) : 0;
+			if (width > 0 && height > 0) {
+				cell.style.flex = (width / height).toFixed(4) + " 1 0%";
+			}
+		});
+	}
+
+	// Ghost's web pages give a video card a blank poster (a 1x1 GIF, or one
+	// from spacergif.org) and paint the real thumbnail as the video's inline
+	// background, which NetNewsWire strips. A full-text copy of such a page
+	// shows an empty box until the video plays. Give the video the thumbnail
+	// Ghost names on its card, or in that background, as its poster.
+	function showVideoThumbnails() {
+		if (!body) {
+			return;
+		}
+		var spacer = /^data:image\/gif|spacergif\.org/i;
+		Array.prototype.forEach.call(body.querySelectorAll(".kg-video-card video"), function (video) {
+			var poster = (video.getAttribute("poster") || "").trim();
+			if (poster && !spacer.test(poster)) {
+				return;
+			}
+			var card = video.closest(".kg-video-card");
+			var source = card ? (card.getAttribute("data-kg-custom-thumbnail") || card.getAttribute("data-kg-thumbnail") || "").trim() : "";
+			if (!source) {
+				var match = /url\(\s*(['"]?)([^'")]+)\1\s*\)/.exec(video.getAttribute("style") || "");
+				source = match ? match[2].trim() : "";
+			}
+			if (source && !spacer.test(source) && !/^\s*javascript:/i.test(source)) {
+				video.setAttribute("poster", source);
+				// Until the picture decodes, the video takes the shape of the
+				// 1x1 spacer it replaced, a square, and then shrinks. Its own
+				// width and height fix the box from the first frame.
+				// Plain numbers only: "100%" is not a shape.
+				var plain = /^\s*\d+(?:\.\d+)?\s*$/;
+				var width = plain.test(video.getAttribute("width") || "") ? parseFloat(video.getAttribute("width")) : 0;
+				var height = plain.test(video.getAttribute("height") || "") ? parseFloat(video.getAttribute("height")) : 0;
+				if (width > 0 && height > 0) {
+					video.style.aspectRatio = width + " / " + height;
+				}
+			}
+		});
+	}
+
+	// NetNewsWire captions a podcast player with "title · duration · size",
+	// and with the audio file's name when the feed gives no title. Keep the
+	// title and say the duration in words; drop the file name and size.
+	function quietAudioCaptions() {
+		var captions = document.querySelectorAll ? document.querySelectorAll(".nnw-enclosure-audio .nnw-enclosure-caption") : [];
+		Array.prototype.forEach.call(captions, function (caption) {
+			var parts = caption.innerHTML.split(" · ");
+			var kept = [];
+			parts.forEach(function (part) {
+				var text = part.replace(/<[^>]*>/g, "").trim();
+				var time = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(text);
+				if (!text || /^[\d.,]+\s?(?:bytes|KB|MB|GB)$/i.test(text) || (/^<a\b/i.test(part.trim()) && /\.(?:mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|m4v|mov)$/i.test(text))) {
+					return;
+				}
+				if (time) {
+					var hours = Number(time[1] || 0);
+					var minutes = Math.round(Number(time[2]) + Number(time[3]) / 60);
+					if (minutes === 60) {
+						hours += 1;
+						minutes = 0;
+					}
+					kept.push(hours ? hours + " hr" + (minutes ? " " + minutes + " min" : "") : Math.max(minutes, 1) + " min");
+					return;
+				}
+				kept.push(part);
+			});
+			if (kept.length) {
+				caption.innerHTML = kept.join(" · ");
+			} else {
+				caption.hidden = true;
+			}
+		});
+	}
+
+	// On the Mac, a picture shown smaller than its real size opens larger on
+	// click, on a plain backdrop with its caption. iPhone and iPad have
+	// NetNewsWire's own image viewer, so this stays off there. Linked images
+	// keep their links.
+	function enableImageViewer() {
+		var fineHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
+		if (!body || !fineHover || !fineHover.matches || /iPhone|iPad/.test(navigator.userAgent) || ("ontouchend" in document && navigator.maxTouchPoints > 1)) {
+			return;
+		}
+
+		var viewer = null;
+		var lastFocus = null;
+
+		// WebKit scales naturalWidth by the srcset candidate's density, so a
+		// 2070-pixel file picked for a 690-pixel slot reads as 690 (Six Colors).
+		// The widest "w" candidate is the real size on offer, and the viewer
+		// shows that file.
+		function widest(image) {
+			var best = { width: image.naturalWidth, src: image.currentSrc || image.src };
+			(image.getAttribute("srcset") || "").split(/,\s+/).forEach(function (part) {
+				var match = /^(\S+)\s+(\d+)w$/.exec(part.trim());
+				if (match && Number(match[2]) > best.width) {
+					best = { width: Number(match[2]), src: match[1] };
+				}
+			});
+			return best;
+		}
+
+		function isZoomable(image) {
+			var width = widest(image).width;
+			return width > image.getBoundingClientRect().width * 1.25 && width >= 400;
+		}
+
+		function close() {
+			if (!viewer) {
+				return;
+			}
+			viewer.remove();
+			viewer = null;
+			document.removeEventListener("keydown", onKey, true);
+			if (lastFocus && lastFocus.focus) {
+				lastFocus.focus();
+			}
+		}
+
+		function onKey(event) {
+			if (event.key === "Escape" || event.key === " ") {
+				event.preventDefault();
+				close();
+			}
+		}
+
+		function open(image) {
+			lastFocus = document.activeElement;
+			viewer = document.createElement("div");
+			viewer.className = "calmViewer";
+			viewer.setAttribute("role", "dialog");
+			viewer.setAttribute("aria-modal", "true");
+			viewer.setAttribute("aria-label", image.alt || "Image");
+			viewer.tabIndex = -1;
+			var large = document.createElement("img");
+			large.src = widest(image).src;
+			large.alt = image.alt || "";
+			viewer.appendChild(large);
+			var figure = image.closest("figure");
+			var captionSource = figure ? figure.querySelector("figcaption") : null;
+			var captionText = captionSource ? captionSource.textContent.trim() : "";
+			if (captionText) {
+				var caption = document.createElement("p");
+				caption.className = "calmViewerCaption";
+				caption.textContent = captionText;
+				viewer.appendChild(caption);
+			}
+			viewer.addEventListener("click", close);
+			document.body.appendChild(viewer);
+			document.addEventListener("keydown", onKey, true);
+			viewer.focus();
+		}
+
+		// Decide when the pointer reaches a picture, once it is laid out and
+		// loaded, so a resized window or a late image is judged correctly.
+		body.addEventListener("mouseover", function (event) {
+			var image = event.target;
+			if (!image || image.tagName !== "IMG" || image.closest("a, button") || image.hasAttribute("data-calm-inline")) {
+				return;
+			}
+			image.classList.toggle("isZoomable", image.complete && isZoomable(image));
+		});
+
+		body.addEventListener("click", function (event) {
+			var image = event.target && event.target.closest ? event.target.closest("img.isZoomable") : null;
+			if (image && isZoomable(image)) {
+				event.preventDefault();
+				open(image);
+			}
+		});
+	}
+
+	// NetNewsWire 7.3 can show a feed's own lead picture above the body as
+	// primary media. When the body opens with that same picture (Latent Space
+	// does), the reader sees it twice; keep the body's copy, which carries the
+	// feed's link and caption.
+	function dropDuplicateLeadImage() {
+		var lead = document.querySelector(".nnw-primary-image img");
+		if (!body || !lead) {
+			return;
+		}
+		function pictureKey(image) {
+			var source = image.getAttribute("data-nnw-src") || image.getAttribute("src") || "";
+			try {
+				source = decodeURIComponent(new URL(source, document.baseURI).pathname);
+			} catch (error) {
+				source = source.split(/[?#]/)[0];
+			}
+			// Image CDNs put resizing options in the path, so compare the file name,
+			// less a size suffix: Latent Space's lead is "cover-1400x1400.png" and
+			// the body's "cover.png".
+			return (source.split("/").filter(Boolean).pop() || "").replace(/-\d+x\d+(\.[a-z0-9]+)$/i, "$1");
+		}
+		var key = pictureKey(lead);
+		var first = body.querySelector("img");
+		if (!key || !first || pictureKey(first) !== key) {
+			return;
+		}
+		// Only when the picture opens the body, before any real text.
+		var range = document.createRange();
+		range.setStart(body, 0);
+		var repeat = body.querySelector("[data-calm-repeat]");
+		if (repeat) {
+			range.setStartAfter(repeat);
+		}
+		range.setEndBefore(first);
+		if (range.toString().trim().length > 40) {
+			return;
+		}
+		var media = lead.closest(".nnw-primary-media");
+		var image = lead.closest(".nnw-primary-image");
+		image.hidden = true;
+		if (media && !media.querySelector(".nnw-enclosure, video, audio, iframe")) {
+			media.hidden = true;
+		}
+	}
+
+	// X's embed script draws a white card unless the blockquote asks for dark.
+	// Ask before it draws. Never reload or redraw a card afterwards: the swap
+	// shows as a late, flickering card. A card X already drew stays as it is.
+	function matchTweetTheme() {
+		var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+		if (!body || !dark) {
+			return;
+		}
+		Array.prototype.forEach.call(body.querySelectorAll("blockquote.twitter-tweet"), function (quote) {
+			if (!quote.hasAttribute("data-theme")) {
+				quote.setAttribute("data-theme", "dark");
+			}
+		});
+	}
+
+	// The language a code block declares ("language-swift" from Markdown and
+	// Prism, "lang-js", GitHub's "highlight-source-js" on the wrapper, or a
+	// data-lang attribute), as a name to show beside Copy. Blocks that declare
+	// none, or only plain text, get no label.
+	var codeLanguageNames = {
+		bash: "Shell", sh: "Shell", shell: "Shell", zsh: "Shell", console: "Shell", shellsession: "Shell",
+		js: "JavaScript", javascript: "JavaScript", jsx: "JSX", ts: "TypeScript", typescript: "TypeScript", tsx: "TSX",
+		py: "Python", python: "Python", rb: "Ruby", ruby: "Ruby", rs: "Rust", rust: "Rust", go: "Go", golang: "Go",
+		swift: "Swift", objc: "Objective-C", objectivec: "Objective-C", "objective-c": "Objective-C",
+		c: "C", cpp: "C++", "c++": "C++", cs: "C#", csharp: "C#", java: "Java", kotlin: "Kotlin", kt: "Kotlin",
+		php: "PHP", sql: "SQL", html: "HTML", xml: "XML", css: "CSS", scss: "SCSS", json: "JSON", yaml: "YAML", yml: "YAML",
+		toml: "TOML", md: "Markdown", markdown: "Markdown", diff: "Diff", dockerfile: "Dockerfile", make: "Makefile", makefile: "Makefile",
+		lua: "Lua", r: "R", elixir: "Elixir", haskell: "Haskell", hs: "Haskell", markup: "HTML", wl: "Wolfram", scala: "Scala", dart: "Dart", graphql: "GraphQL", powershell: "PowerShell", ps1: "PowerShell"
+	};
+	var plainCodeLanguages = /^(?:plain|plaintext|plain-text|text|txt|none|nohighlight|no-highlight|output|raw)$/;
+
+	// Where each platform names it: Markdown, Prism, highlight.js and Shiki put
+	// "language-x" on <code> or <pre>, Hugo adds data-lang, Jekyll's Rouge puts
+	// "language-x" on a wrapper two levels up, GitHub "highlight-source-x" on
+	// the wrapper, WordPress's SyntaxHighlighter "brush: x" on <pre>, Pandoc and
+	// Quarto "sourceCode x", and some blogs just "javascript".
+	var codeHelperClasses = /^(?:sourcecode|literate|numbersource|code-with-copy|cell-code|highlight|chroma|hljs|shiki|prettyprint|notranslate|wp-block-code)$/i;
+
+	function codeLanguageOf(node, wrapper) {
+		var value = wrapper ? "" : node.getAttribute("data-lang") || node.getAttribute("data-language") || "";
+		if (value) {
+			return value;
+		}
+		var classes = (node.getAttribute("class") || "") + " " + (node.getAttribute("data-sanitized-class") || "");
+		var match = wrapper ?
+			classes.match(/(?:^|\s)(?:language|highlight-source)-([\w+#.-]+)/) :
+			classes.match(/(?:^|\s)(?:language|lang|highlight-source)-([\w+#.-]+)/) || classes.match(/(?:^|\s)brush:\s*([\w+#-]+)/);
+		if (match) {
+			return match[1];
+		}
+		if (wrapper) {
+			return "";
+		}
+		var tokens = classes.trim().split(/\s+/);
+		var pandoc = /(?:^|\s)sourceCode(?:\s|$)/.test(classes);
+		for (var index = 0; index < tokens.length; index++) {
+			var token = tokens[index];
+			if (pandoc ? token && !codeHelperClasses.test(token) : token.length > 1 && codeLanguageNames[token.toLowerCase()]) {
+				return token;
+			}
+		}
+		return "";
+	}
+
+	function codeLanguage(pre) {
+		var code = pre.querySelector("code");
+		var nodes = [pre, code].filter(Boolean);
+		// A wrapper names the language only when it holds just this block.
+		for (var parent = pre.parentElement, depth = 0; parent && parent !== body && depth < 2; parent = parent.parentElement, depth++) {
+			if (parent.getElementsByTagName("pre").length === 1) {
+				nodes.push(parent);
+			}
+		}
+		for (var index = 0; index < nodes.length; index++) {
+			var value = codeLanguageOf(nodes[index], index >= (code ? 2 : 1)).trim();
+			if (value) {
+				var key = value.toLowerCase();
+				// Plain text, or something that isn't a language name at all.
+				if (plainCodeLanguages.test(key) || !/^[a-z][\w+#.-]{0,23}$/i.test(value)) {
+					return "";
+				}
+				return codeLanguageNames[key] || value;
+			}
+		}
+		return "";
+	}
+
+	// The text Copy takes. Rouge and Chroma tables put line numbers in their own
+	// column; copy only the code column.
+	function codeText(pre) {
+		var columns = pre.querySelectorAll("td.code pre, td.rouge-code pre, td.lntd:last-child pre");
+		var parts = columns.length ? Array.prototype.slice.call(columns) : [pre];
+		return parts.map(function (part) {
+			return (part.innerText || part.textContent || "").replace(/\n$/, "");
+		}).join("\n");
+	}
+
+	// On the Mac, a code block shows a quiet Copy button while the pointer is
+	// over it, beside the block's language when it names one. Touch screens
+	// select text instead, so they get neither.
+	function enableCodeCopy() {
+		var fineHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)");
+		if (!body || !fineHover || !fineHover.matches) {
+			return;
+		}
+
+		function copyText(text, done) {
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(done, function () {
+					copyWithSelection(text, done);
+				});
+			} else {
+				copyWithSelection(text, done);
+			}
+		}
+
+		function copyWithSelection(text, done) {
+			var area = document.createElement("textarea");
+			area.value = text;
+			area.setAttribute("readonly", "");
+			area.style.position = "fixed";
+			area.style.opacity = "0";
+			document.body.appendChild(area);
+			area.select();
+			var copied = false;
+			try {
+				copied = document.execCommand("copy");
+			} catch (error) {}
+			area.remove();
+			if (copied) {
+				done();
+			}
+		}
+
+		// Read every block before changing any, and count lines from the text and
+		// its <br>s (Medium breaks lines with <br>), not innerText: innerText lays
+		// out the page, and doing that between changes would lay it out once per
+		// block.
+		var blocks = [];
+		Array.prototype.forEach.call(body.querySelectorAll("pre"), function (pre) {
+			if (pre.closest("table") || pre.matches(poem)) {
+				return;
+			}
+			var text = (pre.textContent || "").replace(/\n$/, "");
+			var lines = text.split("\n").length + pre.getElementsByTagName("br").length;
+			if (lines < 2 && text.length < 40) {
+				return;
+			}
+			// Read the language before wrapping: GitHub names it on the block's wrapper.
+			blocks.push({ pre: pre, language: codeLanguage(pre), oneLine: lines < 2 });
+		});
+
+		blocks.forEach(function (block) {
+			var pre = block.pre;
+			var language = block.language;
+			var wrap = document.createElement("div");
+			// A one-line command gets a full-height Copy cap (see .calmCodeOneLine).
+			wrap.className = block.oneLine ? "calmCode calmCodeOneLine" : "calmCode";
+			pre.parentNode.insertBefore(wrap, pre);
+			wrap.appendChild(pre);
+			var button = document.createElement("button");
+			button.type = "button";
+			button.className = "calmCopy";
+			button.textContent = "Copy";
+			button.setAttribute("aria-label", "Copy code");
+			button.addEventListener("click", function () {
+				copyText(codeText(pre), function () {
+					button.textContent = "Copied";
+					setTimeout(function () {
+						button.textContent = "Copy";
+					}, 1400);
+				});
+			});
+			var tools = document.createElement("div");
+			tools.className = "calmCodeTools";
+			if (language) {
+				var label = document.createElement("span");
+				label.className = "calmCodeLanguage";
+				label.textContent = language;
+				tools.appendChild(label);
+			}
+			tools.appendChild(button);
+			wrap.appendChild(tools);
+		});
+	}
+
+	// One odd feed shouldn't stop the reading map or the steps after it.
+	function safely(step) {
+		try {
+			step();
+		} catch (error) {}
+	}
+
+	function normalizeMetadata() {
+		Array.prototype.forEach.call(metadataItems, function (metadataItem) {
+			if (metadataItem === readingTime) {
+				return;
+			}
+
+			var text = (metadataItem.textContent || "").trim();
+			metadataItem.hidden = !text || isPlaceholderValue(text);
+		});
+	}
+
+	function updateMetadataVisibility() {
+		if (!articleMeta) {
+			return;
+		}
+
+		var hasVisibleMetadata = Array.prototype.some.call(metadataItems, function (metadataItem) {
+			return !metadataItem.hidden;
+		});
+		articleMeta.hidden = !hasVisibleMetadata;
+	}
+
+	function hideReadingTime() {
+		if (!readingTime) {
+			return;
+		}
+		readingTime.hidden = true;
+		readingTime.textContent = "";
+		readingTime.removeAttribute("aria-label");
+	}
+
+	function updateReadingTime() {
+		if (!body || !readingTime) {
+			hideReadingTime();
+			return;
+		}
+
+		var text = (body.innerText || body.textContent || "").trim();
+		var words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+		var minutes = Math.ceil(words / 225);
+		if (minutes < 4) {
+			hideReadingTime();
+			return;
+		}
+
+		readingTime.textContent = minutes + " min";
+		readingTime.setAttribute("aria-label", "Estimated reading time: " + minutes + " minutes");
+		readingTime.hidden = false;
+	}
+
+	function initToc() {
+		if (!body || !toc || !tocList || shouldDisableRail()) {
+			if (toc) {
+				toc.hidden = true;
+			}
+			return;
+		}
+
+		var titleText = title ? title.textContent.trim() : "";
+		var markerCount = 5;
+		var root = document.documentElement;
+		var markerLabels = ["Top", "25%", "50%", "75%", "Bottom"];
+		var reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+		var hasPointerEvents = "PointerEvent" in window;
+		var isScrubbing = false;
+		var scrubIndex = -1;
+		var activePointerId = null;
+		var activeTouchId = null;
+		var markerCenters = [];
+		var cachedTargetTops = [];
+		var scrollFrame = null;
+		var MAX_HEADING_MARKERS = 8;
+		var MIN_HEADING_MARKERS = 5;
+		// Scroll positions round to whole or device pixels, so a heading scrolled
+		// to the marker line can sit a fraction below it. Count it as reached.
+		var ACTIVE_SECTION_TOLERANCE = 2;
+		var noisyHeadingPattern = /^(advertisement|sponsored|related(?: posts|stories)?|share(?: this)?|comments?|more(?: stories)?|newsletter|subscribe)$/i;
+
+		function getScrollMax() {
+			return Math.max(0, root.scrollHeight - window.innerHeight);
+		}
+
+		function getMarkerOffset() {
+			return Math.max(72, Math.min(128, window.innerHeight * 0.12));
+		}
+
+		function observeLayoutChanges(callback) {
+			var frame = null;
+			var observer = null;
+
+			function runCallback() {
+				frame = null;
+				callback();
+			}
+
+			function scheduleCallback() {
+				if (frame === null) {
+					frame = window.requestAnimationFrame(runCallback);
+				}
+			}
+
+			// NetNewsWire 7.3 places media beside the body inside <article>, so
+			// watch the whole article for late-loading images and size changes.
+			var layoutRoot = (body.closest && body.closest("article")) || body;
+			window.addEventListener("resize", scheduleCallback);
+			layoutRoot.addEventListener("load", scheduleCallback, true);
+			if ("ResizeObserver" in window) {
+				observer = new window.ResizeObserver(scheduleCallback);
+				observer.observe(layoutRoot);
+			}
+
+			return function stopObservingLayout() {
+				window.removeEventListener("resize", scheduleCallback);
+				layoutRoot.removeEventListener("load", scheduleCallback, true);
+				if (observer) {
+					observer.disconnect();
+				}
+				if (frame !== null) {
+					window.cancelAnimationFrame(frame);
+				}
+			};
+		}
+
+		function capHeadingMarkers(candidates) {
+			if (candidates.length <= MAX_HEADING_MARKERS) {
+				return candidates;
+			}
+			var sampled = [];
+			for (var index = 0; index < MAX_HEADING_MARKERS; index++) {
+				var sourceIndex = Math.round(index * (candidates.length - 1) / (MAX_HEADING_MARKERS - 1));
+				sampled.push(candidates[sourceIndex]);
+			}
+			return sampled;
+		}
+
+		var rawHeadings = Array.prototype.slice.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"))
+			.filter(function (heading) {
+				// A Ghost toggle card's heading is a question in an FAQ, not a section.
+				return heading.textContent.trim().length > 0 && !(heading.closest && heading.closest(".kg-toggle-card"));
+			});
+		var titleKey = headingKey(titleText);
+		var seenHeadingKeys = {};
+		var sectionHeadings = rawHeadings.filter(function (heading) {
+			var text = heading.textContent.replace(/\s+/g, " ").trim();
+			var key = headingKey(text);
+			if (!key || (titleKey && key === titleKey) || text.length > 100 || noisyHeadingPattern.test(text) || seenHeadingKeys[key]) {
+				return false;
+			}
+			seenHeadingKeys[key] = true;
+			return true;
+		});
+		var primaryLevel = sectionHeadings.reduce(function (level, heading) {
+			return Math.min(level, Number(heading.tagName.slice(1)));
+		}, 6);
+		var headingCandidates = sectionHeadings.filter(function (heading) {
+			var level = Number(heading.tagName.slice(1));
+			return level === primaryLevel;
+		});
+		if (headingCandidates.length < MIN_HEADING_MARKERS) {
+			headingCandidates = sectionHeadings.filter(function (heading) {
+				return Number(heading.tagName.slice(1)) <= primaryLevel + 1;
+			});
+		}
+		var headings = capHeadingMarkers(headingCandidates);
+		var useHeadingTargets = headings.length >= MIN_HEADING_MARKERS;
+
+		if (root.scrollHeight < window.innerHeight * 2) {
+			toc.hidden = true;
+
+			function rebuildIfArticleGrows() {
+				if (root.scrollHeight < window.innerHeight * 2) {
+					return;
+				}
+				var cleanup = tocCleanup;
+				tocCleanup = null;
+				if (cleanup) {
+					cleanup();
+				}
+				tocCleanup = initToc() || null;
+			}
+
+			var stopWatchingShortArticle = observeLayoutChanges(rebuildIfArticleGrows);
+
+			return function cleanupShortArticleWatch() {
+				stopWatchingShortArticle();
+				resetToc();
+			};
+		}
+		toc.classList.toggle("is-heading-based", useHeadingTargets);
+
+		if (titleText) {
+			markerLabels[0] = titleText;
+		}
+
+		function addTocItem(text, className) {
+			var item = document.createElement("li");
+			var control = document.createElement("button");
+			item.className = className;
+			control.type = "button";
+			control.setAttribute("aria-label", text);
+			control.setAttribute("data-label", text);
+			control.textContent = text;
+			item.appendChild(control);
+			tocList.appendChild(item);
+		}
+
+		tocList.textContent = "";
+		var sectionTargets = [];
+		if (useHeadingTargets) {
+			if (titleText && header) {
+				addTocItem(titleText, "article");
+				sectionTargets.push({ element: header, top: 0 });
+			}
+			headings.forEach(function (heading) {
+				addTocItem(heading.textContent.trim(), heading.tagName.toLowerCase());
+				sectionTargets.push({ element: heading });
+			});
+		} else {
+			for (var i = 0; i < markerCount; i++) {
+				var ratio = i / (markerCount - 1);
+				var label = markerLabels[i] || ("Section " + (i + 1));
+				var cssClass = i === 0 ? "article" : "section";
+				addTocItem(label, cssClass);
+				sectionTargets.push({ ratio: ratio });
+			}
+		}
+
+		if (tocList.children.length < 1) {
+			toc.hidden = true;
+			return;
+		}
+		toc.hidden = false;
+
+		var controls = Array.prototype.slice.call(tocList.querySelectorAll("button"));
+
+		function setActiveSection(activeIndex) {
+			controls.forEach(function (control, index) {
+				var item = control.parentElement;
+				var isActive = index === activeIndex;
+				control.classList.toggle("active", isActive);
+				if (isActive) {
+					control.setAttribute("aria-current", "location");
+				} else {
+					control.removeAttribute("aria-current");
+				}
+				if (!item) {
+					return;
+				}
+				item.classList.toggle("is-before", activeIndex > -1 && index < activeIndex);
+				item.classList.toggle("is-after", activeIndex > -1 && index > activeIndex);
+			});
+
+			var activeControl = activeIndex > -1 ? controls[activeIndex] : null;
+			if (tocContext && useHeadingTargets && activeControl) {
+				var activeRect = activeControl.getBoundingClientRect();
+				var tocRect = toc.getBoundingClientRect();
+				tocContext.textContent = activeControl.getAttribute("data-label") || "";
+				tocContext.style.top = (activeRect.top - tocRect.top + activeRect.height / 2) + "px";
+			} else if (tocContext) {
+				tocContext.textContent = "";
+				tocContext.style.top = "";
+			}
+		}
+
+		if (controls[0]) {
+			setActiveSection(0);
+		}
+
+		function getTargetTop(section) {
+			var scrollTop = window.pageYOffset || root.scrollTop || document.body.scrollTop || 0;
+			if (section.element) {
+				return typeof section.top === "number" ? section.top : section.element.getBoundingClientRect().top + scrollTop;
+			}
+			return Math.round(getScrollMax() * section.ratio);
+		}
+
+		// Cache where the page should scroll for each marker, not where each
+		// target sits. Headings scroll to the marker line, depth markers to their
+		// share of the scroll range, so "Bottom" reaches the true end.
+		function getTargetScrollTop(section, markerOffset, scrollMax) {
+			var top = getTargetTop(section);
+			if (section.element) {
+				top = top <= 0 ? 0 : top - markerOffset;
+			}
+			return Math.max(0, Math.min(scrollMax, top));
+		}
+
+		function cacheTargetOffsets() {
+			var markerOffset = getMarkerOffset();
+			var scrollMax = getScrollMax();
+			cachedTargetTops = sectionTargets.map(function (section) {
+				return getTargetScrollTop(section, markerOffset, scrollMax);
+			});
+
+			// Headings on the article's last screen can't scroll up to the marker
+			// line, so they would all share the bottom position and only the last
+			// could ever be current. Spread them across the final stretch of
+			// scrolling, in order, so each one gets its own place.
+			var firstUnreachable = -1;
+			for (var index = 0; index < cachedTargetTops.length; index++) {
+				if (index > 0 && cachedTargetTops[index] >= scrollMax) {
+					firstUnreachable = index;
+					break;
+				}
+			}
+			if (firstUnreachable < 0) {
+				return;
+			}
+			var start = cachedTargetTops[firstUnreachable - 1];
+			var count = cachedTargetTops.length - firstUnreachable;
+			for (var step = 0; step < count; step++) {
+				cachedTargetTops[firstUnreachable + step] = Math.round(start + (scrollMax - start) * (step + 1) / count);
+			}
+		}
+
+		function cacheMarkerCenters() {
+			markerCenters = controls.map(function (control) {
+				var rect = control.getBoundingClientRect();
+				return rect.top + rect.height / 2;
+			});
+		}
+
+		function getNearestMarkerIndexFromY(clientY) {
+			if (markerCenters.length < 1) {
+				return -1;
+			}
+
+			var activeIndex = 0;
+			var bestDistance = Infinity;
+			markerCenters.forEach(function (centerY, index) {
+				var distance = Math.abs(centerY - clientY);
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					activeIndex = index;
+				}
+			});
+			return activeIndex;
+		}
+
+		function setScrubTargetFromY(clientY) {
+			var nextIndex = getNearestMarkerIndexFromY(clientY);
+			if (nextIndex !== scrubIndex) {
+				scrubIndex = nextIndex;
+				setActiveSection(scrubIndex);
+			}
+		}
+
+		function beginScrub(pointerId, clientY) {
+			isScrubbing = true;
+			activePointerId = pointerId;
+			cacheMarkerCenters();
+			setScrubTargetFromY(clientY);
+			toc.classList.add("isScrubbing");
+		}
+
+		function moveScrub(clientY) {
+			if (!isScrubbing) {
+				return;
+			}
+			setScrubTargetFromY(clientY);
+		}
+
+		function endScrub() {
+			if (!isScrubbing) {
+				return;
+			}
+			isScrubbing = false;
+			toc.classList.remove("isScrubbing");
+			activePointerId = null;
+			activeTouchId = null;
+			var indexToScroll = scrubIndex;
+			scrubIndex = -1;
+			if (indexToScroll > -1) {
+				scrollToSection(sectionTargets[indexToScroll], indexToScroll);
+			}
+			updateActiveFromScroll();
+		}
+
+		function getBehavior() {
+			if (reducedMotionQuery && reducedMotionQuery.matches) {
+				return "auto";
+			}
+			return "smooth";
+		}
+
+		function updateActiveFromScroll() {
+			if (sectionTargets.length < 1) {
+				return;
+			}
+
+			var scrollTop = window.pageYOffset || root.scrollTop || document.body.scrollTop || 0;
+			var activeIndex = 0;
+			cachedTargetTops.forEach(function (targetScrollTop, index) {
+				if (scrollTop + ACTIVE_SECTION_TOLERANCE >= targetScrollTop) {
+					activeIndex = index;
+				}
+			});
+			setActiveSection(activeIndex);
+		}
+
+		function scrollToSection(section, sectionIndex) {
+			if (!section) {
+				return;
+			}
+			var nextTop = cachedTargetTops[sectionIndex];
+			if (typeof nextTop !== "number") {
+				nextTop = getTargetScrollTop(section, getMarkerOffset(), getScrollMax());
+			}
+			try {
+				window.scrollTo({
+					top: nextTop,
+					left: 0,
+					behavior: getBehavior()
+				});
+			} catch (error) {
+				window.scrollTo(0, nextTop);
+			}
+		}
+
+		function getTouchPoint(event, touchId) {
+			var points = event.touches || event.changedTouches;
+			if (!points || points.length < 1) {
+				return null;
+			}
+			for (var i = 0; i < points.length; i++) {
+				var touch = points[i];
+				if (touch.identifier === touchId) {
+					return touch;
+				}
+			}
+			return points[0];
+		}
+
+		function onPointerDown(event) {
+			if (event.button && event.button !== 0) {
+				return;
+			}
+			if (!event.isPrimary) {
+				return;
+			}
+			event.preventDefault();
+			if (toc.setPointerCapture) {
+				try {
+					toc.setPointerCapture(event.pointerId);
+				} catch (error) {
+					// Without capture, the pointerleave listener still ends the scrub.
+				}
+			}
+			beginScrub(event.pointerId, event.clientY);
+		}
+
+		function onPointerMove(event) {
+			if (!isScrubbing || event.pointerId !== activePointerId) {
+				return;
+			}
+			event.preventDefault();
+			moveScrub(event.clientY);
+		}
+
+		function onPointerEnd(event) {
+			if (!isScrubbing) {
+				return;
+			}
+			if (activePointerId !== null && event.pointerId !== activePointerId) {
+				return;
+			}
+			event.preventDefault();
+			endScrub();
+		}
+
+		function onTouchStart(event) {
+			if (isScrubbing || !event.touches || event.touches.length < 1) {
+				return;
+			}
+			var touch = event.touches[0];
+			activeTouchId = touch.identifier;
+			event.preventDefault();
+			beginScrub(null, touch.clientY);
+		}
+
+		function onTouchMove(event) {
+			if (!isScrubbing || !event.touches || event.touches.length < 1) {
+				return;
+			}
+			var touch = getTouchPoint(event, activeTouchId);
+			if (!touch) {
+				return;
+			}
+			event.preventDefault();
+			moveScrub(touch.clientY);
+		}
+
+		function onTouchEnd(event) {
+			if (!isScrubbing) {
+				return;
+			}
+			if (!event.changedTouches || event.changedTouches.length < 1) {
+				return;
+			}
+			var touch = getTouchPoint(event, activeTouchId);
+			if (!touch) {
+				return;
+			}
+			event.preventDefault();
+			endScrub();
+		}
+
+		if (hasPointerEvents) {
+			toc.addEventListener("pointerdown", onPointerDown, { passive: false });
+			toc.addEventListener("pointermove", onPointerMove, { passive: false });
+			toc.addEventListener("pointerup", onPointerEnd, { passive: false });
+			toc.addEventListener("pointercancel", onPointerEnd, { passive: false });
+			toc.addEventListener("pointerleave", onPointerEnd, { passive: false });
+		} else {
+			toc.addEventListener("touchstart", onTouchStart, { passive: false });
+			toc.addEventListener("touchmove", onTouchMove, { passive: false });
+			toc.addEventListener("touchend", onTouchEnd, { passive: false });
+			toc.addEventListener("touchcancel", onTouchEnd, { passive: false });
+		}
+
+		var controlClickHandlers = controls.map(function (control, index) {
+			var clickHandler = function (event) {
+				event.preventDefault();
+				scrollToSection(sectionTargets[index], index);
+				setActiveSection(index);
+			};
+			control.addEventListener("click", clickHandler);
+			return clickHandler;
+		});
+
+		function refreshLayout() {
+			cacheTargetOffsets();
+			cacheMarkerCenters();
+			toc.hidden = root.scrollHeight < window.innerHeight * 2;
+			updateActiveFromScroll();
+		}
+
+		function runActiveUpdate() {
+			scrollFrame = null;
+			updateActiveFromScroll();
+		}
+
+		function requestActiveUpdate() {
+			if (scrollFrame === null) {
+				scrollFrame = window.requestAnimationFrame(runActiveUpdate);
+			}
+		}
+
+		refreshLayout();
+		window.addEventListener("scroll", requestActiveUpdate, { passive: true });
+		var stopObservingLayout = observeLayoutChanges(refreshLayout);
+
+		return function cleanupToc() {
+			if (hasPointerEvents) {
+				toc.removeEventListener("pointerdown", onPointerDown);
+				toc.removeEventListener("pointermove", onPointerMove);
+				toc.removeEventListener("pointerup", onPointerEnd);
+				toc.removeEventListener("pointercancel", onPointerEnd);
+				toc.removeEventListener("pointerleave", onPointerEnd);
+			} else {
+				toc.removeEventListener("touchstart", onTouchStart);
+				toc.removeEventListener("touchmove", onTouchMove);
+				toc.removeEventListener("touchend", onTouchEnd);
+				toc.removeEventListener("touchcancel", onTouchEnd);
+			}
+			controls.forEach(function (control, index) {
+				control.removeEventListener("click", controlClickHandlers[index]);
+			});
+			window.removeEventListener("scroll", requestActiveUpdate);
+			stopObservingLayout();
+			if (scrollFrame !== null) {
+				window.cancelAnimationFrame(scrollFrame);
+			}
+			resetToc();
+		};
+	}
+
+	function resetToc() {
+		if (!toc || !tocList) {
+			return;
+		}
+		toc.hidden = true;
+		toc.classList.remove("is-heading-based");
+		toc.classList.remove("isScrubbing");
+		tocList.textContent = "";
+		if (tocContext) {
+			tocContext.textContent = "";
+			tocContext.style.top = "";
+		}
+	}
+
+	// Footnotes open in the text. A tap on the number puts the note on its own
+	// lines right under the line that holds the number, pushing what follows
+	// down; another tap on the number, or Escape, closes it and the text goes
+	// back exactly as it was. NetNewsWire's own popover (newsfoot.js) floats
+	// over the lines below and covers them, so this takes the tap first. At
+	// load this adds one listener and touches no footnote; a note is built only
+	// when it is opened.
+	function enableFootnoteNotes() {
+		if (!body) {
+			return;
+		}
+
+		var openNotes = [];
+		var count = 0;
+		var blocks = "p, li, dd, dt, blockquote, td, th, figcaption, h1, h2, h3, h4, h5, h6";
+		var backLinks = "a[href*='#fnr'], a[href^='#'][href$='-link'], [role='doc-backlink'], [data-footnote-backref], .footnote-back, .footnote-backref, .footnote-return, .reversefootnote, .footnoteBackLink";
+
+		// A back link (to #fnref..., or one of the platforms' back-link
+		// classes) is never a marker, even where a platform calls it "footnote".
+		function isMarker(link) {
+			if (link.matches(backLinks) || /^#(?:user-content-)?fnref/i.test(link.hash)) {
+				return false;
+			}
+			return link.classList.contains("footnote") || link.matches("a[id^='footnote-anchor-']");
+		}
+
+		// The note's text, without the back arrow and without ids that would
+		// repeat ones already on the page.
+		function noteFor(link) {
+			var id = "";
+			try {
+				id = link.hash ? decodeURIComponent(link.hash.slice(1)) : "";
+			} catch (error) {
+				return null;
+			}
+			var target = id && document.getElementById(id);
+			if (!target || !body.contains(target) || target.contains(link)) {
+				return null;
+			}
+			var note = document.createElement("span");
+			if (link.matches("a[id^='footnote-anchor-']")) {
+				// Substack: the target is the note's own number, and its text
+				// follows in the elements after it.
+				for (var node = target.nextElementSibling; node && !node.matches("a[id^='footnote-']"); node = node.nextElementSibling) {
+					note.appendChild(node.cloneNode(true));
+				}
+			} else {
+				Array.prototype.forEach.call(target.childNodes, function (child) {
+					note.appendChild(child.cloneNode(true));
+				});
+			}
+			Array.prototype.forEach.call(note.querySelectorAll("a"), function (anchor) {
+				var href = anchor.getAttribute("href") || "";
+				if (anchor.matches(backLinks) || href.charAt(0) === "#" && /^[\s↩↑⏎⤴^︎️]*$/.test(anchor.textContent)) {
+					anchor.remove();
+				}
+			});
+			Array.prototype.forEach.call(note.querySelectorAll("[id]"), function (element) {
+				element.removeAttribute("id");
+			});
+			if (!note.textContent.trim()) {
+				return null;
+			}
+			var number = document.createElement("span");
+			number.className = "calmNoteNumber";
+			number.textContent = link.textContent.trim().replace(/^\[(.*)\]$/, "$1");
+			// The number leads the note's first line: inside its first
+			// paragraph, also when a wrapper holds that paragraph (Substack's
+			// div.footnote-content).
+			var lead = note;
+			for (var first = note.firstChild; first; first = first.firstChild) {
+				while (first && (first.nodeType === 8 || (first.nodeType === 3 && !first.data.trim()))) {
+					first = first.nextSibling;
+				}
+				if (!first || first.nodeType !== 1 || !/^(?:P|DIV|SECTION)$/.test(first.tagName)) {
+					break;
+				}
+				lead = first;
+				if (first.tagName === "P") {
+					break;
+				}
+			}
+			while (lead.firstChild && (lead.firstChild.nodeType === 8 || (lead.firstChild.nodeType === 3 && !lead.firstChild.data.trim()))) {
+				lead.firstChild.remove();
+			}
+			lead.insertBefore(document.createTextNode(" "), lead.firstChild);
+			lead.insertBefore(number, lead.firstChild);
+			note.className = "calmNote";
+			note.setAttribute("role", "note");
+			note.id = "calm-note-" + (++count);
+			return note;
+		}
+
+		// Where the line holding the marker ends: the first character after it
+		// that sits on a lower line. The note goes there, so the lines above it
+		// keep their words. If that point is inside a link, the link ends at
+		// the line's end and continues after the note.
+		function place(link, note) {
+			var marker = link.closest("sup") || link;
+			var block = marker.closest(blocks);
+			if (!block || !body.contains(block)) {
+				marker.parentNode.insertBefore(note, marker.nextSibling);
+				return null;
+			}
+			var bottom = marker.getBoundingClientRect().bottom;
+			var range = document.createRange();
+			var walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, null, false);
+			walker.currentNode = marker;
+			var text;
+			while ((text = walker.nextNode())) {
+				if (marker.contains(text) || !text.data.trim()) {
+					continue;
+				}
+				range.setStart(text, text.data.length - 1);
+				range.setEnd(text, text.data.length);
+				var last = range.getBoundingClientRect();
+				if (!last.height || last.top < bottom) {
+					continue;
+				}
+				var low = 0;
+				var high = text.data.length - 1;
+				while (low < high) {
+					var middle = (low + high) >> 1;
+					range.setStart(text, middle);
+					range.setEnd(text, middle + 1);
+					var rect = range.getBoundingClientRect();
+					if (rect.height && rect.top >= bottom) {
+						high = middle;
+					} else {
+						low = middle + 1;
+					}
+				}
+				// The new line starts at this character, or at the outermost
+				// element that begins with it.
+				var point = text;
+				if (low === 0) {
+					while (point.parentNode !== block && !point.previousSibling) {
+						point = point.parentNode;
+					}
+				}
+				var inText = point === text && low > 0;
+				// Inside emphasis or a span the note can go in place; a link
+				// would carry its tap and underline into the note.
+				var anchor = null;
+				for (var up = point.parentNode; up !== block; up = up.parentNode) {
+					if (up.tagName === "A") {
+						anchor = up;
+					}
+				}
+				if (!anchor) {
+					if (!inText) {
+						point.parentNode.insertBefore(note, point);
+						return null;
+					}
+					var rest = text.splitText(low);
+					text.parentNode.insertBefore(note, rest);
+					return { before: text, rest: rest };
+				}
+				// The line ends inside a link: end the link there and carry on
+				// in a copy of it after the note. Closing joins them again.
+				var depth = 0;
+				for (var level = inText ? text.parentNode : point.parentNode; level !== anchor; level = level.parentNode) {
+					depth++;
+				}
+				if (inText) {
+					range.setStart(text, low);
+				} else {
+					range.setStartBefore(point);
+				}
+				range.setEnd(anchor, anchor.childNodes.length);
+				var tail = anchor.cloneNode(false);
+				tail.appendChild(range.extractContents());
+				for (var copy = tail, i = 0; copy && copy.nodeType === 1 && i <= depth; copy = copy.firstChild, i++) {
+					copy.removeAttribute("id");
+				}
+				anchor.parentNode.insertBefore(tail, anchor.nextSibling);
+				anchor.parentNode.insertBefore(note, tail);
+				return { head: anchor, tail: tail, depth: depth, inText: inText };
+			}
+			block.appendChild(note);
+			return null;
+		}
+
+		// Puts back together a link that place() ended at a line's end: each
+		// copied level takes its children back, down to the split text.
+		function rejoin(head, tail, depth, inText) {
+			var seam = head.lastChild;
+			var first = tail.firstChild;
+			while (tail.firstChild) {
+				head.appendChild(tail.firstChild);
+			}
+			tail.remove();
+			if (!seam || !first) {
+				return;
+			}
+			if (depth > 0) {
+				if (seam.nodeType === 1 && first.nodeType === 1) {
+					rejoin(seam, first, depth - 1, inText);
+				}
+			} else if (inText && seam.nodeType === 3 && first.nodeType === 3) {
+				seam.appendData(first.data);
+				first.remove();
+			}
+		}
+
+		function reveal(link, note) {
+			var noteBox = note.getBoundingClientRect();
+			var overflow = noteBox.bottom + 16 - window.innerHeight;
+			if (overflow > 0) {
+				window.scrollBy(0, Math.min(overflow, Math.max(0, link.getBoundingClientRect().top - 16)));
+			}
+		}
+
+		function open(link, note, quietly) {
+			var entry = { link: link, note: note, split: place(link, note) };
+			openNotes.push(entry);
+			link.setAttribute("aria-expanded", "true");
+			link.setAttribute("aria-controls", note.id);
+			if (openNotes.length === 1) {
+				document.addEventListener("keydown", onKey, true);
+				window.addEventListener("resize", onResize);
+			}
+			if (!quietly) {
+				reveal(link, note);
+			}
+		}
+
+		// Notes opened later may sit inside this one's split (two numbers on
+		// one line), so they come out first, newest first, and go back after.
+		function close(entry) {
+			var later = openNotes.slice(openNotes.indexOf(entry) + 1);
+			later.slice().reverse().forEach(shut);
+			shut(entry);
+			later.forEach(function (item) {
+				open(item.link, item.note, true);
+			});
+		}
+
+		function shut(entry) {
+			entry.note.remove();
+			var split = entry.split;
+			if (split && split.tail) {
+				if (split.tail.parentNode && split.head.nextSibling === split.tail) {
+					rejoin(split.head, split.tail, split.depth, split.inText);
+				}
+			} else if (split && split.rest.parentNode && split.rest.previousSibling === split.before) {
+				split.before.appendData(split.rest.data);
+				split.rest.remove();
+			}
+			entry.link.setAttribute("aria-expanded", "false");
+			openNotes.splice(openNotes.indexOf(entry), 1);
+			if (!openNotes.length) {
+				document.removeEventListener("keydown", onKey, true);
+				window.removeEventListener("resize", onResize);
+			}
+		}
+
+		function onKey(event) {
+			if (event.key === "Escape" && openNotes.length) {
+				event.preventDefault();
+				openNotes.slice().reverse().forEach(shut);
+			}
+		}
+
+		// A new width moves the line ends, so put open notes back at their
+		// marker's new line end.
+		function onResize() {
+			var entries = openNotes.slice();
+			entries.slice().reverse().forEach(shut);
+			entries.forEach(function (entry) {
+				open(entry.link, entry.note, true);
+			});
+		}
+
+		document.addEventListener("click", function (event) {
+			var link = event.target && event.target.closest ? event.target.closest("a[href*='#']") : null;
+			if (!link || !body.contains(link) || link.closest(".calmNote") || !isMarker(link)) {
+				return;
+			}
+			var entry = null;
+			openNotes.forEach(function (item) {
+				if (item.link === link) {
+					entry = item;
+				}
+			});
+			var note = entry ? null : noteFor(link);
+			if (!entry && !note) {
+				return;
+			}
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			if (entry) {
+				close(entry);
+			} else {
+				open(link, note);
+			}
+		}, true);
+	}
+
+	function syncTocMode() {
+		if (!body || !toc || !tocList || shouldDisableRail()) {
+			if (tocCleanup) {
+				tocCleanup();
+				tocCleanup = null;
+			} else {
+				resetToc();
+			}
+			return;
+		}
+
+		if (!tocCleanup) {
+			tocCleanup = initToc() || null;
+		}
+	}
+
+	function observeCompactRail() {
+		if (!compactRailQuery) {
+			return;
+		}
+		if (compactRailQuery.addEventListener) {
+			compactRailQuery.addEventListener("change", syncTocMode);
+		} else if (compactRailQuery.addListener) {
+			compactRailQuery.addListener(syncTocMode);
+		}
+	}
+
+	safely(markInlineImages);
+	safely(removeStrayBreaks);
+	safely(hideFeedCredit);
+	safely(offerSignupPages);
+	safely(offerGistLinks);
+	safely(restoreFootnoteIds);
+	safely(markFootnotes);
+	safely(markUntitled);
+	safely(hideRepeatedTitle);
+	safely(curlTitleQuotes);
+	safely(markArticleLanguage);
+	safely(layoutGalleries);
+	safely(showVideoThumbnails);
+	safely(quietAudioCaptions);
+	safely(dropDuplicateLeadImage);
+	safely(matchTweetTheme);
+	hideBlankBlocks();
+	normalizeMetadata();
+	hideEmptyExternalLink();
+	updateReadingTime();
+	updateMetadataVisibility();
+	safely(enableCodeCopy);
+	safely(enableImageViewer);
+	safely(enableFootnoteNotes);
+	observeCompactRail();
+	syncTocMode();
+})();
+(function () {
+	// Update line. In the two weeks after a Calm release, a long article can
+	// end with one faint line naming the new version and a link that installs
+	// it. Calm asks GitHub only from long articles, and sends nothing about what
+	// you read. It saves the date so it asks once a week, but NetNewsWire keeps
+	// that only for a while: once you quit it, or sooner, Calm asks again.
+	var BUILD = 18;
+	var SOURCE = "https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/updates.json";
+	var DAY = 24 * 60 * 60 * 1000;
+	var CHECK_EVERY = 7 * DAY;
+	var WINDOW = 14 * DAY;
+	var KEY = "calm.updates";
+	var line = document.getElementById("calmUpdate");
+	var body = document.getElementById("bodyContainer");
+	if (!line || !body) return;
+
+	var words = (body.textContent || "").split(/\s+/).filter(Boolean).length;
+	if (words < 250) return;
+
+	function show(entry) {
+		if (!entry || !(entry.build > BUILD)) return;
+		var released = Date.parse(entry.released);
+		if (!(Date.now() - released < WINDOW)) return;
+		line.querySelector(".calmUpdateText").textContent = "Calm " + entry.version + " is out.";
+		line.hidden = false;
+	}
+
+	var cached = null;
+	try { cached = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+	if (cached && Date.now() - cached.at < CHECK_EVERY) {
+		show(cached.entry);
+		return;
+	}
+	if (typeof fetch !== "function") return;
+	fetch(SOURCE, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" })
+		.then(function (r) { return r.ok ? r.json() : null; })
+		.then(function (entry) {
+			try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), entry: entry })); } catch (e) {}
+			show(entry);
+		})
+		.catch(function () {});
+})();
+</script>

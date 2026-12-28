@@ -1,0 +1,82 @@
+# Handoff: Calm 1.5.2 (2026-12-28): iPad text, dark bands, fold-outs, Gists
+
+Not released. PR #34 is a draft and waits for Raisul's yes and his pick below.
+
+- **iPad text:** 20px at the default system size (`[[font-size]]px * 20 / 17`),
+  up from the Mac's 17.5px. The rule is `@media (min-device-width: 744px)`
+  inside the iOS `@supports` block, so it holds in Split View and narrow panes
+  and never matches an iPhone. Larger text makes articles longer, so the
+  section marks appear on a few more of them on iPad.
+- **Dark bands (his pick is open):** NetNewsWire paints black behind its bars
+  and a theme can't draw there. The branch has charcoal with a fade to black
+  at both ends. The other option is a pure black page: replace that rule's
+  `html` and `body` with a black `--reader-bg`.
+- **Fold-outs** have one arrow on every device; **Gists** are drawn as code,
+  with a link card when the script writes nothing.
+- **Checked** in a Chromium browser through NetNewsWire's page and scripts
+  with the iOS rules switched on: 26 checks. **Not run:** the Playwright suite
+  (WebKit), `check-vs-default.mjs`, the speed budgets, and anything on a real
+  iPhone, iPad or Mac. Run them before merging. Pictures use Charis SIL in
+  place of Iowan Old Style, and the bars in the dark pictures are drawn in.
+- **GitHub Actions isn't running** on this repo: a run from Dec 11 is still
+  queued. Until it does, merging won't publish the release. Check Settings,
+  Actions, or publish the release by hand.
+- **On release day:** set the date in the release notes' file name,
+  `CHANGELOG.md` and `scripts/check-release-sync.mjs`, then run
+  `node scripts/updates-json.mjs --write`, so the Update line gets its full
+  two weeks. raisul.xyz/calm names 1.5.1 in its manual download and release
+  notes links; change both.
+
+## Earlier: Calm 1.5.1 (2026-11-29)
+
+Start a fresh session here. Read `AGENTS.md` first: its rules bind every change.
+
+## Where things are
+
+- **Released:** Calm 1.5.0 (theme version 16) on 2026-11-28, from PR #31 squashed onto `main`. raisul.xyz/calm now offers 1.5.1.
+- **Released:** Calm 1.5.1 (theme version 17) on 2026-11-29 from PR #32. The release page has `Calm.nnwtheme.zip`; raisul.xyz/calm links to v1.5.1; the install link works on the Mac and on Raisul's iPhone (both now run 1.5.1). The 1.5.0 release text was corrected for Space. Since 1.5.0 it adds:
+  - the five fixes from the in-app check: small floated pictures keep their size (C19), srcset pictures open in the Mac viewer (M04), muted Rouge line numbers (M03), Ghost's `.kg-blockquote-alt` as a pull quote (C14), and the one-line code cap after the line (M02, confirmed in NetNewsWire on 2026-11-29);
+  - italic block quotes in the text colour, with inner `<em>` upright (Raisul's ask on 2026-11-29, replacing his 2026-11-27 upright pick); social posts sent as a `<blockquote>` stay upright;
+  - an easier footnote tap on touch screens: half a line above and below the number, no wider (WebKit touch tests only, not tried on a phone);
+  - `scripts/check-vs-default.mjs`, run before each release.
+- **Release notes:** `docs/releases/2026-11-29-calm-1.5.1.md` leads with 1.5.1's fixes, then lists everything new in 1.5, so the posts link to `/releases/latest`. Pictures are `assets/releases/1.5.1-*.jpg`.
+- **Branch `calm-dynamic-type`:** the working branch the release was cut from; its tree matches the PR apart from the release bump.
+- **Launch plan:** `docs/launch/2026-11-30-calm-1.5-launch-plan.md`. Posts go out Monday Nov 30 and every post is Raisul's to send. Next steps there: the Monday posts (Raisul sends them), then replies.
+- **Tests:** `npm test`, then `npx playwright test --trace off --reporter=line`. On a Mac one `@visual` failure is expected because the reference image is Linux-only; delete the `*darwin*.png` it leaves.
+- **Live check of 1.5.0:** `docs/verification/2026-11-28-nnw-live/REPORT.md` (local only, untracked).
+- **Mac test install:** `CalmDev.nnwtheme` in NetNewsWire's Themes folder is theme version 15 from 2026-11-26, older than 1.5.0. Calm (1.5.0) is the selected theme.
+- **Branch `preview/calmdev`:** already deleted from GitHub.
+
+## Still open from the 2026-11-27 review
+
+- **Ghost video thumbnail box.** NetNewsWire's `main.js` `stripStyles()` removes `aspect-ratio` from inline styles after Calm's script, so `showVideoThumbnails()`'s box guard may not hold while the thumbnail decodes. Only matters for Ghost video cards copied from the web page. Suggested fix: a custom property (`--calm-ratio`) read by CSS. Reproduce first. Don't touch it without Raisul's yes.
+
+## Decided by Raisul on 2026-11-27
+
+- **Sign-up forms:** hidden forms become one quiet button.
+- **Task-list boxes:** muted grey, not amber.
+- **Picks from the design options:** quiet link card; upright quotes in the text colour (changed to italic in the text colour on 2026-11-29); clearer heading steps; paragraph gaps that scale with text size; tinted pill buttons (Proposal B).
+- **Footnotes:** a plain number; tapping it opens the note in mono below the line and pushes the text down. Chosen after an overlay version kept cutting the line underneath.
+- **Dark-mode paper backing for line art:** dropped, because it flashed a light box while PNGs loaded.
+- **Late updates:** articles never wait on Calm. This is a rule in `AGENTS.md`.
+- **No yellow:** "i don't love the yellow color you're using as placeholder/ accent. Should be some version of light/dark grey depending on light/dark theme". The light-mode tint and hairlines are grey (3b129fa). The selection and `<mark>` highlight stay amber: he said to keep them as they are.
+- **CI speed budget:** the headings step gets 100 ms on Linux; the Mac stays at 30 ms.
+
+## Known limits (also in the release notes)
+
+- In the Mac picture viewer Space doesn't close the picture: NetNewsWire takes the key first. Escape and a click do.
+- Black line art on a transparent background still disappears in dark mode.
+- X frames embedded directly stay white in dark mode, and are cut to a video-shaped box (the resize was removed on 2026-11-28 under the no-swap rule).
+- Hugo `table.lntable` and Pygments line-number tables get no Copy button.
+- A 1 px black line may appear under a video in dark mode. It was seen in one render only.
+- A broken image keeps its box: hiding it after a failed load would be a swap after load.
+
+## Not Calm's
+
+The next-article glitch on iPhone is NetNewsWire's. Measured on 2026-11-27 from his two 60 fps recordings in dark mode:
+
+- **Default theme:** 8 of 11 slides had a blank incoming panel (text 17 to 100 ms late); 4 of those started with the whole panel white for one or two frames. It also happens with the up arrow.
+- **Calm:** 1 of 6 slides glitched: white only behind the top and bottom bars for about 100 ms, text at about 170 ms.
+- The slide itself eases in normally and doesn't stall. One Calm sample is too little to say whether Calm adds to the wait.
+
+Raisul filed it on 2026-11-27 as https://github.com/Ranchero-Software/NetNewsWire/issues/5587, with the slow-motion clip. The text is in `docs/launch/2026-11-27-netnewswire-bug-report-draft.md`. Watch the issue for replies; any answer there is his to post.
