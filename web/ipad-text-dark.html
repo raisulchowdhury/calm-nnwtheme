@@ -10491,8 +10491,9 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 (function () {
 	// Update line. In the two weeks after a Calm release, a long article can
 	// end with one faint line naming the new version and a link that installs
-	// it. Calm asks GitHub at most once a week, only from long articles, and
-	// sends nothing about what you read.
+	// it. Calm asks GitHub only from long articles, and sends nothing about what
+	// you read. It saves the date so it asks once a week, but NetNewsWire keeps
+	// that only for a while: once you quit it, or sooner, Calm asks again.
 	var BUILD = 18;
 	var SOURCE = &quot;https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/updates.json&quot;;
 	var DAY = 24 * 60 * 60 * 1000;
