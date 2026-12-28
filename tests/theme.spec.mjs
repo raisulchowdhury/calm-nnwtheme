@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { extractInlineScript } from "../scripts/extract-inline-script.mjs";
 import { componentArticle, componentSteps, instrumentScript, stressArticle } from "./stress-fixtures.mjs";
-import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, footnoteCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
+import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
 
 const stylesheet = readFileSync("Calm.nnwtheme/stylesheet.css", "utf8");
 const themeScript = extractInlineScript("Calm.nnwtheme/template.html");
@@ -1605,26 +1605,139 @@ test("@webkit grows the gap between paragraphs with the reader's text size, and 
 const iosStylesheet = (systemSize) =>
 	stylesheet.replaceAll("[[font-size]]", String(systemSize)).replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: block)");
 
-test("@webkit grows paragraph gaps and opened footnotes with the iPhone and iPad text size, and keeps the default page and titles", async ({ page }) => {
-	for (const width of [390, 1024]) {
-		await page.setViewportSize({ width, height: 844 });
-		const measure = async (systemSize) => {
-			await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(systemSize), html: '<p>Text<span class="calmNote" id="note">A note.</span></p>' });
-			return page.evaluate(() => ({
-				gap: parseFloat(getComputedStyle(document.querySelector("#bodyContainer p:nth-of-type(2)")).marginTop),
-				note: parseFloat(getComputedStyle(document.getElementById("note")).fontSize),
-				text: parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize),
-				title: parseFloat(getComputedStyle(document.querySelector(".articleTitle h1")).fontSize),
-			}));
-		};
-		const standard = await measure(17);
-		const large = await measure(23);
-		expect(standard.gap, `@${width}: default size keeps the 1rem gap`).toBeCloseTo(16, 1);
-		expect(standard.note, `@${width}: default footnote size`).toBeCloseTo(12.25, 1);
-		expect(large.text, `@${width}: text follows the system size`).toBeGreaterThan(standard.text * 1.3);
-		expect(large.gap, `@${width}: gap grows with the system size`).toBeGreaterThan(20);
-		expect(large.note / standard.note, `@${width}: footnote grows with the system size`).toBeCloseTo(23 / 17, 2);
-		expect(large.title, `@${width}: titles stay on the base size`).toBe(standard.title);
+// On iOS, device-width is the screen's portrait width whatever the window or
+// pane: 440px or less on every iPhone, 744px or more on every iPad.
+const iosDevices = {
+	iPhone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 } },
+	"iPhone landscape": { viewport: { width: 844, height: 390 }, screen: { width: 390, height: 844 } },
+	iPad: { viewport: { width: 834, height: 1194 }, screen: { width: 834, height: 1194 } },
+	"iPad landscape": { viewport: { width: 1194, height: 834 }, screen: { width: 834, height: 1194 } },
+	"iPad narrow pane": { viewport: { width: 700, height: 834 }, screen: { width: 834, height: 1194 } },
+};
+
+async function withDevice(browser, device, run) {
+	const context = await browser.newContext({ ...device, colorScheme: "light", reducedMotion: "reduce" });
+	try {
+		return await run(await context.newPage());
+	} finally {
+		await context.close();
+	}
+}
+
+test("@webkit grows paragraph gaps and opened footnotes with the iPhone and iPad text size, and keeps titles", async ({ browser }) => {
+	// Default sizes: iPhone 18.5px text, 16px gaps, 12.25px notes; iPad 20px text, 18.25px gaps, 14px notes.
+	for (const [name, defaults] of [["iPhone", { gap: 16, note: 12.25 }], ["iPad", { gap: 18.25, note: 14 }]]) {
+		await withDevice(browser, iosDevices[name], async (page) => {
+			const measure = async (systemSize) => {
+				await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(systemSize), html: '<p>Text<span class="calmNote" id="note">A note.</span></p>' });
+				return page.evaluate(() => ({
+					gap: parseFloat(getComputedStyle(document.querySelector("#bodyContainer p:nth-of-type(2)")).marginTop),
+					note: parseFloat(getComputedStyle(document.getElementById("note")).fontSize),
+					text: parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize),
+					title: parseFloat(getComputedStyle(document.querySelector(".articleTitle h1")).fontSize),
+				}));
+			};
+			const standard = await measure(17);
+			const large = await measure(23);
+			expect(standard.gap, `${name}: default gap`).toBeCloseTo(defaults.gap, 1);
+			expect(standard.note, `${name}: default footnote size`).toBeCloseTo(defaults.note, 1);
+			expect(large.text, `${name}: text follows the system size`).toBeGreaterThan(standard.text * 1.3);
+			expect(large.gap, `${name}: gap grows with the system size`).toBeGreaterThan(standard.gap + 4);
+			expect(large.note / standard.note, `${name}: footnote grows with the system size`).toBeCloseTo(23 / 17, 2);
+			expect(large.title, `${name}: titles stay on the base size`).toBe(standard.title);
+		});
+	}
+});
+
+test("@webkit sets iPad text at 20px in every orientation and pane, and leaves iPhone and the Mac as they were", async ({ browser }) => {
+	// iPhone landscape is compact on a phone only through (pointer: coarse), which a
+	// desktop test browser lacks, so here it only has to stay off the iPad size.
+	const expected = { iPhone: 18.53, iPad: 20, "iPad landscape": 20, "iPad narrow pane": 20 };
+	for (const [name, device] of Object.entries(iosDevices)) {
+		const text = await withDevice(browser, device, async (page) => {
+			await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(17) });
+			return page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize));
+		});
+		if (name in expected) expect(text, `${name}: body text at the default system size`).toBeCloseTo(expected[name], 1);
+		else expect(text, `${name}: never the iPad size`).toBeLessThan(19);
+	}
+	// The Mac keeps NetNewsWire's own text size setting; the iOS block never applies there.
+	const mac = await withDevice(browser, { viewport: { width: 1280, height: 800 }, screen: { width: 1512, height: 982 } }, async (page) => {
+		await loadFixture(page, { paragraphCount: 3 });
+		return page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize));
+	});
+	expect(mac, "Mac: body text at the default setting").toBeCloseTo(17.5, 1);
+});
+
+test("@webkit puts one arrow on every platform's fold-out sections, turns it when open, and keeps the title whole", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	for (const width of [390, 900]) {
+		for (const item of foldCases) {
+			await loadCase(page, item.html, width);
+			const state = await page.evaluate(() => {
+				const title = document.querySelector("#bodyContainer summary");
+				if (!title) return { arrow: false };
+				const arrow = () => getComputedStyle(title, "::before");
+				const closed = { width: parseFloat(arrow().width), transform: arrow().transform, height: title.getBoundingClientRect().height };
+				title.parentNode.open = true;
+				return { arrow: arrow().content !== "none" && closed.width > 8, closed, open: arrow().transform, title: title.innerText.trim() };
+			});
+			const name = `${item.platform} @${width}`;
+			expect.soft(state.arrow, `${name}: arrow`).toBe(item.arrow);
+			if (!item.arrow) continue;
+			expect.soft(state.title, `${name}: title keeps its words and spaces`).toBe(item.title);
+			expect.soft(state.closed.transform, `${name}: closed`).toBe("none");
+			expect.soft(state.open, `${name}: open`).toContain("matrix(");
+			if (width === 390) expect.soft(state.closed.height, `${name}: tap target`).toBeGreaterThanOrEqual(44);
+		}
+	}
+});
+
+test("@webkit draws a gist's code as one code block with its indents, and leaves its other files and other tables alone", async ({ page }) => {
+	for (const item of gistCases) {
+		await loadCase(page, item.html);
+		const state = await page.evaluate(() => {
+			const cell = document.querySelector("#bodyContainer td.blob-code");
+			const box = document.querySelector("#bodyContainer .blob-wrapper");
+			const probe = document.createElement("div");
+			probe.style.background = "var(--reader-code-bg)";
+			document.body.append(probe);
+			const tint = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return {
+				code: !!cell && getComputedStyle(cell).whiteSpace.startsWith("pre") && /mono|menlo/i.test(getComputedStyle(cell).fontFamily),
+				tinted: !!box && getComputedStyle(box).backgroundColor === tint,
+				numbers: Array.from(document.querySelectorAll("#bodyContainer td.blob-num")).some((td) => td.getBoundingClientRect().width > 0),
+			};
+		});
+		expect.soft(state, item.platform).toEqual({ code: item.code, tinted: item.code, numbers: false });
+	}
+});
+
+test("@webkit links to a gist whose script wrote nothing, once, and to nothing else", async ({ page }) => {
+	await page.route(/^https?:/, (route) => route.abort());
+	for (const item of gistCardCases) {
+		await loadCase(page, item.html);
+		const cards = await page.evaluate(() => Array.from(document.querySelectorAll("#bodyContainer a.kg-bookmark-container"), (a) => ({ href: a.href, title: a.querySelector(".kg-bookmark-title").textContent })));
+		expect.soft(cards, item.platform).toEqual(item.card ? [{ href: item.card, title: item.title }] : []);
+	}
+});
+
+test("@webkit fades the dark page to black at both ends on iPhone and iPad, and nowhere else", async ({ page }) => {
+	const read = () => page.evaluate(() => ({
+		fade: getComputedStyle(document.documentElement).backgroundImage.includes("gradient"),
+		height: document.documentElement.getBoundingClientRect().height,
+		screen: innerHeight,
+	}));
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const colorScheme of ["dark", "light"]) {
+		await page.emulateMedia({ colorScheme });
+		await loadFixture(page, { paragraphCount: 1, css: iosStylesheet(17) });
+		const ios = await read();
+		expect(ios.fade, `iOS ${colorScheme}`).toBe(colorScheme === "dark");
+		if (colorScheme === "dark") expect(ios.height, "a short article still fills the screen").toBeGreaterThanOrEqual(ios.screen);
+		await loadFixture(page, { paragraphCount: 1, css: stylesheet.replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: nothing)") });
+		expect((await read()).fade, `Mac ${colorScheme}`).toBe(false);
 	}
 });
 

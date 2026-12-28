@@ -50,7 +50,7 @@ assertContains(
 	"compact target separation",
 );
 assertContains(
-	".articleBody summary {\n\t\tdisplay: flex;\n\t\talign-items: center;\n\t\tmin-height: 44px;\n\t}",
+	".articleBody summary {\n\t\tmin-height: 44px;\n\t\tpadding-block: calc((44px - 1.48em) / 2);\n\t\tpadding-block: max(0px, calc((44px - 1lh) / 2));\n\t}",
 	"compact disclosure target",
 );
 assertContains(

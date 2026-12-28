@@ -16,7 +16,7 @@ Calm is a free, open-source NetNewsWire theme for long reads. On wider Mac and i
   </picture>
 </a>
 
-Free for Mac, iPhone and iPad. 2,000+ downloads, and one of the most downloaded themes on the
+Free for Mac, iPhone and iPad. 4,800+ downloads, and one of the most downloaded themes on the
 [NetNewsWire theme marketplace](https://dave-atx.github.io/nnw-theme-marketplace/).
 
 [Latest release](https://github.com/raisulchowdhury/calm-nnwtheme/releases/latest) ·
@@ -87,10 +87,11 @@ by Yew Jin Lim.
 
 In the two weeks after a new release, Calm ends long articles with one faint
 line and an Update link. To know about a release, Calm asks GitHub for its
-latest version at most once a week, only while you read an article of 250
-words or more, and sends nothing about what you read. To turn this off, turn off
-JavaScript for articles in NetNewsWire's settings. You can also subscribe to
-Calm's
+latest version, only while you read an article of 250 words or more, and sends
+nothing about what you read. Calm tries to ask once a week, but NetNewsWire
+forgets when it last asked once you quit the app, or sooner, so it can ask more
+often. To turn this off, turn off JavaScript for articles in NetNewsWire's
+settings. You can also subscribe to Calm's
 [release feed](https://github.com/raisulchowdhury/calm-nnwtheme/releases.atom)
 in NetNewsWire.
 
@@ -164,8 +165,9 @@ Calm uses the system serif stack that best matches Apple's reader surfaces:
 The theme includes:
 
 - system light and dark mode
-- the system text size (Dynamic Type) on iPhone and iPad, slightly larger
-  on iPhone; NetNewsWire's text size setting on the Mac
+- the system text size (Dynamic Type) on iPhone and iPad, set larger than
+  the Mac's so it reads at the same apparent size; NetNewsWire's text size
+  setting on the Mac
 - an article-aware reading map beside the centered column on wider screens
 - hierarchy-aware, deduplicated, capped heading destinations for structured
   articles and scroll-depth markers for simpler long articles

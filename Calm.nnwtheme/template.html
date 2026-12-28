@@ -489,6 +489,39 @@ body: The body of the article.
 		});
 	}
 
+	// A GitHub Gist is a script that writes its code into the page as the page
+	// loads. Offline, or once the gist is deleted, it writes nothing and the code
+	// is missing without a word. By the time this runs a gist that loaded is on
+	// the page, so only a missing one gets a card linking to it. Gists from around
+	// 2014 sit under a number that isn't in their address, so its links count too.
+	function offerGistLinks() {
+		if (!body || !body.getElementsByTagName("script").length) {
+			return;
+		}
+		Array.prototype.forEach.call(body.querySelectorAll("script[src*='gist.github.com/']"), function (script) {
+			var match = /^(?:https?:)?\/\/gist\.github\.com\/(?:([\w-]+)\/)?([0-9a-f]+)(?:\/[0-9a-f]{40})?\.js(?:\?(.*))?$/i.exec((script.getAttribute("src") || "").trim());
+			if (!match || body.querySelector("[id='gist" + match[2] + "'], .gist a[href*='/" + match[2] + "/'], .gist a[href*='/" + match[2] + "#']")) {
+				return;
+			}
+			var file = new URLSearchParams(match[3] || "").get("file") || "";
+			var card = document.createElement("a");
+			card.className = "kg-bookmark-container";
+			card.href = "https://gist.github.com/" + (match[1] ? match[1] + "/" : "") + match[2] + (file ? "#file-" + file.toLowerCase().replace(/[^\w]+/g, "-") : "");
+			var content = document.createElement("span");
+			content.className = "kg-bookmark-content";
+			card.appendChild(content);
+			function line(name, text) {
+				var element = document.createElement("span");
+				element.className = name;
+				element.textContent = text;
+				content.appendChild(element);
+			}
+			line("kg-bookmark-title", file || "Code on GitHub Gist");
+			line("kg-bookmark-metadata", (file ? "Code on GitHub Gist" : "gist.github.com") + (match[1] ? " \u00b7 " + match[1] : ""));
+			script.parentNode.insertBefore(card, script);
+		});
+	}
+
 	// Bluesky, Mastodon, and micro.blog posts have no title. Drop the empty
 	// heading so the post starts right under its source and date.
 	function markUntitled() {
@@ -1882,6 +1915,7 @@ body: The body of the article.
 	safely(removeStrayBreaks);
 	safely(hideFeedCredit);
 	safely(offerSignupPages);
+	safely(offerGistLinks);
 	safely(restoreFootnoteIds);
 	safely(markFootnotes);
 	safely(markUntitled);
@@ -1905,9 +1939,10 @@ body: The body of the article.
 (function () {
 	// Update line. In the two weeks after a Calm release, a long article can
 	// end with one faint line naming the new version and a link that installs
-	// it. Calm asks GitHub at most once a week, only from long articles, and
-	// sends nothing about what you read.
-	var BUILD = 17;
+	// it. Calm asks GitHub only from long articles, and sends nothing about what
+	// you read. It saves the date so it asks once a week, but NetNewsWire keeps
+	// that only for a while: once you quit it, or sooner, Calm asks again.
+	var BUILD = 18;
 	var SOURCE = "https://raw.githubusercontent.com/raisulchowdhury/calm-nnwtheme/main/updates.json";
 	var DAY = 24 * 60 * 60 * 1000;
 	var CHECK_EVERY = 7 * DAY;

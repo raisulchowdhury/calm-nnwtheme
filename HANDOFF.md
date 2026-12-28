@@ -1,4 +1,41 @@
-# Handoff: Calm 1.5.1 released (2026-11-29); posts go out Monday Nov 30
+# Handoff: Calm 1.5.2 (2026-12-28): iPad text, dark bands, fold-outs, Gists
+
+Not released. PR #34 is a draft and waits for Raisul's yes to release.
+
+- **iPad text:** 20px at the default system size (`[[font-size]]px * 20 / 17`),
+  up from the Mac's 17.5px. The rule is `@media (min-device-width: 744px)`
+  inside the iOS `@supports` block, so it holds in Split View and narrow panes
+  and never matches an iPhone. Larger text makes articles longer, so the
+  section marks appear on a few more of them on iPad.
+- **Dark bands:** NetNewsWire paints black behind its bars and a theme can't
+  draw there. The page stays charcoal and fades to black at both ends. Raisul
+  picked this on 2026-12-28 over a pure black page.
+- **Fold-outs** have one arrow on every device; **Gists** are drawn as code,
+  with a link card when the script writes nothing.
+- **Checked** in a Chromium browser through NetNewsWire's page and scripts
+  with the iOS rules switched on: 26 checks. **Not run:** the Playwright suite
+  (WebKit), `check-vs-default.mjs`, the speed budgets, and anything on a real
+  iPhone, iPad or Mac. Run them before merging. Pictures use Charis SIL in
+  place of Iowan Old Style, and the bars in the dark pictures are drawn in.
+- **Test copy for a phone:** `CalmTest.nnwtheme` ("Calm Test"), the same files
+  under their own name so it installs beside Calm. It's on the temporary branch
+  `claude/calm-1-5-2-9anpgu`; delete that branch after the release.
+- **Test feed:** `feed.xml` on the branch `calm-test-feed`, 11 made-up articles
+  that show each change in 1.5.2, the next Calm and the pinch map. Raisul
+  subscribes to it, so keep the branch, the address and each article's slug.
+- **Older Gists:** ones from around 2014 sit on the page under a number that
+  isn't in their address. `offerGistLinks()` checks the links under the code
+  too. The branches cut before this fix still show a card above such a Gist.
+- **GitHub Actions isn't running** on this repo: a run from Dec 11 is still
+  queued. Until it does, merging won't publish the release. Check Settings,
+  Actions, or publish the release by hand.
+- **On release day:** set the date in the release notes' file name,
+  `CHANGELOG.md` and `scripts/check-release-sync.mjs`, then run
+  `node scripts/updates-json.mjs --write`, so the Update line gets its full
+  two weeks. raisul.xyz/calm names 1.5.1 in its manual download and release
+  notes links; change both.
+
+## Earlier: Calm 1.5.1 (2026-11-29)
 
 Start a fresh session here. Read `AGENTS.md` first: its rules bind every change.
 
