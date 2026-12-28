@@ -7862,6 +7862,19 @@ sub {
 	}
 }
 
+/* The two largest text sizes widen the column, so in a pane just wide enough for
+   section names there is less room beside it. The name wraps instead of being cut. */
+@supports (display: nope) {
+	@media (min-width: 1080px) and (max-width: 1180px) and (max-width: 1px) {
+		:root:has(.articleBody:is(.xlargeText, .xxlargeText)) .readerToc.is-heading-based .readerTocContext {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 3;
+			white-space: normal;
+		}
+	}
+}
+
 @media (min-width: 1px) {
 	.readerTocContext {
 		display: none !important;
