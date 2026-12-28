@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { extractInlineScript } from "../scripts/extract-inline-script.mjs";
 import { componentArticle, componentSteps, instrumentScript, stressArticle } from "./stress-fixtures.mjs";
-import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
+import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, poemCases, quoteCases, repeatedTitleCases, signupCases, taskCases, titleQuoteCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
 
 const stylesheet = readFileSync("Calm.nnwtheme/stylesheet.css", "utf8");
 const themeScript = extractInlineScript("Calm.nnwtheme/template.html");
@@ -38,7 +38,7 @@ async function loadFixture(page, options = {}) {
 				<ol id="readerTocList"></ol>
 			</nav>
 			<header class="articleHeader" id="readerTop">
-				<div class="articleTitle"><h1><a href="#">${options.title ?? articleTitle}</a></h1></div>
+				<div class="articleTitle"><h1><a href="${options.link ?? "#"}">${options.title ?? articleTitle}</a></h1></div>
 				<div class="articleMeta"><span class="feedName">Field Notes</span></div>
 				<div class="externalLink" hidden></div>
 			</header>
@@ -1603,7 +1603,7 @@ test("@webkit grows the gap between paragraphs with the reader's text size, and 
 // default Dynamic Type setting). The @supports test is swapped for one every
 // browser passes, so the iOS block applies here as it does on a phone.
 const iosStylesheet = (systemSize) =>
-	stylesheet.replaceAll("[[font-size]]", String(systemSize)).replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: block)");
+	stylesheet.replaceAll("[[font-size]]", String(systemSize)).replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: block)").replaceAll("@supports not (-webkit-touch-callout: none)", "@supports not (display: block)");
 
 // On iOS, device-width is the screen's portrait width whatever the window or
 // pane: 440px or less on every iPhone, 744px or more on every iPad.
@@ -2146,4 +2146,128 @@ test.describe("on a touch screen", () => {
 		});
 		expect(result).toEqual({ beforeEnd: true, before: true, m1: true, m2: true, fs: true, substack: true, above: true });
 	});
+});
+
+// The Mac column by text size: about 34.5 times the text, so a line holds the same
+// number of letters at every size. NetNewsWire writes the two largest classes as
+// xLargeText and xxLargeText; its page has no doctype, so the case doesn't matter.
+const macColumns = { smallText: [15.75, 544], mediumText: [17.5, 604], largeText: [19.25, 665], xLargeText: [21.25, 734], xxLargeText: [23.25, 803] };
+const layoutAt = (size) => {
+	document.getElementById("bodyContainer").className = `articleBody ${size}`;
+	const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+	const toc = document.querySelector(".readerToc");
+	const text = box("#bodyContainer");
+	return {
+		font: parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize),
+		text: text.width,
+		title: box(".articleHeader").width,
+		mapShown: getComputedStyle(toc).display !== "none",
+		mapLeft: box(".readerToc").left,
+		mapGap: text.left - box(".readerToc").right,
+		overflow: document.documentElement.scrollWidth - innerWidth,
+	};
+};
+
+test("@webkit keeps the Mac's line length steady at every text size, title and text together", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await loadFixture(page, { paragraphCount: 24 });
+	for (const [size, [font, column]] of Object.entries(macColumns)) {
+		const seen = await page.evaluate(layoutAt, size);
+		expect.soft(seen.font, `${size}: text size`).toBeCloseTo(font, 2);
+		expect.soft(Math.abs(seen.text - column), `${size}: column ${seen.text}`).toBeLessThan(1);
+		expect.soft(seen.text / seen.font, `${size}: column over text size`).toBeGreaterThan(34.3);
+		expect.soft(seen.text / seen.font, `${size}: column over text size`).toBeLessThan(34.8);
+		expect.soft(seen.title, `${size}: title as wide as the text`).toBe(seen.text);
+	}
+});
+
+test("@webkit keeps the reading map on screen and just beside the text at every text size and pane width", async ({ page }) => {
+	for (const width of [821, 860, 900, 960, 1080, 1280, 1600]) {
+		await page.setViewportSize({ width, height: 800 });
+		await loadFixture(page, { paragraphCount: 36 });
+		for (const size of Object.keys(macColumns)) {
+			const seen = await page.evaluate(layoutAt, size);
+			expect.soft(seen.mapShown, `${size} @${width}: map shows`).toBe(true);
+			expect.soft(seen.mapLeft, `${size} @${width}: map inside the pane`).toBeGreaterThanOrEqual(8);
+			expect.soft(Math.abs(seen.mapGap - 12), `${size} @${width}: map 12px from the text, got ${seen.mapGap}`).toBeLessThan(1.5);
+			expect.soft(seen.overflow, `${size} @${width}: no sideways scroll`).toBeLessThanOrEqual(0);
+		}
+	}
+});
+
+test("@webkit leaves the iPhone and iPad column alone, whatever text size class NetNewsWire adds", async ({ browser }) => {
+	for (const [name, device] of Object.entries(iosDevices)) {
+		await withDevice(browser, device, async (page) => {
+			await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(17) });
+			const widths = [];
+			for (const size of Object.keys(macColumns)) widths.push((await page.evaluate(layoutAt, size)).text);
+			const room = await page.evaluate(() => document.body.clientWidth - parseFloat(getComputedStyle(document.body).paddingLeft) * 2);
+			expect(new Set(widths).size, `${name}: one width`).toBe(1);
+			expect(widths[0], `${name}: width`).toBeCloseTo(Math.min(665, room), 0);
+		});
+	}
+});
+
+test("@webkit curls straight quotes in titles, and leaves what can't be told apart", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const item of titleQuoteCases) {
+		const html = item.english === false ? "<p>Der Text und das Bild, nicht für die Leser und mit dem Ton, ist ein Test von der Redaktion.</p>" : `<p>${paragraph}</p><p>What the room gave me was an hour that nobody had plans for, and that is the point of it.</p>`;
+		await loadFixture(page, { paragraphCount: 0, title: item.title, html });
+		const text = await page.evaluate(() => ({ title: document.querySelector(".articleTitle h1").textContent, body: document.getElementById("bodyContainer").textContent.includes("“") }));
+		expect.soft(text.title, item.platform).toBe(item.curled);
+		expect.soft(text.body, `${item.platform}: article text untouched`).toBe(false);
+	}
+	// With no article text to go by, paired quotes stay and apostrophes still change.
+	await loadFixture(page, { paragraphCount: 0, title: `"Frozen" Isn't Over` });
+	expect(await page.locator(".articleTitle h1").textContent()).toBe(`"Frozen" Isn’t Over`);
+});
+
+test("@webkit sets poems from every platform as article text with their lines, and leaves code alone", async ({ page }) => {
+	for (const width of [390, 1280]) {
+		for (const item of poemCases) {
+			await loadCase(page, item.html, width);
+			const seen = await page.evaluate(() => {
+				const pre = document.getElementById("p");
+				const style = getComputedStyle(pre);
+				const body = getComputedStyle(document.getElementById("bodyContainer"));
+				const range = document.createRange();
+				range.selectNodeContents(pre);
+				return {
+					asText: style.fontFamily === body.fontFamily && style.fontSize === body.fontSize && style.lineHeight === body.lineHeight,
+					plain: style.backgroundColor === "rgba(0, 0, 0, 0)" && style.paddingLeft === "0px",
+					indents: new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size,
+					copy: document.querySelectorAll(".calmCopy").length,
+					overflow: document.documentElement.scrollWidth - innerWidth,
+				};
+			});
+			expect.soft(seen.asText, `${item.platform} @${width}: article text`).toBe(item.poem);
+			expect.soft(seen.plain, `${item.platform} @${width}: no box`).toBe(item.poem);
+			if (item.poem) {
+				expect.soft(seen.indents, `${item.platform} @${width}: four lines`).toBeGreaterThanOrEqual(4);
+				expect.soft(seen.copy, `${item.platform} @${width}: no Copy`).toBe(0);
+			}
+			expect.soft(seen.overflow, `${item.platform} @${width}: fits`).toBeLessThanOrEqual(0);
+		}
+	}
+});
+
+test("@webkit hides an article's repeated title only when it opens with exactly that, and keeps the map right", async ({ page }) => {
+	for (const item of repeatedTitleCases) {
+		await loadFixture(page, { paragraphCount: 0, title: "Don't Rush the Morning", link: "https://blog.example.com/morning", html: withImages(item.html, svg) });
+		const seen = await page.evaluate(() => {
+			const next = document.querySelector("[data-calm-repeat] + *");
+			return { hidden: document.getElementById("t").getClientRects().length === 0, marked: document.querySelectorAll("[data-calm-repeat]").length, gap: next ? getComputedStyle(next).marginTop : "0px" };
+		});
+		expect.soft(seen.hidden, item.platform).toBe(item.hidden);
+		expect.soft(seen.marked, `${item.platform}: blocks hidden`).toBe(item.hidden ? 1 : 0);
+		expect.soft(seen.gap, `${item.platform}: no gap left behind`).toBe("0px");
+	}
+	// No title, nothing to repeat.
+	await loadFixture(page, { title: "", paragraphCount: 1, html: "" });
+	expect(await page.locator("[data-calm-repeat]").count()).toBe(0);
+});
+
+test("@webkit keeps the title steps under 10 ms on a huge article", async ({ page }) => {
+	const { steps } = await passTimes(page, `<div><div><h2>${articleTitle}</h2>${stressArticle()}</div></div>`);
+	expect(steps.hideRepeatedTitle + steps.curlTitleQuotes).toBeLessThan(10);
 });

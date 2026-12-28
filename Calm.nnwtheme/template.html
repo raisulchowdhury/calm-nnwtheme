@@ -533,6 +533,215 @@ body: The body of the article.
 		}
 	}
 
+	// One spelling for comparing a heading with the title: case, spaces, and the
+	// typewriter and curly forms of quotes, dashes and dots don't matter.
+	function headingKey(text) {
+		return (text || "")
+			.replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
+			.replace(/[\u2018\u2019]/g, "'")
+			.replace(/[\u201c\u201d]/g, "\"")
+			.replace(/[\u2010-\u2015]/g, "-")
+			.replace(/\u2026/g, "...")
+			.replace(/\s+/g, " ")
+			.trim()
+			.toLowerCase();
+	}
+
+	// Some articles open with their own title (Medium, many blogs, and most pages
+	// in Reader View), so it shows twice. Hide the second one only when it is a
+	// heading, the very first thing in the article, and says exactly the same. A
+	// heading that holds a picture, a link to somewhere else, or the place a link
+	// in the article points to stays.
+	function hideRepeatedTitle() {
+		var key = title ? headingKey(title.textContent) : "";
+		if (!body || !key || isPlaceholderValue(key)) {
+			return;
+		}
+		var media = "img, picture, video, audio, iframe, object, embed, svg, canvas, hr, input, button";
+		var node = body.firstChild;
+		while (node) {
+			if (node.nodeType === 3 ? !headingKey(node.data) : node.nodeType !== 1) {
+				node = node.nextSibling;
+				continue;
+			}
+			if (node.nodeType === 3) {
+				return;
+			}
+			if (/^H[1-6]$/.test(node.tagName)) {
+				break;
+			}
+			if (/^(BR|SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(node.tagName)) {
+				node = node.nextSibling;
+			} else if (/^(DIV|ARTICLE|SECTION|HEADER|MAIN)$/.test(node.tagName) && node.firstChild) {
+				node = node.firstChild;
+			} else if (!headingKey(node.textContent) && !node.matches(media) && !node.querySelector(media)) {
+				node = node.nextSibling;
+			} else {
+				return;
+			}
+		}
+		if (!node || headingKey(node.textContent) !== key || node.querySelector(media)) {
+			return;
+		}
+		var own = title.querySelector("a");
+		var address = function (link) {
+			return link.href.replace(/[?#].*$/, "").replace(/\/$/, "");
+		};
+		var leadsAway = Array.prototype.some.call(node.querySelectorAll("a[href]"), function (link) {
+			return link.getAttribute("href").charAt(0) !== "#" && (!own || address(link) !== address(own));
+		});
+		var target = node.id && Array.prototype.some.call(body.querySelectorAll("a[href*='#']"), function (link) {
+			return !node.contains(link) && link.getAttribute("href").split("#")[1] === node.id;
+		});
+		if (!leadsAway && !target) {
+			node.setAttribute("data-calm-repeat", "");
+		}
+	}
+
+	// Curly quotes and apostrophes for a title typed with straight ones. Each mark
+	// changes only when it can mean one thing. Feet and inches (5'10", 12"), code,
+	// a quote whose other half is missing, and an opening mark that could also be
+	// an apostrophe stay as they came. Quote marks in pairs change in English
+	// articles only, since other languages use other marks; an apostrophe between
+	// two letters is the same in all of them.
+	function curlQuotes(text, isEnglish) {
+		var letter = /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/;
+		var before = /[\s(\[{\/"'\u201c\u2018\u2010-\u2015-]/;
+		var after = /[\s.,;:!?)\]}\/"'\u2026\u201d\u2019\u2010-\u2015-]/;
+		if (/[`\\<>{}=]|\$\(|\w\(["')]|\[["']|["']\]|(?:^|\s)--?[a-z]/i.test(text)) {
+			return text;
+		}
+		var marks = text.split("");
+		var otherMarks = /[\u00ab\u00bb\u2039\u203a\u201a\u201e\u300a-\u300f]/.test(text);
+		var kept = {};
+		// The okina in Hawaiian names is a letter, not an apostrophe.
+		text.replace(/(?:hawai'i|o'ahu|kaua'i|moloka'i|lana'i|ni'ihau|kaho'olawe)(?![a-z])/gi, function (word, at) {
+			kept[at + word.indexOf("'")] = true;
+		});
+		// Rock 'n' roll.
+		text.replace(/(^|\s)'n'(?=\s)/gi, function (word, space, at) {
+			marks[at + space.length] = marks[at + space.length + 2] = "\u2019";
+			kept[at + space.length] = kept[at + space.length + 2] = true;
+		});
+
+		var doubles = [];
+		var singles = [];
+		var unclear = /[\u201c\u201d]/.test(text);
+		for (var i = 0; i < text.length; i++) {
+			var mark = text.charAt(i);
+			if ((mark !== "'" && mark !== "\"") || kept[i]) {
+				continue;
+			}
+			var left = text.charAt(i - 1);
+			var right = text.charAt(i + 1);
+			var opens = (!left || before.test(left)) && right && !/\s/.test(right);
+			var closes = (letter.test(left) || /[\d.,!?%)\]"'\u2026\u201d\u2019]/.test(left)) && (!right || after.test(right));
+			var kind = /\d/.test(left) ? (closes ? "digit" : "") : opens && closes ? "either" : opens ? "open" : closes ? "close" : "";
+			if (mark === "\"") {
+				if (kind === "either" || (!kind && !/\d/.test(left))) {
+					unclear = true;
+				} else if (kind) {
+					doubles.push({ at: i, kind: kind });
+				}
+			} else if (letter.test(left) && letter.test(right)) {
+				marks[i] = "\u2019";
+			} else if (/\d/.test(left) && /^s(?![A-Za-z])/.test(text.slice(i + 1))) {
+				marks[i] = "\u2019";
+			} else if (kind) {
+				singles.push({ at: i, kind: kind });
+			}
+		}
+
+		// Double quotes must pair up from first to last. A mark after a digit is an
+		// inch mark or the end of a quote ("Blade Runner 2049"): read it whichever
+		// way pairs everything up, and if both or neither do, leave them all.
+		function pairs(list) {
+			return list.length > 0 && list.length % 2 === 0 && list.every(function (item, index) {
+				return index % 2 ? item.kind !== "open" : item.kind === "open";
+			});
+		}
+		var clear = doubles.filter(function (item) { return item.kind !== "digit"; });
+		var chosen = clear.length === doubles.length ? (pairs(clear) ? clear : null) :
+			pairs(doubles) !== pairs(clear) ? (pairs(doubles) ? doubles : clear) : null;
+		if (chosen && !unclear && !otherMarks && isEnglish()) {
+			chosen.forEach(function (item) {
+				marks[item.at] = item.kind === "open" ? "\u201c" : "\u201d";
+			});
+		}
+
+		// Single quotes, one stretch at a time: from one opening mark to the next.
+		// A mark after a letter is the same curl whether it ends a quote or stands
+		// for a dropped letter. An opening mark is a quote only when something
+		// closes it, and a dropped letter ('27, 'tis) only when nothing does.
+		var dropped = /^(?:\d\ds?|tis|twas|til|em|cause|bout|round|tween|neath)(?![A-Za-z0-9])/i;
+		var stretches = [{ open: null, ends: [], digits: [] }];
+		singles.forEach(function (item) {
+			if (item.kind === "open" || item.kind === "either") {
+				stretches.push({ open: item, ends: [], digits: [] });
+			} else {
+				stretches[stretches.length - 1][item.kind === "digit" ? "digits" : "ends"].push(item);
+			}
+		});
+		stretches.forEach(function (stretch) {
+			var ends = stretch.ends;
+			if (stretch.open) {
+				var short = dropped.test(text.slice(stretch.open.at + 1));
+				if (!ends.length && stretch.digits.length === 1) {
+					ends = stretch.digits;
+				}
+				if (stretch.open.kind === "either" || otherMarks || short === ends.length > 0 || (!short && !isEnglish())) {
+					return;
+				}
+				marks[stretch.open.at] = short ? "\u2019" : "\u2018";
+			}
+			ends.forEach(function (item) {
+				marks[item.at] = "\u2019";
+			});
+		});
+		return marks.join("");
+	}
+
+	function curlTitleQuotes() {
+		if (!title || !/['"]/.test(title.textContent)) {
+			return;
+		}
+		// The title can hold markup (<em>, <code>), so work on its text nodes. A
+		// title with code in it stays as it came.
+		if (title.querySelector("code, kbd, samp, pre, tt")) {
+			return;
+		}
+		var nodes = [];
+		var walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			nodes.push(walker.currentNode);
+		}
+		var text = nodes.map(function (node) { return node.data; }).join("");
+		var english = null;
+		var curled = curlQuotes(text, function () {
+			if (english === null) {
+				var sample = " " + (text + " " + (body ? body.textContent : "").slice(0, 1500)).toLowerCase().replace(/[^a-z\u00df-\u024f]+/g, "  ") + " ";
+				var count = function (words) { return (sample.match(words) || []).length; };
+				var ours = count(/ (?:the|and|that|with|this|from|are|you|your|how|why|what|has|have|to|of|is) /g);
+				var others = count(/ (?:der|das|und|nicht|ist|mit|ein|eine|von|les|des|une|est|dans|pour|qui|el|los|las|que|una|por|il|che|di|della|het|een|van|niet|dat|och|att|det|som|\u00e4r|og|er|n\u00e3o|uma|para|w|na|si\u0119|nie|jest|ve|bir) /g);
+				english = ours > others;
+			}
+			return english;
+		});
+		var at = 0;
+		nodes.forEach(function (node) {
+			var part = curled.slice(at, at + node.data.length);
+			at += node.data.length;
+			if (part !== node.data) {
+				node.data = part;
+			}
+		});
+	}
+
+	// A poem comes in a <pre> only so its line breaks hold: WordPress's verse
+	// block, Asciidoctor's, and a <pre> the writer marked as a poem. The class has
+	// to stand alone ("language-verse" is a programming language).
+	var poem = "pre:is(.wp-block-verse, [data-sanitized-class~='wp-block-verse'], .verseblock > pre), pre:is(.verse, .poem, .poetry):not(:has(code))";
+
 	// NetNewsWire leaves the page's language unset, so Chinese, Japanese,
 	// Korean, Arabic, and Hebrew articles get Latin line breaking and whatever
 	// font the system picks. When most of the opening text is one of those
@@ -784,6 +993,10 @@ body: The body of the article.
 		// Only when the picture opens the body, before any real text.
 		var range = document.createRange();
 		range.setStart(body, 0);
+		var repeat = body.querySelector("[data-calm-repeat]");
+		if (repeat) {
+			range.setStartAfter(repeat);
+		}
 		range.setEndBefore(first);
 		if (range.toString().trim().length > 40) {
 			return;
@@ -936,7 +1149,7 @@ body: The body of the article.
 		// block.
 		var blocks = [];
 		Array.prototype.forEach.call(body.querySelectorAll("pre"), function (pre) {
-			if (pre.closest("table")) {
+			if (pre.closest("table") || pre.matches(poem)) {
 				return;
 			}
 			var text = (pre.textContent || "").replace(/\n$/, "");
@@ -1112,10 +1325,6 @@ body: The body of the article.
 			};
 		}
 
-		function normalizeHeadingText(text) {
-			return text.replace(/\s+/g, " ").trim().toLowerCase();
-		}
-
 		function capHeadingMarkers(candidates) {
 			if (candidates.length <= MAX_HEADING_MARKERS) {
 				return candidates;
@@ -1133,11 +1342,11 @@ body: The body of the article.
 				// A Ghost toggle card's heading is a question in an FAQ, not a section.
 				return heading.textContent.trim().length > 0 && !(heading.closest && heading.closest(".kg-toggle-card"));
 			});
-		var titleKey = normalizeHeadingText(titleText);
+		var titleKey = headingKey(titleText);
 		var seenHeadingKeys = {};
 		var sectionHeadings = rawHeadings.filter(function (heading) {
 			var text = heading.textContent.replace(/\s+/g, " ").trim();
-			var key = normalizeHeadingText(text);
+			var key = headingKey(text);
 			if (!key || (titleKey && key === titleKey) || text.length > 100 || noisyHeadingPattern.test(text) || seenHeadingKeys[key]) {
 				return false;
 			}
@@ -1918,6 +2127,8 @@ body: The body of the article.
 	safely(restoreFootnoteIds);
 	safely(markFootnotes);
 	safely(markUntitled);
+	safely(hideRepeatedTitle);
+	safely(curlTitleQuotes);
 	safely(markArticleLanguage);
 	safely(layoutGalleries);
 	safely(showVideoThumbnails);

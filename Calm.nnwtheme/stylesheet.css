@@ -88,6 +88,41 @@
 	}
 }
 
+/*
+ * Mac: the column follows NetNewsWire's text size, so a line holds about the
+ * same number of letters (75 or so) at every size. The column used to stay at
+ * 665px, which ran from about 60 letters at the largest size to 90 at the
+ * smallest. Large keeps that 665px. The size class is on the article, so the
+ * column is set from the root for the title, the text and the reading map.
+ * iPhone and iPad keep the measure above.
+ */
+@supports not (-webkit-touch-callout: none) {
+	:root:has(.articleBody.smallText) {
+		--reader-measure: 34rem;
+		--reader-half-measure: 17rem;
+	}
+
+	:root:has(.articleBody.mediumText) {
+		--reader-measure: 37.75rem;
+		--reader-half-measure: 18.875rem;
+	}
+
+	:root:has(.articleBody.largeText) {
+		--reader-measure: 41.5625rem;
+		--reader-half-measure: 20.78125rem;
+	}
+
+	:root:has(.articleBody.xlargeText) {
+		--reader-measure: 45.875rem;
+		--reader-half-measure: 22.9375rem;
+	}
+
+	:root:has(.articleBody.xxlargeText) {
+		--reader-measure: 50.1875rem;
+		--reader-half-measure: 25.09375rem;
+	}
+}
+
 *,
 *::before,
 *::after {
@@ -263,6 +298,15 @@ article {
  */
 .articleBody [data-calm-blank] {
 	display: none !important;
+}
+
+/* The article's own title, sent again as its first heading. */
+.articleBody [data-calm-repeat] {
+	display: none !important;
+}
+
+.articleBody [data-calm-repeat] + * {
+	margin-top: 0;
 }
 
 .articleBody [data-calm-blank="clear"] {
@@ -886,6 +930,27 @@ pre code {
 }
 
 /*
+ * Poems. A <pre> only so the poet's line breaks and indents hold, so it reads
+ * as the article's own text: no code face, box or side-scrolling. A line too
+ * long for the column wraps. The theme script leaves these out of Copy; keep
+ * its list the same.
+ */
+.articleBody pre:is(.wp-block-verse, [data-sanitized-class~="wp-block-verse"], .verseblock > pre),
+.articleBody pre:is(.verse, .poem, .poetry):not(:has(code)) {
+	margin: calc(1rem + (var(--reader-font-size, var(--reader-base-size)) - var(--reader-base-size)) * 0.9) 0;
+	padding: 0;
+	overflow: visible;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-variant-numeric: inherit;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	text-wrap: wrap;
+}
+
+/*
  * Line-numbered code: Jekyll's Rouge (and any highlighter that lays its
  * lines out as a table inside the code block) puts a table, and a <pre> per
  * column, inside the block. Each took the full block and table styles, so the
@@ -1169,7 +1234,9 @@ sub {
 	position: fixed;
 	z-index: 1;
 	top: 0;
-	right: calc(50% + var(--reader-half-measure) + 0.75rem);
+	/* Beside the text, whether the text fills its measure or the pane is
+	   narrower and the page padding sets its edge. */
+	right: calc(min(50% + var(--reader-half-measure), 100% - var(--reader-page-pad-x)) + 0.75rem);
 	left: auto;
 	width: 1.9rem;
 	height: 100vh;
