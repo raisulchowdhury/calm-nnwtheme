@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { extractInlineScript } from "../scripts/extract-inline-script.mjs";
 import { componentArticle, componentSteps, instrumentScript, stressArticle } from "./stress-fixtures.mjs";
-import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, footnoteCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
+import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
 
 const stylesheet = readFileSync("Calm.nnwtheme/stylesheet.css", "utf8");
 const themeScript = extractInlineScript("Calm.nnwtheme/template.html");
@@ -1667,6 +1667,78 @@ test("@webkit sets iPad text at 20px in every orientation and pane, and leaves i
 		return page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize));
 	});
 	expect(mac, "Mac: body text at the default setting").toBeCloseTo(17.5, 1);
+});
+
+test("@webkit puts one arrow on every platform's fold-out sections, turns it when open, and keeps the title whole", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	for (const width of [390, 900]) {
+		for (const item of foldCases) {
+			await loadCase(page, item.html, width);
+			const state = await page.evaluate(() => {
+				const title = document.querySelector("#bodyContainer summary");
+				if (!title) return { arrow: false };
+				const arrow = () => getComputedStyle(title, "::before");
+				const closed = { width: parseFloat(arrow().width), transform: arrow().transform, height: title.getBoundingClientRect().height };
+				title.parentNode.open = true;
+				return { arrow: arrow().content !== "none" && closed.width > 8, closed, open: arrow().transform, title: title.innerText.trim() };
+			});
+			const name = `${item.platform} @${width}`;
+			expect.soft(state.arrow, `${name}: arrow`).toBe(item.arrow);
+			if (!item.arrow) continue;
+			expect.soft(state.title, `${name}: title keeps its words and spaces`).toBe(item.title);
+			expect.soft(state.closed.transform, `${name}: closed`).toBe("none");
+			expect.soft(state.open, `${name}: open`).toContain("matrix(");
+			if (width === 390) expect.soft(state.closed.height, `${name}: tap target`).toBeGreaterThanOrEqual(44);
+		}
+	}
+});
+
+test("@webkit draws a gist's code as one code block with its indents, and leaves its other files and other tables alone", async ({ page }) => {
+	for (const item of gistCases) {
+		await loadCase(page, item.html);
+		const state = await page.evaluate(() => {
+			const cell = document.querySelector("#bodyContainer td.blob-code");
+			const box = document.querySelector("#bodyContainer .blob-wrapper");
+			const probe = document.createElement("div");
+			probe.style.background = "var(--reader-code-bg)";
+			document.body.append(probe);
+			const tint = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return {
+				code: !!cell && getComputedStyle(cell).whiteSpace.startsWith("pre") && /mono|menlo/i.test(getComputedStyle(cell).fontFamily),
+				tinted: !!box && getComputedStyle(box).backgroundColor === tint,
+				numbers: Array.from(document.querySelectorAll("#bodyContainer td.blob-num")).some((td) => td.getBoundingClientRect().width > 0),
+			};
+		});
+		expect.soft(state, item.platform).toEqual({ code: item.code, tinted: item.code, numbers: false });
+	}
+});
+
+test("@webkit links to a gist whose script wrote nothing, once, and to nothing else", async ({ page }) => {
+	await page.route(/^https?:/, (route) => route.abort());
+	for (const item of gistCardCases) {
+		await loadCase(page, item.html);
+		const cards = await page.evaluate(() => Array.from(document.querySelectorAll("#bodyContainer a.kg-bookmark-container"), (a) => ({ href: a.href, title: a.querySelector(".kg-bookmark-title").textContent })));
+		expect.soft(cards, item.platform).toEqual(item.card ? [{ href: item.card, title: item.title }] : []);
+	}
+});
+
+test("@webkit fades the dark page to black at both ends on iPhone and iPad, and nowhere else", async ({ page }) => {
+	const read = () => page.evaluate(() => ({
+		fade: getComputedStyle(document.documentElement).backgroundImage.includes("gradient"),
+		height: document.documentElement.getBoundingClientRect().height,
+		screen: innerHeight,
+	}));
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const colorScheme of ["dark", "light"]) {
+		await page.emulateMedia({ colorScheme });
+		await loadFixture(page, { paragraphCount: 1, css: iosStylesheet(17) });
+		const ios = await read();
+		expect(ios.fade, `iOS ${colorScheme}`).toBe(colorScheme === "dark");
+		if (colorScheme === "dark") expect(ios.height, "a short article still fills the screen").toBeGreaterThanOrEqual(ios.screen);
+		await loadFixture(page, { paragraphCount: 1, css: stylesheet.replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: nothing)") });
+		expect((await read()).fade, `Mac ${colorScheme}`).toBe(false);
+	}
 });
 
 test("@webkit puts no paper backing behind any picture, in dark or light mode", async ({ page }) => {

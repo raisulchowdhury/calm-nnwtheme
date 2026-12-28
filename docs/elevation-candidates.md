@@ -55,6 +55,7 @@ The images in `docs/elevation/` show the current look on synthetic markup at 390
 - **Platforms:** WordPress details block, Pandoc, GitHub. Corpus: 3 items, 3 platforms.
 - **Cost:** none.
 - **Recommendation:** do.
+- **Done in Calm 1.5.2:** CSS only, one arrow on every device. The marker was missing in compact layouts only (iPhone, narrow panes); a wide pane showed the system's triangle. Those layouts also broke a title with a bold or italic word into columns, which is fixed too. Images: `assets/releases/1.5.2-fold-arrow*.jpg`.
 
 ### 6. Gist embeds
 
@@ -64,6 +65,7 @@ The images in `docs/elevation/` show the current look on synthetic markup at 390
 - **Platforms:** Jekyll, WordPress, Medium (older posts). Corpus: 1 item.
 - **Cost:** one `querySelectorAll("script[src*='gist.github.com']")`; well under 1 ms.
 - **Recommendation:** do, low priority (rare in the corpus).
+- **Done in Calm 1.5.2, differently:** the "Now" above was wrong. NetNewsWire does run the script, so the code arrives, then loses GitHub's stylesheet and reads as a serif table with no indents. Calm draws it as a code block, and shows the link card only when the script writes nothing. Images: `assets/releases/1.5.2-gist*.jpg`.
 
 ### 7. Audio players in the article
 

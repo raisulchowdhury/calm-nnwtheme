@@ -71,6 +71,12 @@ Feed readers: the corpus holds only platform feeds read directly, none passed th
 
 Footnotes in links (Calm 1.5): when the line that holds a footnote number ends inside a link, Calm ends the link at the line's end, opens the note, and carries the link on after it; closing joins the link again exactly. Two numbers on such a line are covered too. Tests: "ends inside a link" and "first of two open notes" in `tests/theme.spec.mjs`.
 
+Fold-out sections (Calm 1.5.2): `<details>` gets one arrow before its title on every device, turned down when open. Checked on a plain title, bold, italic and code words in the title, a heading or paragraph as the title (GitHub), a long title that wraps, and a right-to-left title. Ghost toggles and a plain box with no `<summary>` get no arrow. Tests: "fold-out" in `tests/theme.spec.mjs`.
+
+GitHub Gists (Calm 1.5.2): NetNewsWire runs the embed's script, then removes GitHub's stylesheet. Code files are drawn as one code block with their indents; Markdown and CSV files keep the article's look. If the script writes nothing (offline, or the gist is deleted), a card links to it. A service that removes scripts from the feed leaves nothing for Calm to work with. Links to a gist, other scripts and code that mentions a gist are left alone. Tests: `gistCases` and `gistCardCases`.
+
+Dark mode behind the bars (Calm 1.5.2): on iPhone and iPad NetNewsWire paints black behind its top and bottom bars, outside the page. Calm's page fades to that black at its own top and bottom. Light mode and the Mac are unchanged.
+
 Known limits and why they stay:
 
 - **A feed's own stylesheet or script.** A `<link rel=stylesheet>` or a script inside the article (KaTeX feeds) makes WebKit paint before Calm's script runs. Calm can't run earlier, so such a page may show the feed's layout for a frame. Calm hides KaTeX's duplicate text in CSS, so math is correct from the first frame either way.
@@ -83,4 +89,4 @@ Known limits and why they stay:
 - **Captions cost a little layout.** Captions in Calm's sans face take about 3 ms more of the first pass on 200 captions (WebKit, `measure-performance.mjs`), the same cost a `<figcaption>` has. A real article holds a handful.
 - **Space in the Mac picture viewer.** NetNewsWire handles Space before the page sees it (it scrolls, or moves to the next unread article), so Space doesn't close the viewer; Escape and a click do. Calm can't take the key first.
 - **Footnote numbers are small tap targets on iPhone.** The number takes a tap about half a line above and below it, but no wider, so a link right before it and the next number keep their own taps. Checked in WebKit with touch on, not yet on a phone.
-- **Content that changes after load.** Calm never swaps content after first paint. One feature still changes things later by design: the update line at the end of a long article appears after a fetch, at most once a week. Embedded X, Bluesky and Mastodon frames keep their first box; until 1.5.0's claims audit they grew when the embed reported its height, which moved the text below.
+- **Content that changes after load.** Calm never swaps content after first paint. One feature still changes things later by design: the update line at the end of a long article appears after a fetch. Calm saves the date to ask once a week, but NetNewsWire keeps it only until it quits, or sooner, so the fetch can happen more often. Embedded X, Bluesky and Mastodon frames keep their first box; until 1.5.0's claims audit they grew when the embed reported its height, which moved the text below.

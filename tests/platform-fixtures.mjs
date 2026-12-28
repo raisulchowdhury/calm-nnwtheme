@@ -358,3 +358,35 @@ export const floatCases = [
 	{ platform: "WordPress alignleft with width 100%", html: `<p>${line}.</p><img id="pic" class="alignleft" src="IMG" width="268" height="339" style="width: 100%" alt=""><p>${line}.</p>`, natural: 268, keeps: true },
 	{ platform: "Not floated: a full-width picture stays full width", html: `<p>${line}.</p><img id="pic" src="IMG" width="268" height="339" style="width:100%" alt=""><p>${line}.</p>`, natural: 268, keeps: false },
 ];
+
+// Fold-out sections. `arrow` is whether Calm draws its arrow before the title;
+// `title` is the text the reader should see, spaces included.
+export const foldCases = [
+	{ platform: "WordPress details block", html: `<details class="wp-block-details"><summary>Show the list</summary><p>${line}.</p></details>`, title: "Show the list", arrow: true },
+	{ platform: "Title with code, bold and italic words", html: `<details><summary>Show <code>one</code> thing <b>now</b> <em>please</em></summary><p>${line}.</p></details>`, title: "Show one thing now please", arrow: true },
+	{ platform: "GitHub, heading as the title", html: `<details><summary><h3>Answers</h3></summary><p>${line}.</p></details>`, title: "Answers", arrow: true },
+	{ platform: "Title long enough to wrap", html: `<details><summary>${line}, and then goes on for a good while longer</summary><p>${line}.</p></details>`, title: `${line}, and then goes on for a good while longer`, arrow: true },
+	{ platform: "Ghost toggle (its own control)", html: `<div class="kg-card kg-toggle-card" data-kg-toggle-state="close"><div class="kg-toggle-heading"><h4 class="kg-toggle-heading-text">Question</h4></div><div class="kg-toggle-content"><p>${line}.</p></div></div>`, arrow: false },
+];
+
+// GitHub Gists. NetNewsWire runs the embed's script, which writes this markup,
+// then drops GitHub's stylesheet. `code` files are drawn as a code block.
+const gistMeta = `<div class="gist-meta"><a href="https://gist.github.com/example/0/raw/a" style="float:right">view raw</a><a href="https://gist.github.com/example/0#file-a">a</a> hosted with ❤ by <a href="https://github.com">GitHub</a></div>`;
+const gist = (inner) => `<div id="gist0123456789abcdef" class="gist"><div class="gist-file"><div class="gist-data"><div class="js-gist-file-update-container"><div class="file my-2"><div itemprop="text" class="Box-body p-0 blob-wrapper data">${inner}</div></div></div></div>${gistMeta}</div></div>`;
+export const gistCases = [
+	{ platform: "Gist, a code file", html: gist(`<table class="highlight js-file-line-container"><tr><td id="L1" class="blob-num" data-line-number="1"></td><td id="LC1" class="blob-code blob-code-inner">def a():</td></tr><tr><td id="L2" class="blob-num" data-line-number="2"></td><td id="LC2" class="blob-code blob-code-inner">    return 1</td></tr></table>`), code: true },
+	{ platform: "Gist, a Markdown file", html: gist(`<article class="markdown-body"><p>${line}.</p><table><tr><td>one</td><td>two</td></tr></table></article>`), code: false },
+	{ platform: "Not a gist: a table of code samples", html: `<table><tr><td><code>a</code></td><td>${line}</td></tr></table>`, code: false },
+];
+
+// Gist scripts, with the network blocked so they write nothing. `card` is the
+// link Calm should offer, or null where it must not offer one.
+export const gistCardCases = [
+	{ platform: "Gist with a user", html: `<script src="https://gist.github.com/example/0123456789abcdef.js"></script>`, card: "https://gist.github.com/example/0123456789abcdef", title: "Code on GitHub Gist" },
+	{ platform: "Gist with one file named", html: `<p><script src="https://gist.github.com/example/0123456789abcdef.js?file=count_birds.py"></script></p>`, card: "https://gist.github.com/example/0123456789abcdef#file-count_birds-py", title: "count_birds.py" },
+	{ platform: "Older gist, no user", html: `<script src="//gist.github.com/1234567.js"></script>`, card: "https://gist.github.com/1234567", title: "Code on GitHub Gist" },
+	{ platform: "Gist already on the page", html: `<script src="https://gist.github.com/example/0123456789abcdef.js"></script><div id="gist0123456789abcdef" class="gist">code</div>`, card: null },
+	{ platform: "A link to a gist", html: `<p><a href="https://gist.github.com/example/0123456789abcdef">my gist</a></p>`, card: null },
+	{ platform: "Another site's script", html: `<script src="https://example.com/gist.github.com/x.js"></script>`, card: null },
+	{ platform: "Code that mentions a gist", html: `<pre><code>&lt;script src="https://gist.github.com/example/0123456789abcdef.js"&gt;&lt;/script&gt;</code></pre>`, card: null },
+];

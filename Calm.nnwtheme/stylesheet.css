@@ -21,6 +21,7 @@
 	--reader-progress: rgba(36, 32, 29, 0.18);
 	--reader-selection: rgba(201, 154, 68, 0.22);
 	--reader-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.6 9.6 3.6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	--reader-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 1.8 8.2 6 4 10.2' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 	--reader-popover-bg: #ffffff;
 	--reader-popover-shadow: 0 10px 30px rgba(36, 32, 29, 0.12), 0 1px 3px rgba(36, 32, 29, 0.1);
 
@@ -505,12 +506,56 @@ article {
 	border-radius: var(--reader-radius);
 }
 
+/* A small arrow before the title says the box opens, and turns down when it
+   does. It is drawn here on every device: the system's own triangle showed on
+   the Mac and was lost in compact layouts. The title stays ordinary text, not
+   a flex row, so spaces around a bold word or code in it survive, and the
+   arrow sits on the first line of a long title. */
 .articleBody summary {
+	position: relative;
+	display: block;
+	padding-inline-start: 1.15em;
 	color: var(--reader-heading);
 	font-family: var(--reader-sans);
 	font-size: 0.9em;
 	font-weight: 600;
 	cursor: pointer;
+}
+
+.articleBody summary::-webkit-details-marker {
+	display: none;
+}
+
+.articleBody summary::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	width: 0.72em;
+	height: 1.6em;
+	height: 1lh;
+	background: var(--reader-muted);
+	-webkit-mask: var(--reader-chevron) center / 0.72em 0.72em no-repeat;
+	mask: var(--reader-chevron) center / 0.72em 0.72em no-repeat;
+	transition: transform 160ms ease;
+}
+
+.articleBody summary:dir(rtl)::before {
+	transform: scaleX(-1);
+}
+
+.articleBody details[open] > summary::before {
+	transform: rotate(90deg);
+}
+
+/* GitHub and others wrap the title in a heading or a paragraph, whose own
+   margins would push it away from the arrow. */
+.articleBody summary > :is(h1, h2, h3, h4, h5, h6, p) {
+	display: inline;
+	margin: 0;
+	color: inherit;
+	font: inherit;
+	letter-spacing: 0;
+	text-transform: none;
 }
 
 .articleBody details[open] summary {
@@ -1102,7 +1147,8 @@ sub {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.articleBody a.footnote {
+	.articleBody a.footnote,
+	.articleBody summary::before {
 		transition: none;
 	}
 }
@@ -1434,9 +1480,9 @@ sub {
 	}
 
 	.articleBody summary {
-		display: flex;
-		align-items: center;
 		min-height: 44px;
+		padding-block: calc((44px - 1.48em) / 2);
+		padding-block: max(0px, calc((44px - 1lh) / 2));
 	}
 
 	.articleBody img,
@@ -1547,6 +1593,28 @@ sub {
 
 		.articleBody {
 			font-size: calc([[font-size]]px * 20 / 17);
+		}
+	}
+}
+
+/* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
+   bars at the top and bottom of an article, and a theme can't draw there. Over
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
+@supports (-webkit-touch-callout: none) {
+	@media screen and (prefers-color-scheme: dark) {
+		html {
+			min-height: 100%;
+			background:
+				linear-gradient(#000000, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 70%, transparent) top / 100% 96px no-repeat,
+				linear-gradient(transparent, rgba(0, 0, 0, 0.18) 30%, rgba(0, 0, 0, 0.55) 65%, #000000) bottom / 100% 96px no-repeat,
+				var(--reader-bg);
+		}
+
+		body {
+			background: transparent;
 		}
 	}
 }
@@ -1742,6 +1810,67 @@ sub {
 .articleBody .embedded-post-meta,
 .articleBody .kg-bookmark-thumbnail {
 	display: none;
+}
+
+/*
+ * GitHub Gists. The embed is a script that writes the code into the article
+ * as a table, one row a line, and NetNewsWire then drops GitHub's stylesheet.
+ * The lines came out as a table of serif text with the indents lost. Draw it
+ * as one of Calm's code blocks, with the file name under it like a caption.
+ * A gist's Markdown and CSV files keep the look of the article. When the
+ * script can't load, a link card takes its place (see offerGistLinks).
+ */
+.articleBody .gist {
+	margin: 1.4em 0;
+}
+
+.articleBody .gist .gist-file + .gist-file {
+	margin-top: 1.4em;
+}
+
+.articleBody .gist :is(td.blob-num, .blob-interaction-bar) {
+	display: none;
+}
+
+.articleBody .gist .blob-wrapper:has(td.blob-code) {
+	padding: 1em;
+	overflow: auto;
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+	color: var(--body-code-color);
+	font-family: var(--reader-mono);
+	font-size: 0.82em;
+	line-height: 1.5;
+}
+
+.articleBody .gist .nnw-overflow:has(td.blob-code) {
+	overflow: visible;
+}
+
+.articleBody .gist table:has(td.blob-code) {
+	width: auto;
+	margin: 0;
+	border-collapse: collapse;
+	font-size: inherit;
+}
+
+.articleBody .gist td.blob-code {
+	padding: 0;
+	border: 0;
+	font: inherit;
+	text-align: start;
+	white-space: pre;
+	tab-size: 4;
+	-webkit-hyphens: none;
+	hyphens: none;
+}
+
+.articleBody .gist .gist-meta {
+	margin-top: 0.7em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	line-height: 1.35;
 }
 
 /*
