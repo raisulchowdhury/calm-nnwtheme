@@ -1272,38 +1272,23 @@ sub {
 	white-space: nowrap;
 }
 
-.readerTocContext {
-	display: none;
-}
-
 .readerToc button::before {
 	content: "";
 	position: absolute;
 	top: 50%;
 	left: 0.56rem;
-	width: 5px;
+	width: var(--calm-length, 5px);
 	height: 2px;
 	border-radius: 999px;
 	background: var(--reader-heading);
-	opacity: 0.2;
+	opacity: 0.3;
 	transform: translateY(-50%);
 	transition: width 0.12s ease, background 0.12s ease, opacity 0.12s ease;
 }
 
-.readerToc li.article button::before,
-.readerToc li.h1 button::before,
-.readerToc li.h2 button::before {
-	width: 6px;
-}
-
-.readerToc li.h4 button::before,
-.readerToc li.h5 button::before,
-.readerToc li.h6 button::before {
-	width: 4px;
-}
-
+/* Sections behind you are fainter than the ones to come. */
 .readerToc li.is-before button::before {
-	opacity: 0.26;
+	opacity: 0.18;
 }
 
 .readerToc button:hover,
@@ -1313,9 +1298,9 @@ sub {
 }
 
 .readerToc li button.active::before {
-	width: 7px;
+	width: max(8px, var(--calm-length, 8px));
 	background: var(--reader-heading);
-	opacity: 0.78;
+	opacity: 0.9;
 }
 
 .readerToc button:hover::before {
@@ -1362,22 +1347,31 @@ sub {
 	}
 }
 
+/*
+ * Reach for the rail and it names every section, not only the one you're in.
+ * The names are the marks' own labels, so they can be clicked and dragged
+ * across like the marks. The name under the pointer adds how long it is.
+ */
 @media (min-width: 1080px) and (hover: hover) and (pointer: fine) {
-	.readerToc.is-heading-based {
+	.readerToc,
+	.readerToc ol {
 		overflow: visible;
 	}
 
-	.readerToc.is-heading-based .readerTocContext {
-		display: block;
+	.readerToc button::after {
+		content: attr(data-label);
 		position: absolute;
-		right: calc(100% + 0.75rem);
-		width: min(12rem, calc(50vw - var(--reader-half-measure) - 3.75rem));
+		top: 50%;
+		right: calc(100% + 0.35rem);
+		width: max-content;
+		max-width: min(17rem, calc(50vw - var(--reader-half-measure) - 3.75rem));
+		padding: 3px 0;
 		overflow: hidden;
 		color: var(--reader-muted);
 		font-family: var(--reader-sans);
 		font-size: 0.78rem;
 		font-weight: 500;
-		line-height: 1.25;
+		line-height: 1rem;
 		letter-spacing: 0.01em;
 		opacity: 0;
 		pointer-events: none;
@@ -1388,17 +1382,51 @@ sub {
 		white-space: nowrap;
 	}
 
-	.readerToc.is-heading-based:hover .readerTocContext,
-	.readerToc.is-heading-based:focus-within .readerTocContext,
-	.readerToc.is-heading-based.isScrubbing .readerTocContext {
+	.readerToc:is(:hover, :focus-within, .isScrubbing) button::after {
 		opacity: 1;
+		pointer-events: auto;
+	}
+
+	.readerToc li.is-before button::after {
+		color: color-mix(in srgb, var(--reader-muted) 72%, var(--reader-bg));
+	}
+
+	.readerToc button.active::after,
+	.readerToc button:is(:hover, :focus-visible)::after {
+		color: var(--reader-heading);
+	}
+
+	.readerToc button[data-time]:is(:hover, :focus-visible)::after {
+		content: attr(data-label) "  \00b7  " attr(data-time);
+	}
+
+	.readerToc .readerTocBack {
+		position: absolute;
+		top: calc(50% + var(--calm-count, 0) * 0.68rem + 0.75rem);
+		right: calc(100% - 0.21rem);
+		width: max-content;
+		height: 1.75rem;
+		color: var(--reader-muted);
+		font-size: 0.78rem;
+		font-weight: 500;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.readerToc:is(:hover, :focus-within) .readerTocBack {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	.readerToc .readerTocBack:hover {
+		color: var(--reader-heading);
 	}
 }
 
-@media (any-pointer: coarse) {
-	.readerTocContext {
-		display: none !important;
-	}
+.readerToc .readerTocBack::before,
+.readerToc .readerTocBack::after,
+.readerToc .readerTocBack[hidden] {
+	display: none;
 }
 
 @media (any-pointer: coarse) and (min-width: 821px) {
@@ -1416,7 +1444,52 @@ sub {
 	}
 
 	.readerToc button::before {
-		left: 19px;
+		left: 15px;
+	}
+
+	/* On a touch screen the names open beside your finger while you slide. */
+	.readerToc.isScrubbing,
+	.readerToc.isScrubbing ol {
+		overflow: visible;
+	}
+
+	.readerToc.isScrubbing ol::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		left: 44px;
+		width: min(22rem, 60vw);
+		height: calc(44px * var(--calm-count, 0) + 16px);
+		margin: -8px 0;
+		border-radius: 18px;
+		background: var(--reader-popover-bg);
+		box-shadow: var(--reader-popover-shadow);
+	}
+
+	.readerToc.isScrubbing button::after {
+		content: attr(data-label);
+		position: absolute;
+		top: 0;
+		right: auto;
+		left: 60px;
+		width: max-content;
+		max-width: calc(min(22rem, 60vw) - 32px);
+		overflow: hidden;
+		color: var(--reader-muted);
+		font: 500 0.95rem/44px var(--reader-sans);
+		opacity: 1;
+		text-overflow: ellipsis;
+		transform: none;
+		white-space: nowrap;
+	}
+
+	.readerToc.isScrubbing button.active::after {
+		color: var(--reader-heading);
+		font-weight: 600;
+	}
+
+	.readerToc .readerTocBack {
+		display: none;
 	}
 }
 
@@ -1503,9 +1576,455 @@ sub {
 	}
 }
 
+/*
+ * The reading map without a margin to put it in. See enableMap in the template.
+ * The three stacked dashes are the rail's own marks, used as its sign.
+ */
+.calmDashes {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 9px;
+	height: 10px;
+	background:
+		linear-gradient(currentColor, currentColor) 0 0 / 6px 1.5px no-repeat,
+		linear-gradient(currentColor, currentColor) 0 50% / 9px 1.5px no-repeat,
+		linear-gradient(currentColor, currentColor) 0 100% / 6px 1.5px no-repeat;
+	opacity: 0.75;
+}
+
+.calmOpener {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.42em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+
+.calmOpener:active {
+	color: var(--reader-heading);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.calmOpener:hover {
+		color: var(--reader-heading);
+	}
+}
+
+.calmOpener:focus-visible,
+.calmRow:focus-visible,
+.calmFoldFoot button:focus-visible,
+.calmThumbBar:focus-visible {
+	outline: 2px solid -webkit-focus-ring-color;
+	outline-offset: 2px;
+}
+
+.calmFold {
+	position: fixed;
+	z-index: 20;
+	inset: 0;
+	overflow: hidden;
+	overscroll-behavior: contain;
+	outline: 0;
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.calmFold.isLong {
+	overflow-y: auto;
+	touch-action: pan-y;
+}
+
+.calmFold[hidden] {
+	display: none;
+}
+
+.calmFold.isStill .calmFoldPaper,
+.calmFold.isStill .calmFoldInner ol,
+.calmFold.isStill .calmFoldFoot {
+	transition: opacity 120ms ease;
+}
+
+.calmFoldPaper {
+	position: fixed;
+	inset: 0;
+	background: var(--reader-bg);
+	opacity: 0;
+}
+
+.calmFoldInner {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	width: min(100%, 34rem);
+	min-height: 100%;
+	margin: 0 auto;
+	padding: 20px 16px 12px;
+}
+
+.calmFold ol,
+.calmThumb ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.calmRow {
+	appearance: none;
+	-webkit-appearance: none;
+	position: relative;
+	display: flex;
+	align-items: baseline;
+	gap: 1rem;
+	width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 0.55rem 0 0.55rem 1.25rem;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--reader-heading);
+	cursor: pointer;
+	font-family: var(--reader-serif-body);
+	font-size: calc(var(--reader-font-size, var(--reader-base-size)) * 1.06);
+	line-height: 1.3;
+	text-align: start;
+	touch-action: inherit;
+}
+
+.calmRowName {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.calmFold .calmRowName {
+	transform-origin: 0 50%;
+}
+
+.calmFold .calmRowTime {
+	opacity: var(--calm-late, 1);
+}
+
+.calmRowTime {
+	flex: 0 0 auto;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: calc(0.78rem * var(--calm-scale, 1));
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The headings keep their weight, so they are the same words, closer up. */
+.calmFold .calmRow {
+	font-weight: 700;
+}
+
+.calmFold.isOpeningWords li:not(:first-child) .calmRow {
+	font-weight: 400;
+}
+
+.isNested .calmRow {
+	padding-inline-start: 2.25rem;
+	font-size: calc(var(--reader-font-size, var(--reader-base-size)) * 0.96);
+}
+
+.isPassed .calmRow {
+	color: var(--reader-muted);
+}
+
+/* The rail's dash, at your place. */
+.isHere .calmRow::before {
+	content: "";
+	position: absolute;
+	top: calc(0.55rem + 0.65em);
+	inset-inline-start: 0;
+	width: 10px;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--reader-heading);
+	opacity: var(--calm-late, 1);
+	transform: translateY(-50%);
+}
+
+.isNested.isHere .calmRow::before {
+	inset-inline-start: 1rem;
+}
+
+.calmRow:active {
+	opacity: 0.55;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.calmRow:hover {
+		color: var(--reader-heading);
+		background: color-mix(in srgb, var(--reader-text) 5%, transparent);
+	}
+}
+
+/* Opening words, not headings: one line each, ending in an ellipsis. */
+.isOpeningWords li:not(:first-child) .calmRowName {
+	overflow: hidden;
+	font-style: italic;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.calmFoldFoot {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	margin-top: 0.75rem;
+	padding-left: 1.25rem;
+}
+
+.calmFoldFoot button {
+	appearance: none;
+	-webkit-appearance: none;
+	min-height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--reader-muted);
+	cursor: pointer;
+	font: 500 calc(0.86rem * var(--calm-scale, 1))/1.3 var(--reader-sans);
+	touch-action: manipulation;
+}
+
+.calmFoldFoot button[hidden] {
+	display: none;
+}
+
+.calmFoldFoot button:active {
+	color: var(--reader-heading);
+}
+
+.calmMarks {
+	position: fixed;
+	z-index: 20;
+	top: 0;
+	right: 0;
+	width: 0;
+	height: 0;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 320ms ease;
+}
+
+.calmMarks.isMoving {
+	opacity: 1;
+	transition-duration: 90ms;
+}
+
+/* The phone's own scroll bar takes the last 6 points. */
+.calmMarks i {
+	position: absolute;
+	top: 0;
+	right: 9px;
+	width: 7px;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--reader-heading);
+	opacity: 0.3;
+}
+
+.calmMarks i.isNested {
+	width: 4px;
+}
+
+.calmMarks i.isHere {
+	opacity: 0.9;
+}
+
+.calmMarks span {
+	position: absolute;
+	top: 0;
+	right: 24px;
+	max-width: min(68vw, 22rem);
+	width: max-content;
+	padding: 8px 13px;
+	overflow: hidden;
+	border-radius: 17px;
+	background: var(--reader-popover-bg);
+	box-shadow: var(--reader-popover-shadow);
+	color: var(--reader-heading);
+	font: 500 calc(0.88rem * var(--calm-scale, 1))/18px var(--reader-sans);
+	opacity: 0;
+	text-overflow: ellipsis;
+	transition: opacity 160ms ease;
+	white-space: nowrap;
+}
+
+.calmMarks.isNaming span {
+	opacity: 1;
+	transition-duration: 80ms;
+}
+
+.calmThumb {
+	position: fixed;
+	z-index: 20;
+	inset: auto 0 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 0 16px 12px;
+	pointer-events: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.calmThumbScrim {
+	position: fixed;
+	inset: 0;
+	background: var(--reader-bg);
+	opacity: 0;
+	touch-action: none;
+	transition: opacity 160ms ease;
+}
+
+.calmThumb.isOpen .calmThumbScrim {
+	opacity: 0.72;
+	pointer-events: auto;
+}
+
+.calmThumbBar {
+	appearance: none;
+	-webkit-appearance: none;
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	max-width: min(100%, 20rem);
+	min-height: 44px;
+	margin: 0;
+	padding: 0 16px;
+	border: 0;
+	border-radius: 22px;
+	background: var(--reader-popover-bg);
+	box-shadow: var(--reader-popover-shadow);
+	color: var(--reader-text);
+	cursor: pointer;
+	font: 500 calc(0.88rem * var(--calm-scale, 1))/1.3 var(--reader-sans);
+	opacity: 0;
+	touch-action: none;
+	transform: translateY(10px);
+	transition: opacity 140ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 200ms;
+	visibility: hidden;
+}
+
+.calmThumbBar span:last-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.calmThumb.isShown .calmThumbBar {
+	opacity: 1;
+	pointer-events: auto;
+	transform: none;
+	transition-delay: 0s;
+	visibility: visible;
+}
+
+.calmThumb ol {
+	position: relative;
+	width: min(100%, 24rem);
+	margin-bottom: 8px;
+	padding: 8px;
+	border-radius: 20px;
+	background: var(--reader-popover-bg);
+	box-shadow: var(--reader-popover-shadow);
+	opacity: 0;
+	touch-action: none;
+	transform: translateY(12px) scale(0.97);
+	transform-origin: 50% 100%;
+	transition: opacity 110ms ease, transform 110ms ease, visibility 0s 110ms;
+	visibility: hidden;
+}
+
+.calmThumb.isOpen ol {
+	opacity: 1;
+	pointer-events: auto;
+	transform: none;
+	transition: opacity 90ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	visibility: visible;
+}
+
+.calmThumb .calmRow {
+	align-items: center;
+	height: var(--calm-row, 44px);
+	min-height: 0;
+	padding-block: 0;
+	border-radius: 12px;
+	font-family: var(--reader-sans);
+	font-size: min(calc(0.98rem * var(--calm-scale, 1)), calc(var(--calm-row, 44px) * 0.52));
+}
+
+.calmThumb .calmRowName {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.calmThumb .calmRow,
+.calmThumb li:first-child .calmRow {
+	padding-inline-end: 10px;
+}
+
+.calmThumb .isHere .calmRow::before {
+	top: 50%;
+	inset-inline-start: 4px;
+}
+
+.calmThumb .isNested.isHere .calmRow::before {
+	inset-inline-start: 1.1rem;
+}
+
+.calmThumb .isPicked .calmRow {
+	background: color-mix(in srgb, var(--reader-text) 10%, transparent);
+	color: var(--reader-heading);
+}
+
+@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+	.articleMeta .calmOpener {
+		min-height: 44px;
+		margin-block: -12px;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.readerTocContext {
-		transition: none;
+	.calmThumb ol,
+	.calmThumb.isOpen ol,
+	.calmThumbBar {
+		transform: none;
+		transition-property: opacity, visibility;
+	}
+}
+
+@media print {
+	.calmFold,
+	.calmMarks,
+	.calmThumb,
+	.calmDashes {
+		display: none !important;
 	}
 }
 
@@ -1568,6 +2087,14 @@ sub {
 		--reader-font-size: calc([[font-size]]px * 17.5 / 17);
 	}
 
+	/* The outline follows the system text size too. */
+	.calmFold,
+	.calmThumb,
+	.calmMarks {
+		--reader-font-size: calc([[font-size]]px * 17.5 / 17);
+		--calm-scale: calc([[font-size]] / 17);
+	}
+
 	.articleBody {
 		font-size: calc([[font-size]]px * 1.03);
 	}
@@ -1587,7 +2114,8 @@ sub {
 	   (440px or less, in either orientation) never match. Paragraph gaps
 	   and opened footnotes grow with it, as with Dynamic Type. */
 	@media (min-device-width: 744px) {
-		.articleBody[class] {
+		.articleBody[class],
+		.calmFold {
 			--reader-font-size: calc([[font-size]]px * 20 / 17);
 		}
 
@@ -1607,6 +2135,10 @@ sub {
 	@media screen and (prefers-color-scheme: dark) {
 		html {
 			min-height: 100%;
+		}
+
+		html,
+		.calmFoldPaper {
 			background:
 				linear-gradient(#000000, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 70%, transparent) top / 100% 96px no-repeat,
 				linear-gradient(transparent, rgba(0, 0, 0, 0.18) 30%, rgba(0, 0, 0, 0.55) 65%, #000000) bottom / 100% 96px no-repeat,

@@ -58,7 +58,7 @@ assertContains(
 	"wide touch rail target",
 );
 assertContains(
-	".readerToc button {\n\t\twidth: 44px;\n\t\theight: 44px;\n\t}\n\n\t.readerToc button::before {\n\t\tleft: 19px;\n\t}",
+	".readerToc button {\n\t\twidth: 44px;\n\t\theight: 44px;\n\t}\n\n\t.readerToc button::before {\n\t\tleft: 15px;\n\t}",
 	"wide touch rail control and marker geometry",
 );
 assertContains(

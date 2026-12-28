@@ -1,0 +1,52 @@
+// Made-up articles for trying the reading map. No feed content.
+const p = (...list) => list.map((t) => `<p>${t}</p>`).join("");
+const sections = [
+	["The man with the key", p(
+		"The library on our street opens at seven, an hour before anyone needs it to. A retired bus driver has the key. He turns on half the lights, starts the kettle in the back room, and leaves the front door on the latch.",
+		"I asked him once why he comes so early. He said the building is warm by seven anyway, and it seemed a waste to keep that to himself.",
+		"He drove the 14 for thirty-one years. He still thinks in stops. The history shelves are two stops from the door, he told me, and the good chair is at the terminus.")],
+	["What the room asks of you", p(
+		"I began going in the spring, when the flat was loud and my work had stopped making sense. I told myself I was there for the desk. It took a month to notice that I had stopped bringing any work.",
+		"What the room gave me was an hour that nobody had plans for. No one asked what I was reading or whether it was useful. I would pick a book by its cover and give it twenty minutes, and most days that was enough.",
+		"There is a kind of attention that only turns up when it isn't called. You can't schedule it, but you can leave the door on the latch.",
+		"The first thing you lose in a room like that is the feeling of being behind. Nobody there is ahead. The clock over the desk runs four minutes slow and has done since the nineties, and the librarian says that fixing it would only upset people.",
+		"The second thing you lose is the habit of collecting. For years I saved articles the way other people save string. In the mornings I read one thing to the end, put it back, and let it go.",
+		"I asked the librarian about that once, the feeling of having nothing to show. She said that most people who come in early are recovering from something, and that the building doesn't ask what. She has worked there for nineteen years. She said the first thing she learned was not to look up when the door opens, because people will turn round and leave if they think they've been noticed.",
+		"So the room has manners, and they are mostly things it doesn't do. It doesn't suggest a book because you liked another book. It doesn't tell you how many people are reading the one in your hand. It doesn't notice that you have been on the same page since Tuesday.",
+		"I tried to bring some of that home. I took the clock out of the kitchen. I put the phone in a drawer with the takeaway menus, where it had to compete with a coupon for noodles. For a week I felt like a person waiting for a bus that had been cancelled, and then one evening I looked up and it was dark, and I had read half a novel about a dentist.",
+		"I had thought that reading less would leave me with less. What it left me with was the ability to say, at lunch, what I had read at breakfast.")],
+	["Five regulars", p(
+		"By June there were five of us. We never spoke much. Somebody fixed the wobbling table. Somebody else began leaving a list of the birds in the courtyard, with the dates, in very small handwriting.",
+		"The nurse came straight from her shift and read cookery books, the older the better. She never cooked from them. She liked, she said, how sure they were.")],
+	["The bird list", p(
+		"Swift, wren, blackbird, two goldfinches, and a heron that stayed eleven minutes. The heron made everybody stand up. It is the only time I saw the whole room at the window.",
+		"After that the list changed. People began adding the weather, then what they had been reading when the bird came, and then small complaints about the bird. It stopped being a list and became something closer to a letter that five people were writing to nobody in particular.",
+		"I have thought about that list more than about most of the books. It had no editor and no reader. It was accurate where it could be. When somebody was unsure, they wrote a question mark and left it for a person who might know, and quite often, a week later, the mark was gone and there was a name.",
+		"Most of the places where I write things down now are built to be finished, shared or counted. The bird list was built to be continued. I don't think anyone decided that. It was the paper, which was cheap, and the pencil, which was tied to the shelf.",
+		"In August the page ran out and the bus driver taped another one below it. By October it reached the floor. He folded the end up so that people wouldn't step on September.",
+		"The heron came back on the fourteenth. We know that because three people wrote it down, in three hands, with three slightly different times. Nobody corrected anybody. If you average them you get 7:41, and the driver says that is when the 14 used to pass the pond.",
+		"There were rules, though nobody had made them. You didn't write on someone else's line. You didn't cross out. If you had seen nothing you could say so, and people did: nothing, rain, nothing, nothing, a very large cat. The cat has eleven entries. It isn't a bird, but by then it would have been rude to leave it out.",
+		"I copied one week of it into my own notebook, to see what it was that I liked. On its own it was dull. It needed the shelf, and the pencil, and the knowledge that whoever wrote wren at 7:20 had been standing where I was standing, in the same bad light, with the kettle going.",
+		"I think that is what I had been missing. I had plenty of places to put my thoughts. What I didn't have was a place where they would sit next to someone else's without either of us having to answer.",
+		"The nurse asked whether someone ought to type it out. There was a silence of the kind you get when a person offers to help with something that isn't broken. Then the man who had fixed the table said that he could sand the shelf a little, so the pencil would hang straight, and that was agreed.")],
+	["When they tried to close it", p(
+		"In November a notice went up. The council had counted visitors between nine and five and found too few. Nobody had counted between seven and nine, because on paper the building was shut.",
+		"We did what people do. We wrote letters. The nurse wrote the best one, two lines long. It said how many nights she had worked that year and where she had gone after each of them.",
+		"The man who fixed the table wrote about the table. The student wrote four pages and then, on the driver's advice, sent the first one. I wrote about the bus driver, showed it to him, and he took out everything except the part about the kettle.",
+		"The driver himself didn't write. He went to the council offices with a flask and sat in the waiting room every morning for two weeks, from the minute it opened. When they asked what he wanted, he said he was seeing how many people came in.",
+		"The man from the council came at half past seven to see for himself. He stood by the door for a while with his folder. Then he asked whether the good chair was taken.")],
+	["A smaller kind of plan", p(
+		"The library is still open. The hours on the door now say seven, in the bus driver's handwriting, under the printed ones that say nine.",
+		"I used to make large plans for my mornings. There was an app for it, and a second app to keep the first one honest. Now I have one rule, which is that the first hour belongs to nobody, and I don't defend it with anything stronger than leaving the house.",
+		"It fails about one day in four. The bus driver says that is a better record than the 14 ever had.")],
+	["What I'd tell a friend", p(
+		"Find the room before you find the reason. Go at an hour that is of no use to anyone. Sit where the last person sat. If there is a list, add to it, and if you aren't sure, leave a question mark.",
+		"When people ask how I got through that year, I tell them about the hour. They nod and ask which app I used to keep track of it. I say it was a man with a key.")],
+];
+const meta = { feed: "Field Notes", byline: "Ana Whitlock" };
+const intro = p("For most of one year I spent the first hour of the day in a public library that was, officially, closed. This is about that hour, the people in it, and why I stopped trying to explain what it was for.");
+export const essay = { ...meta, title: "The Hour Before Opening", html: intro + sections.map(([name, html]) => `<h2>${name}</h2>${html}`).join("") };
+export const plain = { ...meta, title: "The Hour Before Opening", html: intro + sections.map(([, html]) => html).join("") };
+export const long = { ...meta, title: "A Year of Early Mornings, Kept Week by Week", html: intro + Array.from({ length: 30 }, (_, i) => `<h2>Week ${i + 1}: ${sections[i % 7][0].toLowerCase()}</h2>${sections[i % 7][1]}<h3>Notes from week ${i + 1}</h3>${sections[(i + 3) % 7][1]}`).join("") };
+// Linked headings, a repeated title, utility headings, long names, a picture and code.
+export const links = { feed: "", byline: "", title: "", html: `<h2>Subscribe</h2>${intro}` + sections.map(([name, html], i) => `<h${i % 3 === 2 ? 3 : 2}><a href="https://example.com/${i}">${name}${i === 1 ? ", and what it quietly takes away while you sit there" : ""}</a></h${i % 3 === 2 ? 3 : 2}>${html}${i === 3 ? "<pre><code>swift  12\nwren    4\nheron   1</code></pre>" : ""}`).join("") + "<h2>Comments</h2><p>None yet.</p>" };

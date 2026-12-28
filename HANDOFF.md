@@ -1,3 +1,20 @@
+# Handoff: reading map prototype (2026-12-28), not for release
+
+On `claude/calm-map-next-a1y2dm` only, on top of the 1.5.2 branch. Raisul asked
+for more useful and faster dots, a map on iPhone, and gestures.
+
+- **Waiting on him:** which phone map stays: Fold (the pick), Marks or Thumb.
+- **What and why:** `docs/specs/2026-12-28-reading-map-next.md`.
+- **To try it:** `map-test/index.html` installs "Calm Map (test)" beside Calm.
+- **Rebuild:** `scripts/map-test.mjs` (its header says how). It also writes the
+  pictures and `checks.html`, which git ignores.
+- **Checked:** 36 checks in a desktop Chromium with NetNewsWire's scripts and
+  made-up touches, and the repo's Node checks. **Not run:** the Playwright
+  suite, which still tests the old single label, and any real device.
+- **Before a release:** drop the two maps he doesn't pick, `mapIs()`,
+  `map-test/`, `scripts/map-test.mjs` and the `.gitignore` lines for them,
+  update the Playwright suite, rebuild `Calm.nnwtheme.zip`.
+
 # Handoff: Calm 1.5.2 (2026-12-28): iPad text, dark bands, fold-outs, Gists
 
 Not released. PR #34 is a draft and waits for Raisul's yes to release.

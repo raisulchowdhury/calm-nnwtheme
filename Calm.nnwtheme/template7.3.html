@@ -36,7 +36,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 
 <nav class="readerToc" aria-label="Article sections" hidden>
 	<div class="readerTocTitle">Sections</div>
-	<div class="readerTocContext" aria-hidden="true"></div>
 	<ol id="readerTocList"></ol>
 </nav>
 
@@ -67,7 +66,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 	var body = document.getElementById("bodyContainer");
 	var toc = document.querySelector(".readerToc");
 	var tocList = document.getElementById("readerTocList");
-	var tocContext = toc ? toc.querySelector(".readerTocContext") : null;
 	var readingTime = document.getElementById("readingTime");
 	var articleMeta = document.querySelector(".articleMeta");
 	var metadataItems = articleMeta ? articleMeta.children : [];
@@ -1045,6 +1043,1044 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		readingTime.hidden = false;
 	}
 
+	// The article's sections, in order. The rail and the outline both read this
+	// list, so they always agree. One heading level is used, plus the next one
+	// when the first has too few to be useful.
+	var sectionHeadings = null;
+	function findSectionHeadings() {
+		if (sectionHeadings) {
+			return sectionHeadings;
+		}
+		var noisy = /^(advertisement|sponsored|related(?: posts|stories)?|share(?: this)?|comments?|more(?: stories)?|newsletter|subscribe)$/i;
+		var clean = function (text) {
+			return text.replace(/\s+/g, " ").trim();
+		};
+		var titleKey = title ? clean(title.textContent).toLowerCase() : "";
+		var seen = {};
+		var found = Array.prototype.filter.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"), function (heading) {
+			var text = clean(heading.textContent);
+			var key = text.toLowerCase();
+			// A Ghost toggle card's heading is a question in an FAQ, not a section.
+			if (!key || key === titleKey || text.length > 100 || noisy.test(text) || seen[key] || (heading.closest && heading.closest(".kg-toggle-card"))) {
+				return false;
+			}
+			seen[key] = true;
+			return true;
+		});
+		var levelOf = function (heading) {
+			return Number(heading.tagName.slice(1));
+		};
+		var primary = found.reduce(function (level, heading) {
+			return Math.min(level, levelOf(heading));
+		}, 6);
+		var main = found.filter(function (heading) {
+			return levelOf(heading) === primary;
+		});
+		sectionHeadings = main.length >= 5 ? main : found.filter(function (heading) {
+			return levelOf(heading) <= primary + 1;
+		});
+		return sectionHeadings;
+	}
+
+	function countWords(text) {
+		var words = text.match(/\S+/g);
+		return words ? words.length : 0;
+	}
+
+	function pageTop() {
+		return window.pageYOffset || document.documentElement.scrollTop || 0;
+	}
+
+	// "instant" also overrides the page's own smooth scrolling.
+	function jumpTo(top) {
+		window.scrollTo({ top: Math.max(0, top), left: 0, behavior: "instant" });
+	}
+
+	function prefersStill() {
+		return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+	}
+
+	// Everything the outline needs: a name, where it starts and how many words
+	// it holds. An article without headings is listed by the first words of a
+	// paragraph every so often. They are the writer's own words, so Calm still
+	// never makes up a section. Built the first time it's needed, not at load.
+	var outline = null;
+	function getOutline() {
+		if (outline) {
+			return outline;
+		}
+		var headings = findSectionHeadings();
+		var byHeading = headings.length >= 3;
+		var starts = headings;
+		if (!byHeading) {
+			var total = countWords(body.textContent || "");
+			var stride = Math.max(225, total / 10);
+			var since = 0;
+			var passed = 0;
+			starts = [];
+			Array.prototype.forEach.call(body.querySelectorAll("p"), function (paragraph) {
+				var words = countWords(paragraph.textContent || "");
+				if (since >= stride && words >= 8 && total - passed >= stride / 2 && !paragraph.closest("blockquote, figure, li, table, details, aside, .footnotes, .calmNote")) {
+					starts.push(paragraph);
+					since = 0;
+				}
+				since += words;
+				passed += words;
+			});
+		}
+		var entries = [{ name: title && title.textContent.trim() || "Beginning", element: null, words: 0, depth: 0 }];
+		var topLevel = byHeading ? Math.min.apply(null, starts.map(function (heading) { return Number(heading.tagName.slice(1)); })) : 0;
+		starts.forEach(function (element) {
+			var name = element.textContent.replace(/\s+/g, " ").trim();
+			entries.push({
+				name: byHeading ? name : name.slice(0, 90),
+				element: element,
+				words: 0,
+				depth: byHeading ? Number(element.tagName.slice(1)) - topLevel : 0
+			});
+		});
+		var index = 0;
+		var walker = document.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null, false);
+		var node;
+		while ((node = walker.nextNode())) {
+			if (node.nodeType === 1) {
+				if (index + 1 < entries.length && node === entries[index + 1].element) {
+					index++;
+				}
+			} else if (!/^(?:SCRIPT|STYLE)$/.test(node.parentNode.tagName)) {
+				entries[index].words += countWords(node.data);
+			}
+		}
+		outline = { entries: entries, byHeading: byHeading };
+		return outline;
+	}
+
+	// Only a length worth knowing before you go there. A section of about a
+	// minute goes without, so the list isn't a column of "1 min".
+	function lengthLabel(words) {
+		return words >= 338 ? minutesLabel(words) : "";
+	}
+
+	function minutesLabel(words) {
+		var minutes = Math.round(words / 225);
+		return minutes < 1 ? "<1 min" : minutes + " min";
+	}
+
+	// Long enough for a map to help: the same four minutes that show the
+	// reading time. This much is checked at load, and it doesn't count words.
+	function mayHaveOutline() {
+		return Boolean(body && readingTime && !readingTime.hidden && (findSectionHeadings().length >= 3 || body.getElementsByTagName("p").length >= 6));
+	}
+
+	function hasOutline() {
+		return Boolean(mayHaveOutline() && getOutline().entries.length >= 3);
+	}
+
+	// Where each entry starts on the page. One batch of layout reads.
+	function readTops(entries) {
+		var scroll = pageTop();
+		return entries.map(function (entry) {
+			return entry.element ? entry.element.getBoundingClientRect().top + scroll : 0;
+		});
+	}
+
+	function lastAtOrAbove(tops, line) {
+		var found = 0;
+		for (var index = 1; index < tops.length && tops[index] <= line; index++) {
+			found = index;
+		}
+		return found;
+	}
+
+	// Rows shared by the outline and the thumb list.
+	function buildRows(list, entries, choose) {
+		return entries.map(function (entry, index) {
+			var item = document.createElement("li");
+			var row = document.createElement("button");
+			var name = document.createElement("span");
+			var time = document.createElement("span");
+			row.type = "button";
+			row.className = "calmRow";
+			if (entry.depth) {
+				item.className = "isNested";
+			}
+			name.className = "calmRowName";
+			name.textContent = entry.name;
+			time.className = "calmRowTime";
+			row.appendChild(name);
+			row.appendChild(time);
+			row.addEventListener("click", function () {
+				choose(index);
+			});
+			item.appendChild(row);
+			list.appendChild(item);
+			return { item: item, row: row, name: name, time: time };
+		});
+	}
+
+	// Marks your place: what you've passed, where you are and what's left there.
+	function markRows(rows, entries, tops, line) {
+		var here = lastAtOrAbove(tops, line);
+		var end = here + 1 < tops.length ? tops[here + 1] : document.documentElement.scrollHeight;
+		var share = Math.min(1, Math.max(0, (line - tops[here]) / Math.max(1, end - tops[here])));
+		rows.forEach(function (parts, index) {
+			parts.item.classList.toggle("isPassed", index < here);
+			parts.item.classList.toggle("isHere", index === here);
+			if (index === here) {
+				parts.row.setAttribute("aria-current", "location");
+				parts.time.textContent = share > 0.05 ? minutesLabel(entries[index].words * (1 - share)) + " left" : lengthLabel(entries[index].words);
+			} else {
+				parts.row.removeAttribute("aria-current");
+				parts.time.textContent = lengthLabel(entries[index].words);
+			}
+		});
+		return here;
+	}
+
+	// The reading time becomes the visible way in, with the rail's own dashes
+	// beside it. Nothing new is added to the page.
+	function makeReadingTimeOpen(open) {
+		if (!readingTime || readingTime.hidden) {
+			return;
+		}
+		var button = document.createElement("button");
+		var mark = document.createElement("span");
+		button.type = "button";
+		button.className = "calmOpener";
+		button.setAttribute("aria-label", (readingTime.getAttribute("aria-label") || readingTime.textContent) + ". Show the outline");
+		button.textContent = readingTime.textContent;
+		mark.className = "calmDashes";
+		mark.setAttribute("aria-hidden", "true");
+		button.appendChild(mark);
+		readingTime.textContent = "";
+		readingTime.removeAttribute("aria-label");
+		readingTime.appendChild(button);
+		button.addEventListener("click", function () {
+			open(button);
+		});
+	}
+
+	// Fold. Pinch in and the article folds to its outline; tap a row, or spread
+	// your fingers over it, and it opens there. The rows start where the real
+	// headings are and travel to their place in the list, so it reads as one
+	// page seen from further away.
+	//
+	//   progress 0      reading; nothing is in the page's way
+	//   0.00 to 0.30    the text fades and the headings stay, at their own size
+	//   0.30 to 1.00    the headings close up and settle at the list's size
+	//   0.70 to 1.00    lengths and the buttons
+	//   progress 1      the outline
+	//
+	// Fingers drive the progress directly. A spring takes over when they lift,
+	// from wherever they left it. The article itself is never moved, hidden or
+	// laid out again, so opening costs the same in a long article and
+	// NetNewsWire still saves the right place.
+	//
+	// The touch listeners are passive: they watch and can't block scrolling,
+	// zooming, selecting or the swipe between articles. Spreading fingers on the
+	// article still zooms it. Pinching in at normal size did nothing before.
+	function enableFold() {
+		var FOLD_FROM = 0.92;   // finger distance, as a share of where it began
+		var FOLD_TO = 0.5;
+		var OPEN_FROM = 1.08;
+		var OPEN_TO = 1.9;
+		var SPRING = 19;        // stiffness: settles in about 300 ms
+		var layer = null;
+		var paper, list, foot, backButton, rows, entries;
+		var tops = [];
+		var rest = [];
+		var sizes = [];
+		var indents = [];
+		var progress = 0;
+		var speed = 0;
+		var frame = null;
+		var goal = 0;
+		var focusY = 0;
+		var focusRest = 0;
+		var split = 0;
+		var pinch = null;
+		var origin = 0;
+		var cameFrom = null;
+		var opener = null;
+		var settled = null;
+
+		function clamp(value) {
+			return Math.min(1, Math.max(0, value));
+		}
+
+		function build() {
+			if (layer) {
+				return;
+			}
+			entries = getOutline().entries;
+			layer = document.createElement("div");
+			layer.className = "calmFold" + (getOutline().byHeading ? "" : " isOpeningWords");
+			layer.hidden = true;
+			layer.setAttribute("role", "dialog");
+			layer.setAttribute("aria-modal", "true");
+			layer.setAttribute("aria-label", "Article outline");
+			layer.setAttribute("tabindex", "-1");
+			paper = document.createElement("div");
+			paper.className = "calmFoldPaper";
+			var inner = document.createElement("div");
+			inner.className = "calmFoldInner";
+			list = document.createElement("ol");
+			foot = document.createElement("div");
+			foot.className = "calmFoldFoot";
+			backButton = document.createElement("button");
+			backButton.type = "button";
+			backButton.textContent = "Back to where you were";
+			backButton.addEventListener("click", function () {
+				var top = cameFrom;
+				cameFrom = null;
+				openAt(top, null);
+			});
+			var closeButton = document.createElement("button");
+			closeButton.type = "button";
+			closeButton.textContent = "Close";
+			closeButton.addEventListener("click", function () {
+				openAt(origin, null);
+			});
+			foot.appendChild(closeButton);
+			foot.appendChild(backButton);
+			rows = buildRows(list, entries, function (index) {
+				cameFrom = origin;
+				openAt(targetFor(index), index);
+			});
+			inner.appendChild(list);
+			inner.appendChild(foot);
+			layer.appendChild(paper);
+			layer.appendChild(inner);
+			layer.addEventListener("click", function (event) {
+				if (!event.target.closest("button")) {
+					openAt(origin, null);
+				}
+			});
+			document.addEventListener("keydown", function (event) {
+				if (event.key === "Escape" && !layer.hidden) {
+					event.preventDefault();
+					openAt(origin, null);
+				}
+			});
+			layer.addEventListener("wheel", function (event) {
+				if (layer.scrollHeight <= layer.clientHeight) {
+					event.preventDefault();
+				}
+			}, { passive: false });
+			document.body.appendChild(layer);
+		}
+
+		function markerOffset() {
+			return shouldDisableRail() ? 24 : Math.max(72, Math.min(128, window.innerHeight * 0.12));
+		}
+
+		function targetFor(index) {
+			var top = tops[index] <= 0 ? 0 : tops[index] - markerOffset();
+			return Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, top));
+		}
+
+		// Reads the page once, then places the rows.
+		function prepare(atY) {
+			build();
+			origin = pageTop();
+			tops = readTops(entries);
+			markRows(rows, entries, tops, origin + window.innerHeight * 0.4);
+			backButton.hidden = cameFrom === null || Math.abs(cameFrom - origin) < window.innerHeight / 2;
+			layer.hidden = false;
+			layer.style.touchAction = "";
+			var scrolls = layer.scrollHeight > layer.clientHeight + 1;
+			layer.classList.toggle("isLong", scrolls);
+			clearRows();
+			if (scrolls) {
+				var here = list.querySelector(".isHere");
+				layer.scrollTop = here ? here.offsetTop + here.offsetHeight / 2 - layer.clientHeight / 2 : 0;
+			} else {
+				layer.scrollTop = 0;
+			}
+			readRest();
+			readSizes();
+			aim(atY, null);
+		}
+
+		function clearRows() {
+			rows.forEach(function (parts) {
+				parts.item.style.transform = "";
+				parts.name.style.transform = "";
+			});
+		}
+
+		// How much larger each heading is on the page than in the list.
+		function readSizes() {
+			sizes = rows.map(function (parts, index) {
+				var element = entries[index].element || title;
+				return element ? parseFloat(getComputedStyle(element).fontSize) / parseFloat(getComputedStyle(parts.row).fontSize) : 1;
+			});
+			var edge = (body.getBoundingClientRect() || {}).left || 0;
+			indents = rows.map(function (parts) {
+				return edge - parts.name.getBoundingClientRect().left;
+			});
+		}
+
+		function readRest() {
+			rest = rows.map(function (parts) {
+				var rect = parts.item.getBoundingClientRect();
+				return rect.top + rect.height / 2;
+			});
+		}
+
+		// The one point that doesn't move while everything folds towards it:
+		// between the fingers when folding, the chosen row when opening.
+		function aim(atY, index) {
+			if (index !== null) {
+				split = index;
+				focusY = tops[index] - pageTop() + 14;
+				focusRest = rest[index];
+				return;
+			}
+			var line = pageTop() + atY;
+			split = lastAtOrAbove(tops, line);
+			var last = split + 1 >= tops.length;
+			var end = last ? document.documentElement.scrollHeight : tops[split + 1];
+			var nextRest = last ? rest[split] + 44 : rest[split + 1];
+			focusY = atY;
+			focusRest = rest[split] + (nextRest - rest[split]) * clamp((line - tops[split]) / Math.max(1, end - tops[split]));
+		}
+
+		function render() {
+			var still = prefersStill();
+			var scroll = pageTop();
+			var late = clamp((progress - 0.7) / 0.3);
+			paper.style.opacity = clamp(progress / 0.3);
+			list.style.opacity = clamp((progress - 0.08) / 0.24);
+			list.style.setProperty("--calm-late", late);
+			foot.style.opacity = late;
+			if (still || progress >= 0.9995) {
+				clearRows();
+				return;
+			}
+			var centre = focusY + (focusRest - focusY) * progress;
+			rows.forEach(function (parts, index) {
+				// Distances shrink by the same factor each step, as they do when
+				// you zoom out, so far-off sections don't arrive in a rush.
+				var from = Math.max(1, Math.abs(tops[index] - scroll + 14 - focusY));
+				var to = Math.max(1, Math.abs(rest[index] - focusRest));
+				var side = index <= split ? -1 : 1;
+				var y = centre + side * Math.pow(from, 1 - progress) * Math.pow(to, progress);
+				if (index === split && from <= 1) {
+					y = centre;
+				}
+				// Past the screen the exact distance doesn't show.
+				y = Math.max(-200, Math.min(window.innerHeight + 200, y));
+				parts.item.style.transform = "translate3d(0," + (y - rest[index]).toFixed(1) + "px,0)";
+				parts.name.style.transform = "translate3d(" + (indents[index] * (1 - progress)).toFixed(1) + "px,0,0) scale(" + (sizes[index] + (1 - sizes[index]) * progress).toFixed(3) + ")";
+			});
+		}
+
+		function finish() {
+			frame = null;
+			progress = goal;
+			speed = 0;
+			if (goal === 0) {
+				layer.hidden = true;
+				clearRows();
+			} else {
+				render();
+			}
+			setInert(goal === 1);
+			if (settled) {
+				var then = settled;
+				settled = null;
+				then();
+			}
+		}
+
+		function setInert(isInert) {
+			Array.prototype.forEach.call(document.body.children, function (element) {
+				if (element !== layer && element.tagName !== "SCRIPT") {
+					element.inert = isInert;
+				}
+			});
+		}
+
+		function settle(to, then) {
+			goal = to;
+			settled = then || null;
+			if (frame !== null) {
+				window.cancelAnimationFrame(frame);
+			}
+			if (prefersStill()) {
+				layer.classList.add("isStill");
+				progress = to;
+				render();
+				window.setTimeout(function () {
+					if (goal === to) {
+						finish();
+					}
+				}, 130);
+				return;
+			}
+			var began = null;
+			var offset = progress - to;
+			var push = speed + SPRING * offset;
+			var step = function (now) {
+				if (began === null) {
+					began = now;
+				}
+				var t = (now - began) / 1000;
+				var fall = Math.exp(-SPRING * t);
+				progress = clamp(to + (offset + push * t) * fall);
+				speed = (push - SPRING * (offset + push * t)) * fall;
+				if (Math.abs(progress - to) < 0.002 && t > 0.05) {
+					finish();
+					return;
+				}
+				render();
+				frame = window.requestAnimationFrame(step);
+			};
+			frame = window.requestAnimationFrame(step);
+		}
+
+		function hold() {
+			if (frame !== null) {
+				window.cancelAnimationFrame(frame);
+				frame = null;
+			}
+			settled = null;
+		}
+
+		function foldFrom(button) {
+			opener = button || null;
+			prepare(window.innerHeight * 0.4);
+			render();
+			settle(1, function () {
+				var here = list.querySelector("[aria-current]") || layer;
+				here.focus({ preventScroll: true });
+			});
+		}
+
+		// The paper is still opaque here, so the article can be moved under it.
+		function openAt(top, index) {
+			if (!layer || layer.hidden) {
+				return;
+			}
+			hold();
+			setInert(false);
+			readRest();
+			var from = pageTop();
+			if (Math.abs(top - from) > 1) {
+				jumpTo(top);
+			}
+			aim(window.innerHeight * 0.4, index);
+			settle(0, function () {
+				var element = index ? entries[index].element : null;
+				if (element && layer.contains(document.activeElement)) {
+					element.setAttribute("tabindex", "-1");
+					element.focus({ preventScroll: true });
+				} else if (opener && opener.isConnected && Math.abs(pageTop() - from) < 2) {
+					opener.focus({ preventScroll: true });
+				}
+				opener = null;
+			});
+		}
+
+		function isZoomed() {
+			return Boolean(window.visualViewport && window.visualViewport.scale > 1.02);
+		}
+
+		function begin(midY) {
+			var unfolding = layer !== null && !layer.hidden && progress > 0.5;
+			if (!unfolding && (!mapIs("fold") || isZoomed() || !hasOutline())) {
+				return;
+			}
+			pinch = { unfolding: unfolding, base: progress, midY: midY, moved: false, last: progress, at: 0, speed: 0 };
+		}
+
+		function track(ratio, midY, now) {
+			if (!pinch) {
+				return;
+			}
+			var want;
+			if (pinch.unfolding) {
+				want = pinch.base - clamp((ratio - OPEN_FROM) / (OPEN_TO - OPEN_FROM));
+				if (!pinch.moved && want < pinch.base) {
+					pinch.moved = true;
+					hold();
+					setInert(false);
+					readRest();
+					// Spread over a row to open there; on your own row, to go
+					// back to the exact line you left.
+					var nearest = 0;
+					rest.forEach(function (y, index) {
+						if (Math.abs(y - midY) < Math.abs(rest[nearest] - midY)) {
+							nearest = index;
+						}
+					});
+					var isHere = rows[nearest].item.classList.contains("isHere");
+					pinch.index = isHere ? null : nearest;
+					if (!isHere) {
+						jumpTo(targetFor(nearest));
+					}
+					aim(midY, pinch.index);
+				}
+			} else {
+				want = pinch.base + clamp((FOLD_FROM - ratio) / (FOLD_FROM - FOLD_TO));
+				if (!pinch.moved && want > pinch.base) {
+					pinch.moved = true;
+					hold();
+					if (!layer || layer.hidden) {
+						prepare(midY);
+					}
+				}
+			}
+			if (!pinch.moved) {
+				return;
+			}
+			var elapsed = Math.max(1, now - pinch.at);
+			progress = clamp(want);
+			pinch.speed = pinch.at ? pinch.speed * 0.6 + (progress - pinch.last) / elapsed * 1000 * 0.4 : 0;
+			pinch.last = progress;
+			pinch.at = now;
+			if (frame === null) {
+				frame = window.requestAnimationFrame(function () {
+					frame = null;
+					render();
+				});
+			}
+		}
+
+		function release() {
+			var ended = pinch;
+			pinch = null;
+			if (!ended || !ended.moved) {
+				return;
+			}
+			speed = Math.max(-6, Math.min(6, ended.speed));
+			// A quick pinch counts even when it was short.
+			var toOutline = progress + speed * 0.12 > (ended.unfolding ? 0.7 : 0.3);
+			if (toOutline) {
+				settle(1, function () {
+					if (ended.unfolding && Math.abs(pageTop() - origin) > 1) {
+						jumpTo(origin);
+					}
+					layer.focus({ preventScroll: true });
+				});
+			} else {
+				if (ended.unfolding && ended.index !== null && ended.index !== undefined) {
+					cameFrom = origin;
+				}
+				settle(0);
+			}
+		}
+
+		function spanOf(touches) {
+			return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+		}
+
+		var span = 0;
+		document.addEventListener("touchstart", function (event) {
+			if (event.touches.length !== 2) {
+				release();
+				return;
+			}
+			span = spanOf(event.touches);
+			// Two fingers this close together are resting, not pinching.
+			if (span > 70 || (layer && !layer.hidden)) {
+				begin((event.touches[0].clientY + event.touches[1].clientY) / 2);
+			}
+		}, { passive: true });
+		document.addEventListener("touchmove", function (event) {
+			if (pinch && event.touches.length === 2) {
+				track(spanOf(event.touches) / Math.max(1, span), (event.touches[0].clientY + event.touches[1].clientY) / 2, event.timeStamp);
+			}
+		}, { passive: true });
+		document.addEventListener("touchend", release, { passive: true });
+		document.addEventListener("touchcancel", release, { passive: true });
+
+		// A trackpad pinch on the Mac. NetNewsWire doesn't zoom articles there.
+		if ("ongesturestart" in window && !("ontouchstart" in window)) {
+			window.addEventListener("gesturestart", function (event) {
+				event.preventDefault();
+				begin(event.clientY);
+			});
+			window.addEventListener("gesturechange", function (event) {
+				event.preventDefault();
+				track(event.scale, event.clientY, event.timeStamp);
+			});
+			window.addEventListener("gestureend", release);
+		}
+
+		return foldFrom;
+	}
+
+	// Marks. While you scroll, a short dash shows where each section starts,
+	// beside the phone's own scroll bar, which is already the "you are here".
+	// Scroll fast, or hold the scroll bar and drag it, and the section's name
+	// appears next to it. Everything fades when you stop. It only listens to
+	// scrolling, and nothing on it can be touched.
+	function enableMarks() {
+		var FAST = 2.5;       // px per ms; reading and small flicks stay under it
+		var entries, tops, layer, label, ticks;
+		var height = 0;
+		var stale = true;
+		var frame = null;
+		var hideTimer = null;
+		var labelTimer = null;
+		var lastY = pageTop();
+		var lastAt = 0;
+		var current = -1;
+
+		function build() {
+			entries = getOutline().entries;
+			layer = document.createElement("div");
+			layer.className = "calmMarks";
+			layer.setAttribute("aria-hidden", "true");
+			ticks = entries.map(function (entry) {
+				var tick = document.createElement("i");
+				if (entry.depth) {
+					tick.className = "isNested";
+				}
+				layer.appendChild(tick);
+				return tick;
+			});
+			label = document.createElement("span");
+			layer.appendChild(label);
+			document.body.appendChild(layer);
+		}
+
+		function measure() {
+			stale = false;
+			tops = readTops(entries);
+			height = document.documentElement.scrollHeight;
+			var room = window.innerHeight;
+			ticks.forEach(function (tick, index) {
+				tick.style.transform = "translate3d(0," + (3 + tops[index] / height * (room - 6)).toFixed(1) + "px,0)";
+			});
+		}
+
+		function update() {
+			frame = null;
+			var now = performance.now();
+			var y = pageTop();
+			var pace = Math.abs(y - lastY) / Math.max(8, now - lastAt);
+			var fresh = now - lastAt > 300;
+			lastY = y;
+			lastAt = now;
+			if (!mapIs("marks")) {
+				return;
+			}
+			if (!layer) {
+				if (!hasOutline() || !getOutline().byHeading) {
+					window.removeEventListener("scroll", onScroll);
+					return;
+				}
+				build();
+			}
+			if (stale) {
+				measure();
+			}
+			layer.classList.add("isMoving");
+			window.clearTimeout(hideTimer);
+			hideTimer = window.setTimeout(function () {
+				layer.classList.remove("isMoving");
+				layer.classList.remove("isNaming");
+			}, 1100);
+			var here = lastAtOrAbove(tops, y + window.innerHeight * 0.4);
+			if (here !== current) {
+				current = here;
+				ticks.forEach(function (tick, index) {
+					tick.classList.toggle("isHere", index === here);
+				});
+				label.textContent = entries[here].name;
+			}
+			if (pace > FAST && !fresh) {
+				layer.classList.add("isNaming");
+				window.clearTimeout(labelTimer);
+				labelTimer = window.setTimeout(function () {
+					layer.classList.remove("isNaming");
+				}, 900);
+			}
+			var room = window.innerHeight;
+			label.style.transform = "translate3d(0," + Math.max(8, Math.min(room - 44, (y + room / 2) / height * room - 17)).toFixed(1) + "px,0)";
+		}
+
+		function onScroll() {
+			if (frame === null) {
+				frame = window.requestAnimationFrame(update);
+			}
+		}
+
+		window.addEventListener("scroll", onScroll, { passive: true });
+		window.addEventListener("resize", function () { stale = true; });
+		if ("ResizeObserver" in window) {
+			new window.ResizeObserver(function () { stale = true; }).observe(body);
+		}
+	}
+
+	// Thumb. Scroll back up and a small bar shows the section you're in, near
+	// your thumb. Tap it for the list, or press, slide to a section and lift, in
+	// one move. Scroll on and it goes away. Only the bar and its list take
+	// touches; the article keeps all of its own.
+	function enableThumb() {
+		var MOST_ROWS = 20;   // more than this can't be read at a thumb's pace
+		var root, scrim, list, bar, barName, rows, entries, tops;
+		var stale = true;
+		var frame = null;
+		var turnY = pageTop();
+		var lastY = turnY;
+		var press = null;
+		var picked = -1;
+		var isOpen = false;
+		var handled = 0;
+		var opener = null;
+
+		function build() {
+			entries = getOutline().entries;
+			if (entries.length > MOST_ROWS) {
+				var every = entries;
+				entries = [];
+				for (var index = 0; index < MOST_ROWS; index++) {
+					entries.push(every[Math.round(index * (every.length - 1) / (MOST_ROWS - 1))]);
+				}
+			}
+			root = document.createElement("div");
+			root.className = "calmThumb" + (getOutline().byHeading ? "" : " isOpeningWords");
+			scrim = document.createElement("div");
+			scrim.className = "calmThumbScrim";
+			list = document.createElement("ol");
+			list.id = "calmThumbList";
+			bar = document.createElement("button");
+			bar.type = "button";
+			bar.className = "calmThumbBar";
+			bar.setAttribute("aria-expanded", "false");
+			bar.setAttribute("aria-controls", "calmThumbList");
+			var mark = document.createElement("span");
+			mark.className = "calmDashes";
+			mark.setAttribute("aria-hidden", "true");
+			barName = document.createElement("span");
+			bar.appendChild(mark);
+			bar.appendChild(barName);
+			rows = buildRows(list, entries, choose);
+			root.appendChild(scrim);
+			root.appendChild(list);
+			root.appendChild(bar);
+			document.body.appendChild(root);
+
+			scrim.addEventListener("click", close);
+			root.addEventListener("keydown", function (event) {
+				if (event.key === "Escape") {
+					close();
+					bar.focus({ preventScroll: true });
+				}
+			});
+			bar.addEventListener("pointerdown", function (event) {
+				if (event.button) {
+					return;
+				}
+				press = { id: event.pointerId, x: event.clientX, y: event.clientY, wasOpen: isOpen, slid: false };
+				try {
+					bar.setPointerCapture(event.pointerId);
+				} catch (error) {}
+				open();
+			});
+			bar.addEventListener("pointermove", function (event) {
+				if (!press || event.pointerId !== press.id) {
+					return;
+				}
+				if (Math.abs(event.clientY - press.y) > 12) {
+					press.slid = true;
+				}
+				if (press.slid) {
+					pick(event.clientY);
+				}
+			});
+			bar.addEventListener("pointerup", function (event) {
+				if (!press || event.pointerId !== press.id) {
+					return;
+				}
+				var ended = press;
+				press = null;
+				handled = event.timeStamp;
+				if (ended.slid) {
+					var index = picked;
+					pick(null);
+					if (index >= 0) {
+						choose(index);
+					} else {
+						close();
+					}
+				} else if (ended.wasOpen) {
+					close();
+				}
+			});
+			bar.addEventListener("pointercancel", function () {
+				press = null;
+				pick(null);
+				close();
+			});
+			// VoiceOver and the keyboard send a click without a press.
+			bar.addEventListener("click", function (event) {
+				if (event.timeStamp - handled < 400) {
+					return;
+				}
+				if (isOpen) {
+					close();
+				} else {
+					open();
+					focusHere();
+				}
+			});
+		}
+
+		function focusHere() {
+			var here = list.querySelector("[aria-current]");
+			if (here) {
+				here.focus({ preventScroll: true });
+			}
+		}
+
+		function measure() {
+			stale = false;
+			tops = readTops(entries);
+		}
+
+		function pick(y) {
+			var index = -1;
+			if (y !== null && y < bar.getBoundingClientRect().top - 4) {
+				var box = list.getBoundingClientRect();
+				index = Math.max(0, Math.min(rows.length - 1, Math.floor((y - box.top - 8) / ((box.height - 16) / rows.length))));
+			}
+			if (index === picked) {
+				return;
+			}
+			if (picked >= 0) {
+				rows[picked].item.classList.remove("isPicked");
+			}
+			picked = index;
+			if (picked >= 0) {
+				rows[picked].item.classList.add("isPicked");
+			}
+		}
+
+		function open() {
+			if (isOpen) {
+				return;
+			}
+			isOpen = true;
+			measure();
+			markRows(rows, entries, tops, pageTop() + window.innerHeight * 0.4);
+			root.style.setProperty("--calm-row", Math.max(25, Math.min(44, window.innerHeight * 0.74 / rows.length)).toFixed(1) + "px");
+			root.classList.add("isShown");
+			root.classList.add("isOpen");
+			bar.setAttribute("aria-expanded", "true");
+		}
+
+		function close() {
+			isOpen = false;
+			root.classList.remove("isOpen");
+			bar.setAttribute("aria-expanded", "false");
+			turnY = pageTop();
+			if (opener) {
+				opener.focus({ preventScroll: true });
+				opener = null;
+			}
+		}
+
+		function choose(index) {
+			opener = null;
+			close();
+			var target = tops[index] <= 0 ? 0 : tops[index] - 24;
+			window.scrollTo({ top: target, left: 0, behavior: prefersStill() ? "instant" : "smooth" });
+		}
+
+		function update() {
+			frame = null;
+			var y = pageTop();
+			if (isOpen || !mapIs("thumb")) {
+				lastY = y;
+				return;
+			}
+			var goingUp = y < lastY;
+			if (goingUp !== (lastY < turnY)) {
+				turnY = lastY;
+			}
+			lastY = y;
+			var moved = y - turnY;
+			var isShown = Boolean(root && root.classList.contains("isShown"));
+			if (isShown && (moved > 24 || y < window.innerHeight * 0.5)) {
+				root.classList.remove("isShown");
+				return;
+			}
+			if (!isShown && !(moved < -48 && y > window.innerHeight)) {
+				return;
+			}
+			if (!root) {
+				if (!hasOutline()) {
+					window.removeEventListener("scroll", onScroll);
+					return;
+				}
+				build();
+				void root.offsetWidth;
+			}
+			if (stale) {
+				measure();
+			}
+			var name = entries[lastAtOrAbove(tops, y + window.innerHeight * 0.4)].name;
+			if (barName.textContent !== name) {
+				barName.textContent = name;
+				bar.setAttribute("aria-label", "Sections. You're in " + name);
+			}
+			root.classList.add("isShown");
+		}
+
+		function onScroll() {
+			if (frame === null) {
+				frame = window.requestAnimationFrame(update);
+			}
+		}
+
+		window.addEventListener("scroll", onScroll, { passive: true });
+		window.addEventListener("resize", function () { stale = true; });
+		if ("ResizeObserver" in window) {
+			new window.ResizeObserver(function () { stale = true; }).observe(body);
+		}
+		return function (button) {
+			if (!root) {
+				build();
+				void root.offsetWidth;
+			}
+			open();
+			barName.textContent = barName.textContent || entries[0].name;
+			opener = button;
+			focusHere();
+		};
+	}
+
+	// Which map is on. Marks and Thumb are the two others Raisul is trying on
+	// his phone; one stays and the rest of this goes before a release.
+	function mapIs(name) {
+		return name === "fold";
+	}
+
+	function enableMap() {
+		// Fold also works on the iPad and, with a trackpad pinch, on the Mac,
+		// where it sits beside the rail.
+		var openers = {};
+		if (mapIs("fold")) {
+			openers.fold = enableFold();
+		}
+		if (shouldDisableRail() && mapIs("marks")) {
+			enableMarks();
+		}
+		if (shouldDisableRail() && mapIs("thumb")) {
+			openers.thumb = enableThumb();
+		}
+		if ((openers.fold || openers.thumb) && mayHaveOutline()) {
+			makeReadingTimeOpen(function (button) {
+				(mapIs("thumb") ? openers.thumb : openers.fold)(button);
+			});
+		}
+	}
+
 	function initToc() {
 		if (!body || !toc || !tocList || shouldDisableRail()) {
 			if (toc) {
@@ -1065,13 +2101,14 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var activeTouchId = null;
 		var markerCenters = [];
 		var cachedTargetTops = [];
+		var cachedStarts = [];
 		var scrollFrame = null;
-		var MAX_HEADING_MARKERS = 8;
+		// Every section gets a mark while they fit; past that they're sampled.
+		var MAX_HEADING_MARKERS = Math.max(8, Math.min(16, Math.floor((window.innerHeight - 96) / (window.matchMedia("(any-pointer: coarse)").matches ? 44 : 22))));
 		var MIN_HEADING_MARKERS = 5;
 		// Scroll positions round to whole or device pixels, so a heading scrolled
 		// to the marker line can sit a fraction below it. Count it as reached.
 		var ACTIVE_SECTION_TOLERANCE = 2;
-		var noisyHeadingPattern = /^(advertisement|sponsored|related(?: posts|stories)?|share(?: this)?|comments?|more(?: stories)?|newsletter|subscribe)$/i;
 
 		function getScrollMax() {
 			return Math.max(0, root.scrollHeight - window.innerHeight);
@@ -1118,10 +2155,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			};
 		}
 
-		function normalizeHeadingText(text) {
-			return text.replace(/\s+/g, " ").trim().toLowerCase();
-		}
-
 		function capHeadingMarkers(candidates) {
 			if (candidates.length <= MAX_HEADING_MARKERS) {
 				return candidates;
@@ -1134,35 +2167,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			return sampled;
 		}
 
-		var rawHeadings = Array.prototype.slice.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"))
-			.filter(function (heading) {
-				// A Ghost toggle card's heading is a question in an FAQ, not a section.
-				return heading.textContent.trim().length > 0 && !(heading.closest && heading.closest(".kg-toggle-card"));
-			});
-		var titleKey = normalizeHeadingText(titleText);
-		var seenHeadingKeys = {};
-		var sectionHeadings = rawHeadings.filter(function (heading) {
-			var text = heading.textContent.replace(/\s+/g, " ").trim();
-			var key = normalizeHeadingText(text);
-			if (!key || (titleKey && key === titleKey) || text.length > 100 || noisyHeadingPattern.test(text) || seenHeadingKeys[key]) {
-				return false;
-			}
-			seenHeadingKeys[key] = true;
-			return true;
-		});
-		var primaryLevel = sectionHeadings.reduce(function (level, heading) {
-			return Math.min(level, Number(heading.tagName.slice(1)));
-		}, 6);
-		var headingCandidates = sectionHeadings.filter(function (heading) {
-			var level = Number(heading.tagName.slice(1));
-			return level === primaryLevel;
-		});
-		if (headingCandidates.length < MIN_HEADING_MARKERS) {
-			headingCandidates = sectionHeadings.filter(function (heading) {
-				return Number(heading.tagName.slice(1)) <= primaryLevel + 1;
-			});
-		}
-		var headings = capHeadingMarkers(headingCandidates);
+		var headings = capHeadingMarkers(findSectionHeadings());
 		var useHeadingTargets = headings.length >= MIN_HEADING_MARKERS;
 
 		if (root.scrollHeight < window.innerHeight * 2) {
@@ -1233,8 +2238,16 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		toc.hidden = false;
 
 		var controls = Array.prototype.slice.call(tocList.querySelectorAll("button"));
+		toc.style.setProperty("--calm-count", controls.length);
 
+		// Runs on every frame of a scroll, so it does nothing until you reach
+		// another section.
+		var shownIndex = -1;
 		function setActiveSection(activeIndex) {
+			if (activeIndex === shownIndex) {
+				return;
+			}
+			shownIndex = activeIndex;
 			controls.forEach(function (control, index) {
 				var item = control.parentElement;
 				var isActive = index === activeIndex;
@@ -1250,17 +2263,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				item.classList.toggle("is-before", activeIndex > -1 && index < activeIndex);
 				item.classList.toggle("is-after", activeIndex > -1 && index > activeIndex);
 			});
-
-			var activeControl = activeIndex > -1 ? controls[activeIndex] : null;
-			if (tocContext && useHeadingTargets && activeControl) {
-				var activeRect = activeControl.getBoundingClientRect();
-				var tocRect = toc.getBoundingClientRect();
-				tocContext.textContent = activeControl.getAttribute("data-label") || "";
-				tocContext.style.top = (activeRect.top - tocRect.top + activeRect.height / 2) + "px";
-			} else if (tocContext) {
-				tocContext.textContent = "";
-				tocContext.style.top = "";
-			}
 		}
 
 		if (controls[0]) {
@@ -1278,8 +2280,8 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		// Cache where the page should scroll for each marker, not where each
 		// target sits. Headings scroll to the marker line, depth markers to their
 		// share of the scroll range, so "Bottom" reaches the true end.
-		function getTargetScrollTop(section, markerOffset, scrollMax) {
-			var top = getTargetTop(section);
+		function getTargetScrollTop(section, markerOffset, scrollMax, start) {
+			var top = typeof start === "number" ? start : getTargetTop(section);
 			if (section.element) {
 				top = top <= 0 ? 0 : top - markerOffset;
 			}
@@ -1289,8 +2291,9 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		function cacheTargetOffsets() {
 			var markerOffset = getMarkerOffset();
 			var scrollMax = getScrollMax();
-			cachedTargetTops = sectionTargets.map(function (section) {
-				return getTargetScrollTop(section, markerOffset, scrollMax);
+			cachedStarts = sectionTargets.map(getTargetTop);
+			cachedTargetTops = sectionTargets.map(function (section, index) {
+				return getTargetScrollTop(section, markerOffset, scrollMax, cachedStarts[index]);
 			});
 
 			// Headings on the article's last screen can't scroll up to the marker
@@ -1312,6 +2315,61 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			for (var step = 0; step < count; step++) {
 				cachedTargetTops[firstUnreachable + step] = Math.round(start + (scrollMax - start) * (step + 1) / count);
 			}
+		}
+
+		// Each dash is as long as its section, so the rail shows where the
+		// article spends its time. Read from the offsets already in hand.
+		function drawLengths() {
+			if (!useHeadingTargets) {
+				return;
+			}
+			var starts = cachedStarts;
+			var lengths = starts.map(function (start, index) {
+				return (index + 1 < starts.length ? starts[index + 1] : root.scrollHeight) - start;
+			});
+			var longest = Math.max.apply(null, lengths);
+			controls.forEach(function (control, index) {
+				control.parentElement.style.setProperty("--calm-length", (4 + 11 * lengths[index] / longest).toFixed(1) + "px");
+			});
+		}
+
+		// The names' minutes, and names for the marks of an article without
+		// headings, are worked out the first time you reach for the rail.
+		var isNamed = false;
+		function nameMarks() {
+			if (isNamed) {
+				return;
+			}
+			isNamed = true;
+			if (useHeadingTargets) {
+				var words = {};
+				getOutline().entries.forEach(function (entry) {
+					words[entry.name] = entry.words;
+				});
+				controls.forEach(function (control) {
+					var name = control.getAttribute("data-label").replace(/\s+/g, " ").trim();
+					if (words[name]) {
+						control.setAttribute("data-time", minutesLabel(words[name]));
+					}
+				});
+				return;
+			}
+			var paragraphs = Array.prototype.slice.call(body.querySelectorAll("p"));
+			var tops = paragraphs.map(function (paragraph) {
+				return paragraph.getBoundingClientRect().top + pageTop();
+			});
+			controls.forEach(function (control, index) {
+				if (index === 0) {
+					return;
+				}
+				var line = cachedTargetTops[index] + (index === controls.length - 1 ? 0 : getMarkerOffset() * 0.5);
+				for (var at = 0; at < tops.length; at++) {
+					if (tops[at] >= line && countWords(paragraphs[at].textContent) >= 5) {
+						control.setAttribute("data-label", "\u201c" + paragraphs[at].textContent.replace(/\s+/g, " ").trim().slice(0, 60) + "\u2026\u201d");
+						return;
+					}
+				}
+			});
 		}
 
 		function cacheMarkerCenters() {
@@ -1347,6 +2405,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		}
 
 		function beginScrub(pointerId, clientY) {
+			nameMarks();
 			isScrubbing = true;
 			activePointerId = pointerId;
 			cacheMarkerCenters();
@@ -1379,7 +2438,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 
 		function getBehavior() {
 			if (reducedMotionQuery && reducedMotionQuery.matches) {
-				return "auto";
+				return "instant";
 			}
 			return "smooth";
 		}
@@ -1399,10 +2458,28 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			setActiveSection(activeIndex);
 		}
 
+		// After a jump, the open rail offers the way back.
+		var backControl = document.createElement("button");
+		var cameFrom = 0;
+		backControl.type = "button";
+		backControl.className = "readerTocBack";
+		backControl.hidden = true;
+		backControl.textContent = "Back to where you were";
+		backControl.addEventListener("pointerdown", function (event) {
+			event.stopPropagation();
+		});
+		backControl.addEventListener("click", function () {
+			backControl.hidden = true;
+			window.scrollTo({ top: cameFrom, left: 0, behavior: getBehavior() });
+		});
+		toc.appendChild(backControl);
+
 		function scrollToSection(section, sectionIndex) {
 			if (!section) {
 				return;
 			}
+			cameFrom = pageTop();
+			backControl.hidden = Math.abs(cameFrom - (cachedTargetTops[sectionIndex] || 0)) < window.innerHeight / 2;
 			var nextTop = cachedTargetTops[sectionIndex];
 			if (typeof nextTop !== "number") {
 				nextTop = getTargetScrollTop(section, getMarkerOffset(), getScrollMax());
@@ -1506,6 +2583,9 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			endScrub();
 		}
 
+		toc.addEventListener("mouseenter", nameMarks);
+		toc.addEventListener("focusin", nameMarks);
+
 		if (hasPointerEvents) {
 			toc.addEventListener("pointerdown", onPointerDown, { passive: false });
 			toc.addEventListener("pointermove", onPointerMove, { passive: false });
@@ -1532,6 +2612,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		function refreshLayout() {
 			cacheTargetOffsets();
 			cacheMarkerCenters();
+			drawLengths();
 			toc.hidden = root.scrollHeight < window.innerHeight * 2;
 			updateActiveFromScroll();
 		}
@@ -1552,6 +2633,8 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var stopObservingLayout = observeLayoutChanges(refreshLayout);
 
 		return function cleanupToc() {
+			toc.removeEventListener("mouseenter", nameMarks);
+			toc.removeEventListener("focusin", nameMarks);
 			if (hasPointerEvents) {
 				toc.removeEventListener("pointerdown", onPointerDown);
 				toc.removeEventListener("pointermove", onPointerMove);
@@ -1572,6 +2655,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			if (scrollFrame !== null) {
 				window.cancelAnimationFrame(scrollFrame);
 			}
+			backControl.remove();
 			resetToc();
 		};
 	}
@@ -1584,10 +2668,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		toc.classList.remove("is-heading-based");
 		toc.classList.remove("isScrubbing");
 		tocList.textContent = "";
-		if (tocContext) {
-			tocContext.textContent = "";
-			tocContext.style.top = "";
-		}
 	}
 
 	// Footnotes open in the text. A tap on the number puts the note on its own
@@ -1940,6 +3020,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 	safely(enableFootnoteNotes);
 	observeCompactRail();
 	syncTocMode();
+	safely(enableMap);
 })();
 (function () {
 	// Update line. In the two weeks after a Calm release, a long article can
