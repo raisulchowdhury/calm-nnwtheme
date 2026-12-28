@@ -15,9 +15,9 @@ function mkPage(o={}){
  const s={scheme:o.colorScheme||"light",motion:o.reducedMotion||"reduce",touch:!!o.hasTouch,screenW:(o.screen||o.viewport||{width:1920}).width,w:(o.viewport||{width:1280}).width,h:(o.viewport||{height:720}).height};
  let f,last="",inits=[]; const box=document.getElementById("stage");
  const frame=()=>{if(f)f.remove();f=document.createElement("iframe");f.style.cssText="position:absolute;left:0;top:0;border:0;background:#fff;width:"+s.w+"px;height:"+s.h+"px";box.append(f)};
- const write=async h=>{last=h;frame();const w=f.contentWindow;const d=w.document;const done=new Promise(r=>w.addEventListener("load",r,{once:true}));d.open();
+ const write=async h=>{last=h;frame();const w=f.contentWindow;const d=w.document;d.open();let ok;const done=new Promise(r=>ok=r);f.addEventListener("load",ok,{once:true});
   for(const i of inits)w.eval("("+i[0]+")("+JSON.stringify(i[1]===undefined?null:i[1])+")");
-  d.write(media(h,s));d.close();await Promise.race([done,sleep(2500)]);await d.fonts.ready;await new Promise(r=>w.requestAnimationFrame(()=>r()));};
+  d.write(media(h,s));d.close();await Promise.race([done,sleep(1500)]);await d.fonts.ready;await new Promise(r=>w.requestAnimationFrame(()=>r()));};
  const ev=async(fn,arg,el)=>{const w=f.contentWindow;const g=w.eval("("+String(fn)+")");const plain=arg===undefined?undefined:w.JSON.parse(JSON.stringify(arg));const v=await(el!==undefined?g(el,plain):g(plain));return v===undefined?undefined:JSON.parse(JSON.stringify(v))};
  const loc=(find,sel)=>{const L={find,sel,
   async one(t=2000){const e=performance.now()+t;for(;;){const x=find()[0];if(x)return x;if(performance.now()>e)throw Error("no element "+sel);await sleep(20)}},
