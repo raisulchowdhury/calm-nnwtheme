@@ -13,12 +13,12 @@ for (const path of ["Calm.nnwtheme/template.html", "preview/index.html"]) {
 	assert.ok(script.includes('control.setAttribute("data-label", text);'), `${path} should give every mark its name`);
 }
 
-const names = stylesheet.match(/@media \(min-width: 1080px\) and \(hover: hover\) and \(pointer: fine\) \{\n\t\.readerToc,[\s\S]*?\n\}\n/)?.[0];
-assert.ok(names, "names should need a wide layout and a precise pointer");
-assert.ok(names.includes("content: attr(data-label);"), "names should come from the marks");
-assert.ok(names.includes("50vw - var(--reader-half-measure) - 3.75rem"), "names should truncate inside the outer margin");
-assert.ok(names.includes(".readerToc:is(:hover, :focus-within, .isScrubbing) button::after"), "pointer, keyboard and dragging should all show the names");
-assert.doesNotMatch(names, /(?:background|border|box-shadow)\s*:/, "names should stay plain text");
+const pointer = stylesheet.match(/@media \(hover: hover\) and \(pointer: fine\) \{\n\t\.readerToc,[\s\S]*?\n\}\n/)?.[0];
+assert.ok(pointer, "names in the margin should need a precise pointer");
+assert.ok(pointer.includes("max-width: min(19rem, var(--calm-room, 12rem));"), "names should stay inside the margin that was measured");
+assert.ok(pointer.includes(".readerToc:is(:hover, :focus-within, .isScrubbing) .readerTocName"), "pointer, keyboard and dragging should all show the names");
+assert.doesNotMatch(pointer, /(?:background|border|box-shadow)\s*:/, "names in the margin should stay plain text");
+assert.match(stylesheet, /\.readerToc\.isNarrow ol::before \{[^}]*background: var\(--reader-popover-bg\)/, "names over the text should have a panel behind them");
 
 const preview = readFileSync("preview/index.html", "utf8");
 assert.ok(

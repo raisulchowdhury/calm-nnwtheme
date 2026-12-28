@@ -259,9 +259,9 @@ function runScript(path, headingCount, options = {}) {
 		createFixture(headingCount, options);
 	vm.runInNewContext(extractInlineScript(path), { document, window, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 } });
 	const controls = tocList.querySelectorAll("button");
-	const labels = controls.map((button) => button.textContent);
+	const labels = controls.map((button) => button.getAttribute("data-label"));
 	const currentLocations = controls.map((button) => button.getAttribute("aria-current"));
-	const current = () => controls.find((button) => button.getAttribute("aria-current"))?.textContent || "";
+	const current = () => controls.find((button) => button.getAttribute("aria-current"))?.getAttribute("data-label") || "";
 	const initialSection = current();
 	const names = controls.map((button) => button.getAttribute("data-label"));
 	const lengths = controls.map((button) => button.parentElement.style["--calm-length"]);

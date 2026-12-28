@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- On the Mac, the column follows NetNewsWire's text size, so a line holds
+  about 75 letters at every size. Large keeps the old 665px. iPhone and iPad
+  are unchanged.
+- The reading map stays beside the text when the pane is narrower than the
+  column.
+- At the two largest Mac text sizes, a section name beside the reading map wraps
+  when there is little room, so it isn't cut.
+- Straight quotes and apostrophes in a title are curled. Feet and inches,
+  code, and marks that could mean two things stay as they came.
+- Poems (WordPress's verse block and others) read as article text with their
+  line breaks, not as code.
+- A heading that repeats the title at the very start of an article is hidden.
+- When the line under the title wraps, the new line no longer starts with a dot.
+
 ## 1.5.2 - 2026-12-28
 
 - On iPad, article text is larger: 20px at the default system text size,

@@ -549,6 +549,215 @@
 		}
 	}
 
+	// One spelling for comparing a heading with the title: case, spaces, and the
+	// typewriter and curly forms of quotes, dashes and dots don't matter.
+	function headingKey(text) {
+		return (text || "")
+			.replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
+			.replace(/[\u2018\u2019]/g, "'")
+			.replace(/[\u201c\u201d]/g, "\"")
+			.replace(/[\u2010-\u2015]/g, "-")
+			.replace(/\u2026/g, "...")
+			.replace(/\s+/g, " ")
+			.trim()
+			.toLowerCase();
+	}
+
+	// Some articles open with their own title (Medium, many blogs, and most pages
+	// in Reader View), so it shows twice. Hide the second one only when it is a
+	// heading, the very first thing in the article, and says exactly the same. A
+	// heading that holds a picture, a link to somewhere else, or the place a link
+	// in the article points to stays.
+	function hideRepeatedTitle() {
+		var key = title ? headingKey(title.textContent) : "";
+		if (!body || !key || isPlaceholderValue(key)) {
+			return;
+		}
+		var media = "img, picture, video, audio, iframe, object, embed, svg, canvas, hr, input, button";
+		var node = body.firstChild;
+		while (node) {
+			if (node.nodeType === 3 ? !headingKey(node.data) : node.nodeType !== 1) {
+				node = node.nextSibling;
+				continue;
+			}
+			if (node.nodeType === 3) {
+				return;
+			}
+			if (/^H[1-6]$/.test(node.tagName)) {
+				break;
+			}
+			if (/^(BR|SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(node.tagName)) {
+				node = node.nextSibling;
+			} else if (/^(DIV|ARTICLE|SECTION|HEADER|MAIN)$/.test(node.tagName) && node.firstChild) {
+				node = node.firstChild;
+			} else if (!headingKey(node.textContent) && !node.matches(media) && !node.querySelector(media)) {
+				node = node.nextSibling;
+			} else {
+				return;
+			}
+		}
+		if (!node || headingKey(node.textContent) !== key || node.querySelector(media)) {
+			return;
+		}
+		var own = title.querySelector("a");
+		var address = function (link) {
+			return link.href.replace(/[?#].*$/, "").replace(/\/$/, "");
+		};
+		var leadsAway = Array.prototype.some.call(node.querySelectorAll("a[href]"), function (link) {
+			return link.getAttribute("href").charAt(0) !== "#" && (!own || address(link) !== address(own));
+		});
+		var target = node.id && Array.prototype.some.call(body.querySelectorAll("a[href*='#']"), function (link) {
+			return !node.contains(link) && link.getAttribute("href").split("#")[1] === node.id;
+		});
+		if (!leadsAway && !target) {
+			node.setAttribute("data-calm-repeat", "");
+		}
+	}
+
+	// Curly quotes and apostrophes for a title typed with straight ones. Each mark
+	// changes only when it can mean one thing. Feet and inches (5'10", 12"), code,
+	// a quote whose other half is missing, and an opening mark that could also be
+	// an apostrophe stay as they came. Quote marks in pairs change in English
+	// articles only, since other languages use other marks; an apostrophe between
+	// two letters is the same in all of them.
+	function curlQuotes(text, isEnglish) {
+		var letter = /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/;
+		var before = /[\s(\[{\/"'\u201c\u2018\u2010-\u2015-]/;
+		var after = /[\s.,;:!?)\]}\/"'\u2026\u201d\u2019\u2010-\u2015-]/;
+		if (/[`\\<>{}=]|\$\(|\w\(["')]|\[["']|["']\]|(?:^|\s)--?[a-z]/i.test(text)) {
+			return text;
+		}
+		var marks = text.split("");
+		var otherMarks = /[\u00ab\u00bb\u2039\u203a\u201a\u201e\u300a-\u300f]/.test(text);
+		var kept = {};
+		// The okina in Hawaiian names is a letter, not an apostrophe.
+		text.replace(/(?:hawai'i|o'ahu|kaua'i|moloka'i|lana'i|ni'ihau|kaho'olawe)(?![a-z])/gi, function (word, at) {
+			kept[at + word.indexOf("'")] = true;
+		});
+		// Rock 'n' roll.
+		text.replace(/(^|\s)'n'(?=\s)/gi, function (word, space, at) {
+			marks[at + space.length] = marks[at + space.length + 2] = "\u2019";
+			kept[at + space.length] = kept[at + space.length + 2] = true;
+		});
+
+		var doubles = [];
+		var singles = [];
+		var unclear = /[\u201c\u201d]/.test(text);
+		for (var i = 0; i < text.length; i++) {
+			var mark = text.charAt(i);
+			if ((mark !== "'" && mark !== "\"") || kept[i]) {
+				continue;
+			}
+			var left = text.charAt(i - 1);
+			var right = text.charAt(i + 1);
+			var opens = (!left || before.test(left)) && right && !/\s/.test(right);
+			var closes = (letter.test(left) || /[\d.,!?%)\]"'\u2026\u201d\u2019]/.test(left)) && (!right || after.test(right));
+			var kind = /\d/.test(left) ? (closes ? "digit" : "") : opens && closes ? "either" : opens ? "open" : closes ? "close" : "";
+			if (mark === "\"") {
+				if (kind === "either" || (!kind && !/\d/.test(left))) {
+					unclear = true;
+				} else if (kind) {
+					doubles.push({ at: i, kind: kind });
+				}
+			} else if (letter.test(left) && letter.test(right)) {
+				marks[i] = "\u2019";
+			} else if (/\d/.test(left) && /^s(?![A-Za-z])/.test(text.slice(i + 1))) {
+				marks[i] = "\u2019";
+			} else if (kind) {
+				singles.push({ at: i, kind: kind });
+			}
+		}
+
+		// Double quotes must pair up from first to last. A mark after a digit is an
+		// inch mark or the end of a quote ("Blade Runner 2049"): read it whichever
+		// way pairs everything up, and if both or neither do, leave them all.
+		function pairs(list) {
+			return list.length > 0 && list.length % 2 === 0 && list.every(function (item, index) {
+				return index % 2 ? item.kind !== "open" : item.kind === "open";
+			});
+		}
+		var clear = doubles.filter(function (item) { return item.kind !== "digit"; });
+		var chosen = clear.length === doubles.length ? (pairs(clear) ? clear : null) :
+			pairs(doubles) !== pairs(clear) ? (pairs(doubles) ? doubles : clear) : null;
+		if (chosen && !unclear && !otherMarks && isEnglish()) {
+			chosen.forEach(function (item) {
+				marks[item.at] = item.kind === "open" ? "\u201c" : "\u201d";
+			});
+		}
+
+		// Single quotes, one stretch at a time: from one opening mark to the next.
+		// A mark after a letter is the same curl whether it ends a quote or stands
+		// for a dropped letter. An opening mark is a quote only when something
+		// closes it, and a dropped letter ('27, 'tis) only when nothing does.
+		var dropped = /^(?:\d\ds?|tis|twas|til|em|cause|bout|round|tween|neath)(?![A-Za-z0-9])/i;
+		var stretches = [{ open: null, ends: [], digits: [] }];
+		singles.forEach(function (item) {
+			if (item.kind === "open" || item.kind === "either") {
+				stretches.push({ open: item, ends: [], digits: [] });
+			} else {
+				stretches[stretches.length - 1][item.kind === "digit" ? "digits" : "ends"].push(item);
+			}
+		});
+		stretches.forEach(function (stretch) {
+			var ends = stretch.ends;
+			if (stretch.open) {
+				var short = dropped.test(text.slice(stretch.open.at + 1));
+				if (!ends.length && stretch.digits.length === 1) {
+					ends = stretch.digits;
+				}
+				if (stretch.open.kind === "either" || otherMarks || short === ends.length > 0 || (!short && !isEnglish())) {
+					return;
+				}
+				marks[stretch.open.at] = short ? "\u2019" : "\u2018";
+			}
+			ends.forEach(function (item) {
+				marks[item.at] = "\u2019";
+			});
+		});
+		return marks.join("");
+	}
+
+	function curlTitleQuotes() {
+		if (!title || !/['"]/.test(title.textContent)) {
+			return;
+		}
+		// The title can hold markup (<em>, <code>), so work on its text nodes. A
+		// title with code in it stays as it came.
+		if (title.querySelector("code, kbd, samp, pre, tt")) {
+			return;
+		}
+		var nodes = [];
+		var walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			nodes.push(walker.currentNode);
+		}
+		var text = nodes.map(function (node) { return node.data; }).join("");
+		var english = null;
+		var curled = curlQuotes(text, function () {
+			if (english === null) {
+				var sample = " " + (text + " " + (body ? body.textContent : "").slice(0, 1500)).toLowerCase().replace(/[^a-z\u00df-\u024f]+/g, "  ") + " ";
+				var count = function (words) { return (sample.match(words) || []).length; };
+				var ours = count(/ (?:the|and|that|with|this|from|are|you|your|how|why|what|has|have|to|of|is) /g);
+				var others = count(/ (?:der|das|und|nicht|ist|mit|ein|eine|von|les|des|une|est|dans|pour|qui|el|los|las|que|una|por|il|che|di|della|het|een|van|niet|dat|och|att|det|som|\u00e4r|og|er|n\u00e3o|uma|para|w|na|si\u0119|nie|jest|ve|bir) /g);
+				english = ours > others;
+			}
+			return english;
+		});
+		var at = 0;
+		nodes.forEach(function (node) {
+			var part = curled.slice(at, at + node.data.length);
+			at += node.data.length;
+			if (part !== node.data) {
+				node.data = part;
+			}
+		});
+	}
+
+	// A poem comes in a <pre> only so its line breaks hold: WordPress's verse
+	// block, Asciidoctor's, and a <pre> the writer marked as a poem. The class has
+	// to stand alone ("language-verse" is a programming language).
+	var poem = "pre:is(.wp-block-verse, [data-sanitized-class~='wp-block-verse'], .verseblock > pre), pre:is(.verse, .poem, .poetry):not(:has(code))";
+
 	// NetNewsWire leaves the page's language unset, so Chinese, Japanese,
 	// Korean, Arabic, and Hebrew articles get Latin line breaking and whatever
 	// font the system picks. When most of the opening text is one of those
@@ -800,6 +1009,10 @@
 		// Only when the picture opens the body, before any real text.
 		var range = document.createRange();
 		range.setStart(body, 0);
+		var repeat = body.querySelector("[data-calm-repeat]");
+		if (repeat) {
+			range.setStartAfter(repeat);
+		}
 		range.setEndBefore(first);
 		if (range.toString().trim().length > 40) {
 			return;
@@ -952,7 +1165,7 @@
 		// block.
 		var blocks = [];
 		Array.prototype.forEach.call(body.querySelectorAll("pre"), function (pre) {
-			if (pre.closest("table")) {
+			if (pre.closest("table") || pre.matches(poem)) {
 				return;
 			}
 			var text = (pre.textContent || "").replace(/\n$/, "");
@@ -1059,6 +1272,9 @@
 	// list, so they always agree. One heading level is used, plus the next one
 	// when the first has too few to be useful.
 	var sectionHeadings = null;
+
+	// Where you were before a jump, from the rail or from the outline.
+	var placeBefore = null;
 	function findSectionHeadings() {
 		if (sectionHeadings) {
 			return sectionHeadings;
@@ -1067,11 +1283,11 @@
 		var clean = function (text) {
 			return text.replace(/\s+/g, " ").trim();
 		};
-		var titleKey = title ? clean(title.textContent).toLowerCase() : "";
+		var titleKey = title ? headingKey(title.textContent) : "";
 		var seen = {};
 		var found = Array.prototype.filter.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"), function (heading) {
 			var text = clean(heading.textContent);
-			var key = text.toLowerCase();
+			var key = headingKey(text);
 			// A Ghost toggle card's heading is a question in an FAQ, not a section.
 			if (!key || key === titleKey || text.length > 100 || noisy.test(text) || seen[key] || (heading.closest && heading.closest(".kg-toggle-card"))) {
 				return false;
@@ -1167,12 +1383,6 @@
 		return outline;
 	}
 
-	// Only a length worth knowing before you go there. A section of about a
-	// minute goes without, so the list isn't a column of "1 min".
-	function lengthLabel(words) {
-		return words >= 338 ? minutesLabel(words) : "";
-	}
-
 	function minutesLabel(words) {
 		var minutes = Math.round(words / 225);
 		return minutes < 1 ? "<1 min" : minutes + " min";
@@ -1186,67 +1396,6 @@
 
 	function hasOutline() {
 		return Boolean(mayHaveOutline() && getOutline().entries.length >= 3);
-	}
-
-	// Where each entry starts on the page. One batch of layout reads.
-	function readTops(entries) {
-		var scroll = pageTop();
-		return entries.map(function (entry) {
-			return entry.element ? entry.element.getBoundingClientRect().top + scroll : 0;
-		});
-	}
-
-	function lastAtOrAbove(tops, line) {
-		var found = 0;
-		for (var index = 1; index < tops.length && tops[index] <= line; index++) {
-			found = index;
-		}
-		return found;
-	}
-
-	// Rows shared by the outline and the thumb list.
-	function buildRows(list, entries, choose) {
-		return entries.map(function (entry, index) {
-			var item = document.createElement("li");
-			var row = document.createElement("button");
-			var name = document.createElement("span");
-			var time = document.createElement("span");
-			row.type = "button";
-			row.className = "calmRow";
-			if (entry.depth) {
-				item.className = "isNested";
-			}
-			name.className = "calmRowName";
-			name.textContent = entry.name;
-			time.className = "calmRowTime";
-			row.appendChild(name);
-			row.appendChild(time);
-			row.addEventListener("click", function () {
-				choose(index);
-			});
-			item.appendChild(row);
-			list.appendChild(item);
-			return { item: item, row: row, name: name, time: time };
-		});
-	}
-
-	// Marks your place: what you've passed, where you are and what's left there.
-	function markRows(rows, entries, tops, line) {
-		var here = lastAtOrAbove(tops, line);
-		var end = here + 1 < tops.length ? tops[here + 1] : document.documentElement.scrollHeight;
-		var share = Math.min(1, Math.max(0, (line - tops[here]) / Math.max(1, end - tops[here])));
-		rows.forEach(function (parts, index) {
-			parts.item.classList.toggle("isPassed", index < here);
-			parts.item.classList.toggle("isHere", index === here);
-			if (index === here) {
-				parts.row.setAttribute("aria-current", "location");
-				parts.time.textContent = share > 0.05 ? minutesLabel(entries[index].words * (1 - share)) + " left" : lengthLabel(entries[index].words);
-			} else {
-				parts.row.removeAttribute("aria-current");
-				parts.time.textContent = lengthLabel(entries[index].words);
-			}
-		});
-		return here;
 	}
 
 	// The reading time becomes the visible way in, with the rail's own dashes
@@ -1272,221 +1421,850 @@
 		});
 	}
 
-	// Fold. Pinch in and the article folds to its outline; tap a row, or spread
-	// your fingers over it, and it opens there. The rows start where the real
-	// headings are and travel to their place in the list, so it reads as one
-	// page seen from further away.
+	// Fold. Pinch in and the article closes up; spread your fingers, or tap, and
+	// it opens where you chose. Nothing new flies in: every line of text becomes
+	// a thin line where it stood, a section's lines gather into one dash, and the
+	// dash is the same mark the rail shows in the margin on a Mac or iPad. The
+	// headings never leave the page. They stay in order, with their text between
+	// them, all the way down.
 	//
 	//   progress 0      reading; nothing is in the page's way
-	//   0.00 to 0.30    the text fades and the headings stay, at their own size
-	//   0.30 to 1.00    the headings close up and settle at the list's size
-	//   0.70 to 1.00    lengths and the buttons
+	//   0.00 to 0.20    the page steps back a little and its words become lines
+	//   0.15 to 1.00    each section closes up around the point you pinched
+	//   0.75 to 1.00    the time left and the buttons
 	//   progress 1      the outline
 	//
 	// Fingers drive the progress directly. A spring takes over when they lift,
-	// from wherever they left it. The article itself is never moved, hidden or
-	// laid out again, so opening costs the same in a long article and
-	// NetNewsWire still saves the right place.
+	// from wherever they left it. The article is measured once and then only
+	// scaled and faded, never laid out again, so a long article folds as easily
+	// as a short one and NetNewsWire still saves the right place.
 	//
 	// The touch listeners are passive: they watch and can't block scrolling,
 	// zooming, selecting or the swipe between articles. Spreading fingers on the
 	// article still zooms it. Pinching in at normal size did nothing before.
 	function enableFold() {
-		var FOLD_FROM = 0.92;   // finger distance, as a share of where it began
-		var FOLD_TO = 0.5;
-		var OPEN_FROM = 1.08;
-		var OPEN_TO = 1.9;
-		var SPRING = 19;        // stiffness: settles in about 300 ms
+		var CLOSE_FROM = 0.96;  // finger distance, as a share of where it began
+		var CLOSE_TO = 0.5;
+		var OPEN_FROM = 1.05;
+		var OPEN_TO = 1.85;
+		var SPRING = 17;        // stiffness: settles in about 330 ms
+		var SMALL = 0.8;        // headings end at this share of their page size
+		var WORDS = 0.2;        // progress at which the words have become lines
+		var CLOSE = 0.15;       // progress at which the sections start to close
+		var BLOCKS = "p, li, dt, dd, pre, blockquote, figure, img, video, iframe, table, h1, h2, h3, h4, h5, h6";
+		var WHOLE = "figure, table, pre";
+
 		var layer = null;
-		var paper, list, foot, backButton, rows, entries;
-		var tops = [];
-		var rest = [];
-		var sizes = [];
-		var indents = [];
+		var canvas, pen, inner, list, foot, backButton;
+		var lists = {};
+		var kind = "";
+		var items = [];
+		var pageParts = [];
+		var stale = true;
+		var measuredAt = 0;
+		var column = { left: 0, width: 0, line: 27 };
+		var ink = "#000";
+		var viewWidth = 0;
+		var viewHeight = 0;
+		var restTop = 0;
+		var restRoom = 0;
+
 		var progress = 0;
 		var speed = 0;
 		var frame = null;
 		var goal = 0;
-		var focusY = 0;
-		var focusRest = 0;
-		var split = 0;
+		var anchor = null;
 		var pinch = null;
 		var origin = 0;
-		var cameFrom = null;
 		var opener = null;
 		var settled = null;
+		var shown = [0, -1];
+		var pick = null;
 
 		function clamp(value) {
 			return Math.min(1, Math.max(0, value));
 		}
 
+		function mix(from, to, share) {
+			return from + (to - from) * share;
+		}
+
+		function smooth(value) {
+			value = clamp(value);
+			return value * value * (3 - 2 * value);
+		}
+
+		function isPage() {
+			return kind === "page";
+		}
+
+		// ---- The layer, and one list per kind of map.
+
 		function build() {
-			if (layer) {
+			if (!layer) {
+				layer = document.createElement("div");
+				layer.className = "calmFold";
+				layer.hidden = true;
+				layer.setAttribute("role", "dialog");
+				layer.setAttribute("aria-modal", "true");
+				layer.setAttribute("aria-label", "Article outline");
+				layer.setAttribute("tabindex", "-1");
+				canvas = document.createElement("canvas");
+				canvas.setAttribute("aria-hidden", "true");
+				pen = canvas.getContext("2d");
+				inner = document.createElement("div");
+				inner.className = "calmFoldInner";
+				foot = document.createElement("div");
+				foot.className = "calmFoldFoot";
+				backButton = document.createElement("button");
+				backButton.type = "button";
+				backButton.textContent = "Back to where you were";
+				backButton.addEventListener("click", function () {
+					var top = placeBefore;
+					placeBefore = null;
+					openAt(top, null);
+				});
+				var closeButton = document.createElement("button");
+				closeButton.type = "button";
+				closeButton.textContent = "Close";
+				closeButton.addEventListener("click", function () {
+					openAt(origin, null);
+				});
+				foot.appendChild(closeButton);
+				foot.appendChild(backButton);
+				inner.appendChild(foot);
+				layer.appendChild(canvas);
+				layer.appendChild(inner);
+				layer.addEventListener("click", function (event) {
+					if (!event.target.closest("button")) {
+						openAt(origin, null);
+					}
+				});
+				document.addEventListener("keydown", function (event) {
+					if (event.key === "Escape" && !layer.hidden) {
+						event.preventDefault();
+						openAt(origin, null);
+					}
+				});
+				layer.addEventListener("wheel", function (event) {
+					if (layer.scrollHeight <= layer.clientHeight) {
+						event.preventDefault();
+					}
+				}, { passive: false });
+				listenForPicks();
+				document.body.appendChild(layer);
+				window.addEventListener("resize", onResize);
+				if ("ResizeObserver" in window) {
+					new window.ResizeObserver(function () { stale = true; }).observe(body);
+				}
+			}
+			if (kind === foldKind() && list) {
 				return;
 			}
-			entries = getOutline().entries;
-			layer = document.createElement("div");
-			layer.className = "calmFold" + (getOutline().byHeading ? "" : " isOpeningWords");
-			layer.hidden = true;
-			layer.setAttribute("role", "dialog");
-			layer.setAttribute("aria-modal", "true");
-			layer.setAttribute("aria-label", "Article outline");
-			layer.setAttribute("tabindex", "-1");
-			paper = document.createElement("div");
-			paper.className = "calmFoldPaper";
-			var inner = document.createElement("div");
-			inner.className = "calmFoldInner";
-			list = document.createElement("ol");
-			foot = document.createElement("div");
-			foot.className = "calmFoldFoot";
-			backButton = document.createElement("button");
-			backButton.type = "button";
-			backButton.textContent = "Back to where you were";
-			backButton.addEventListener("click", function () {
-				var top = cameFrom;
-				cameFrom = null;
-				openAt(top, null);
-			});
-			var closeButton = document.createElement("button");
-			closeButton.type = "button";
-			closeButton.textContent = "Close";
-			closeButton.addEventListener("click", function () {
-				openAt(origin, null);
-			});
-			foot.appendChild(closeButton);
-			foot.appendChild(backButton);
-			rows = buildRows(list, entries, function (index) {
-				cameFrom = origin;
-				openAt(targetFor(index), index);
-			});
-			inner.appendChild(list);
-			inner.appendChild(foot);
-			layer.appendChild(paper);
-			layer.appendChild(inner);
-			layer.addEventListener("click", function (event) {
-				if (!event.target.closest("button")) {
-					openAt(origin, null);
-				}
-			});
-			document.addEventListener("keydown", function (event) {
-				if (event.key === "Escape" && !layer.hidden) {
-					event.preventDefault();
-					openAt(origin, null);
-				}
-			});
-			layer.addEventListener("wheel", function (event) {
-				if (layer.scrollHeight <= layer.clientHeight) {
-					event.preventDefault();
-				}
-			}, { passive: false });
-			document.body.appendChild(layer);
+			kind = foldKind();
+			if (list) {
+				list.remove();
+			}
+			if (!lists[kind]) {
+				lists[kind] = makeList();
+			}
+			list = lists[kind].list;
+			items = lists[kind].items;
+			stale = true;
+			layer.classList.toggle("isPage", isPage());
+			inner.insertBefore(list, foot);
 		}
+
+		function onResize() {
+			stale = true;
+			if (!layer.hidden && progress === 1) {
+				prepare(null);
+				finish();
+			}
+		}
+
+		function makeList() {
+			var made = [];
+			var ol = document.createElement("ol");
+			var outline = getOutline();
+			outline.entries.forEach(function (entry, index) {
+				made.push({ entry: entry, index: index, source: entry.element || title, isHeading: index === 0 || outline.byHeading });
+			});
+			if (kind === "lines") {
+				made = withParagraphs(made, outline);
+			}
+			made.forEach(function (item, at) {
+				var li = document.createElement("li");
+				var row = document.createElement("button");
+				var name = document.createElement("span");
+				item.at = at;
+				li.className = item.isHeading ? "isHeading" : "isText";
+				row.type = "button";
+				row.className = "calmRow";
+				name.className = "calmRowName";
+				name.textContent = item.name || item.entry.name;
+				if (item.entry) {
+					item.dash = document.createElement("i");
+					item.dash.className = "calmDash";
+					item.time = document.createElement("span");
+					item.time.className = "calmRowTime";
+					row.appendChild(item.dash);
+					if (item.isHeading && !isPage()) {
+						name.appendChild(item.time);
+					}
+				}
+				row.appendChild(name);
+				if (item.entry && !item.time.parentNode) {
+					row.appendChild(item.time);
+				}
+				row.addEventListener("click", function (event) {
+					// The whole-page map is touched by place, not by row; this is
+					// VoiceOver and the keyboard.
+					if (isPage() && event.detail) {
+						return;
+					}
+					placeBefore = origin;
+					openAt(targetFor(at), at);
+				});
+				li.appendChild(row);
+				ol.appendChild(li);
+				item.li = li;
+				item.row = row;
+				item.label = name;
+			});
+			return { list: ol, items: made };
+		}
+
+		// Every paragraph, by its first line.
+		function withParagraphs(headings, outline) {
+			var next = 1;
+			var made = [headings[0]];
+			Array.prototype.forEach.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6, p, li"), function (element) {
+				if (outline.byHeading && next < headings.length && element === headings[next].source) {
+					made.push(headings[next++]);
+				} else if (/^(P|LI)$/.test(element.tagName) && !element.querySelector("p, li") && !element.closest("figure, table, aside, .footnotes, .calmNote")) {
+					var text = element.textContent.replace(/\s+/g, " ").trim();
+					if (countWords(text) >= 4) {
+						made.push({ source: element, name: text.slice(0, 160), isHeading: false });
+					}
+				}
+			});
+			return made;
+		}
+
+		// ---- Measuring. Once when two fingers land, and once more where the
+		// article opens. Everything is kept in page coordinates.
+
+		function measure() {
+			var scroll = pageTop();
+			if (!stale && Math.abs(scroll - measuredAt) < 1) {
+				return;
+			}
+			stale = false;
+			measuredAt = scroll;
+			var firstText = body.querySelector("p") || body;
+			var box = body.getBoundingClientRect();
+			var lineHeight = parseFloat(getComputedStyle(firstText).lineHeight) || 27;
+			column = { left: box.left, width: box.width, line: lineHeight };
+			ink = getComputedStyle(layer).color;
+			var looks = {};
+			items.forEach(function (item) {
+				var rect = item.source.getBoundingClientRect();
+				var look = looks[item.source.tagName + item.isHeading];
+				if (!look) {
+					var from = getComputedStyle(item.source);
+					look = looks[item.source.tagName + item.isHeading] = {
+						size: parseFloat(from.fontSize),
+						line: parseFloat(from.lineHeight) / parseFloat(from.fontSize) || 1.2,
+						spacing: (parseFloat(from.letterSpacing) || 0) / parseFloat(from.fontSize),
+						family: from.fontFamily,
+						weight: from.fontWeight,
+						style: from.fontStyle,
+						caps: from.textTransform,
+						wrap: from.textWrap || from.webkitTextWrap || ""
+					};
+				}
+				item.look = look;
+				// At the largest text sizes a list needs to shrink more to be one.
+				item.small = Math.min(isPage() ? 0.68 : item.isHeading ? SMALL : 0.92, (isPage() ? 22 : 34) / look.size);
+				item.top = rect.top + scroll;
+				item.left = rect.left;
+				item.width = rect.width;
+				// Opening words stand for their paragraph, so only its first line
+				// is the name; the rest is text like any other.
+				item.head = item.isHeading ? rect.height : look.size * look.line;
+			});
+			var end = box.bottom + scroll;
+			items.forEach(function (item, at) {
+				item.room = Math.max(1, (at + 1 < items.length ? items[at + 1].top : end) - item.top - item.head);
+				item.lineTops = [];
+				item.lineLefts = [];
+				item.lineWidths = [];
+				item.pictures = [];
+			});
+			measureText(scroll);
+			items.forEach(styleName);
+		}
+
+		// Where the lines of text are. The ones on screen are read exactly, so
+		// each thin line lies on its own line of words. The rest are worked out
+		// from their paragraph's height.
+		function measureText(scroll) {
+			var at = 0;
+			var top = scroll - 200;
+			var bottom = scroll + window.innerHeight + 200;
+			Array.prototype.forEach.call(body.querySelectorAll(BLOCKS), function (element, seed) {
+				var whole = element.closest(WHOLE);
+				if ((whole && whole !== element) || (!whole && element.querySelector(BLOCKS))) {
+					return;
+				}
+				var rect = element.getBoundingClientRect();
+				if (rect.height < 4 || rect.width < 4) {
+					return;
+				}
+				var y = rect.top + scroll;
+				while (at + 1 < items.length && items[at + 1].top <= y + 1) {
+					at++;
+				}
+				var item = items[at];
+				if (element === item.source && item.isHeading) {
+					return;
+				}
+				var start = item.top + item.head;
+				if (whole || /^(IMG|VIDEO|IFRAME)$/.test(element.tagName)) {
+					item.pictures.push({ from: (y - start) / item.room, to: (y + rect.height - start) / item.room, left: rect.left, width: rect.width });
+					return;
+				}
+				var lines = [];
+				if (y < bottom && y + rect.height > top) {
+					lines = readLines(element, scroll);
+				}
+				if (!lines.length) {
+					var count = Math.max(1, Math.round(rect.height / column.line));
+					for (var index = 0; index < count; index++) {
+						var share = index === count - 1 ? 0.25 + 0.65 * ((seed * 0.618) % 1) : 0.93 + 0.07 * (((seed + index) * 0.38) % 1);
+						lines.push({ y: y + (index + 0.5) * rect.height / count, left: rect.left, width: rect.width * share });
+					}
+				}
+				lines.forEach(function (line, index) {
+					if (element === item.source && index === 0) {
+						return;
+					}
+					item.lineTops.push((line.y - start) / item.room);
+					item.lineLefts.push(line.left);
+					item.lineWidths.push(line.width);
+				});
+			});
+		}
+
+		function readLines(element, scroll) {
+			var range = document.createRange();
+			range.selectNodeContents(element);
+			var lines = [];
+			Array.prototype.forEach.call(range.getClientRects(), function (rect) {
+				if (rect.width < 1 || rect.height < 4) {
+					return;
+				}
+				var y = rect.top + rect.height / 2 + scroll;
+				var last = lines[lines.length - 1];
+				if (last && Math.abs(last.y - y) < column.line * 0.5) {
+					var right = Math.max(last.left + last.width, rect.right);
+					last.left = Math.min(last.left, rect.left);
+					last.width = right - last.left;
+				} else {
+					lines.push({ y: y, left: rect.left, width: rect.width });
+				}
+			});
+			return lines;
+		}
+
+		// The name is the heading itself, smaller: same face, and a box smaller by
+		// the same share, so its lines break in the same places.
+		function styleName(item) {
+			var look = item.look;
+			var style = item.label.style;
+			var size = look.size * item.small;
+			style.fontFamily = look.family;
+			style.fontSize = size.toFixed(2) + "px";
+			style.fontWeight = look.weight;
+			style.fontStyle = look.style;
+			style.letterSpacing = look.spacing ? look.spacing.toFixed(4) + "em" : "";
+			style.lineHeight = String(look.line.toFixed(3));
+			style.textTransform = look.caps;
+			// Shrunk further than usual, at the largest text, it can use the whole line.
+			style.maxWidth = item.isHeading && !isPage() && item.small === SMALL ? Math.ceil(item.width * item.small + 1) + "px" : "";
+			style.textWrap = item.isHeading && !isPage() ? look.wrap : "";
+			item.row.style.setProperty("--calm-line", (size * look.line).toFixed(1) + "px");
+		}
+
+		// ---- Where everything ends up.
 
 		function markerOffset() {
 			return shouldDisableRail() ? 24 : Math.max(72, Math.min(128, window.innerHeight * 0.12));
 		}
 
-		function targetFor(index) {
-			var top = tops[index] <= 0 ? 0 : tops[index] - markerOffset();
+		function targetFor(at) {
+			var top = at === 0 ? 0 : items[at].top - markerOffset();
 			return Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, top));
 		}
 
-		// Reads the page once, then places the rows.
+		function markPlace() {
+			var line = readingLine();
+			var longest = 1;
+			var here = 0;
+			items.forEach(function (item, at) {
+				if (item.entry) {
+					item.whole = nextEntryTop(at) - item.top;
+					longest = Math.max(longest, item.whole);
+					if (item.top <= line) {
+						here = at;
+					}
+				}
+			});
+			items.forEach(function (item, at) {
+				if (!item.entry) {
+					item.state = at < here || item.top + item.head + item.room < line ? "Passed" : at > here && item.top > line ? "Ahead" : "Here";
+					item.li.classList.toggle("isPassed", item.state === "Passed");
+					return;
+				}
+				item.state = at < here ? "Passed" : at > here ? "Ahead" : "Here";
+				item.read = at < here ? 1 : at > here ? 0 : clamp((line - item.top) / item.whole);
+				item.length = 5 + 23 * item.whole / longest;
+				item.li.classList.toggle("isPassed", at < here);
+				item.li.classList.toggle("isHere", at === here);
+				item.row.style.setProperty("--calm-length", item.length.toFixed(1) + "px");
+				item.row.style.setProperty("--calm-read", (item.read * 100).toFixed(0) + "%");
+				if (at === here) {
+					item.row.setAttribute("aria-current", "location");
+					item.time.textContent = minutesLabel(item.entry.words * (1 - item.read)) + " left";
+				} else {
+					item.row.removeAttribute("aria-current");
+					item.time.textContent = "";
+				}
+				item.row.setAttribute("aria-label", item.entry.name + ", " + (at === here ? item.time.textContent + ", you are here" : minutesLabel(item.entry.words)));
+			});
+			return here;
+		}
+
+		// You're in the section at the top of the screen, as on the rail. At the
+		// very end you're in the last one, though it can't reach the top.
+		function readingLine() {
+			var most = document.documentElement.scrollHeight - window.innerHeight;
+			return origin >= most - 2 ? origin + window.innerHeight : origin + Math.max(markerOffset() + 2, window.innerHeight * 0.12);
+		}
+
+		function nextEntryTop(at) {
+			for (var next = at + 1; next < items.length; next++) {
+				if (items[next].entry) {
+					return items[next].top;
+				}
+			}
+			var last = items[items.length - 1];
+			return last.top + last.head + last.room;
+		}
+
+		// Reads the page once, then places the outline around the fingers.
 		function prepare(atY) {
 			build();
-			origin = pageTop();
-			tops = readTops(entries);
-			markRows(rows, entries, tops, origin + window.innerHeight * 0.4);
-			backButton.hidden = cameFrom === null || Math.abs(cameFrom - origin) < window.innerHeight / 2;
-			layer.hidden = false;
-			layer.style.touchAction = "";
-			var scrolls = layer.scrollHeight > layer.clientHeight + 1;
-			layer.classList.toggle("isLong", scrolls);
+			settleScreen();
+			clearPage();
 			clearRows();
-			if (scrolls) {
-				var here = list.querySelector(".isHere");
-				layer.scrollTop = here ? here.offsetTop + here.offsetHeight / 2 - layer.clientHeight / 2 : 0;
+			origin = pageTop();
+			layer.classList.remove("isResting");
+			layer.hidden = false;
+			measure();
+			var here = markPlace();
+			backButton.hidden = placeBefore === null || Math.abs(placeBefore - origin) < window.innerHeight / 2;
+			layer.scrollTop = 0;
+			if (isPage()) {
+				layPage();
 			} else {
-				layer.scrollTop = 0;
+				layList(here, atY);
 			}
 			readRest();
-			readSizes();
-			aim(atY, null);
+			readPage();
+			aim(atY === null ? viewHeight * 0.4 : atY);
 		}
 
-		function clearRows() {
-			rows.forEach(function (parts) {
-				parts.item.style.transform = "";
-				parts.name.style.transform = "";
+		function settleScreen() {
+			var ratio = Math.min(3, window.devicePixelRatio || 1);
+			viewWidth = window.innerWidth;
+			viewHeight = window.innerHeight;
+			if (canvas.width !== Math.round(viewWidth * ratio) || canvas.height !== Math.round(viewHeight * ratio)) {
+				canvas.width = Math.round(viewWidth * ratio);
+				canvas.height = Math.round(viewHeight * ratio);
+			}
+			pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+		}
+
+		// The section you're in stays near your fingers, as far as the list can
+		// move and still sit well on the screen.
+		function layList(here, atY) {
+			inner.style.paddingTop = "";
+			// The time left follows its heading, and drops below it when the
+			// heading already fills the line.
+			var time = items[here].time;
+			items[here].li.classList.remove("isTimeBelow");
+			items[here].li.classList.toggle("isTimeBelow", time.getBoundingClientRect().left + time.scrollWidth > layer.clientWidth - 14);
+			var least = parseFloat(getComputedStyle(inner).paddingTop) || 24;
+			var tall = list.offsetHeight + foot.offsetHeight;
+			var isLong = tall + least * 2 > viewHeight;
+			layer.classList.toggle("isLong", isLong);
+			var row = items[here].li;
+			var middle = row.offsetTop - list.offsetTop + row.offsetHeight / 2;
+			if (isLong) {
+				layer.scrollTop = row.offsetTop + row.offsetHeight / 2 - (atY === null ? viewHeight * 0.4 : atY);
+				return;
+			}
+			var centred = (viewHeight - tall) / 2;
+			var wanted = atY === null ? centred : centred + Math.max(-80, Math.min(80, atY - middle - centred));
+			inner.style.paddingTop = Math.max(least, Math.min(viewHeight - tall - least, wanted)) + "px";
+		}
+
+		// The whole article on one screen: every section keeps its share of the
+		// height, and names sit beside their sections, as many as fit.
+		function layPage() {
+			inner.style.paddingTop = "";
+			var least = parseFloat(getComputedStyle(inner).paddingTop) || 24;
+			layer.classList.remove("isLong");
+			restTop = least + 8;
+			restRoom = viewHeight - restTop - foot.offsetHeight - least - 8;
+			var whole = items.reduce(function (sum, item) { return sum + item.head + item.room; }, 0);
+			var shrink = Math.min(restRoom / whole, 0.16);
+			restTop += (restRoom - whole * shrink) / 2;
+			restRoom = whole * shrink;
+			var y = restTop;
+			items.forEach(function (item) {
+				item.restY = y;
+				item.restRoom = (item.head + item.room) * shrink;
+				item.nameY = y;
+				y += item.restRoom;
+			});
+			// Names need room to be read: the one you're in first, then in order.
+			var gap = 27;
+			var fits = Math.floor(restRoom / gap);
+			var step = Math.max(1, Math.ceil(items.length / Math.max(1, fits)));
+			var kept = items.filter(function (item, at) {
+				var keep = step === 1 || item.state === "Here" || (at % step === 0 && !nearHere(at, step));
+				item.li.classList.toggle("isUnnamed", !keep);
+				return keep;
+			});
+			// The time left goes under its name when the name needs the line.
+			kept.forEach(function (item) {
+				var name = item.label;
+				item.li.classList.remove("isTimeBelow");
+				item.needs = gap;
+				if (item.state === "Here" && name.scrollWidth > name.clientWidth) {
+					item.li.classList.add("isTimeBelow");
+					item.needs = gap + 17;
+				}
+			});
+			for (var down = 1; down < kept.length; down++) {
+				kept[down].nameY = Math.max(kept[down].nameY, kept[down - 1].nameY + kept[down - 1].needs);
+			}
+			var floor = restTop + restRoom + 6;
+			for (var up = kept.length - 1; up >= 0; up--) {
+				kept[up].nameY = Math.min(kept[up].nameY, floor - 14);
+				floor = kept[up].nameY - (up ? kept[up - 1].needs : gap) + 14;
+			}
+			items.forEach(function (item) {
+				item.li.style.top = item.nameY.toFixed(1) + "px";
 			});
 		}
 
-		// How much larger each heading is on the page than in the list.
-		function readSizes() {
-			sizes = rows.map(function (parts, index) {
-				var element = entries[index].element || title;
-				return element ? parseFloat(getComputedStyle(element).fontSize) / parseFloat(getComputedStyle(parts.row).fontSize) : 1;
-			});
-			var edge = (body.getBoundingClientRect() || {}).left || 0;
-			indents = rows.map(function (parts) {
-				return edge - parts.name.getBoundingClientRect().left;
-			});
+		function nearHere(at, step) {
+			for (var other = Math.max(0, at - step + 1); other < Math.min(items.length, at + step); other++) {
+				if (items[other].state === "Here") {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		function readRest() {
-			rest = rows.map(function (parts) {
-				var rect = parts.item.getBoundingClientRect();
-				return rect.top + rect.height / 2;
+			items.forEach(function (item) {
+				var rect = item.label.getBoundingClientRect();
+				item.restLeft = rect.left;
+				item.restHead = rect.height;
+				item.nameTop = rect.top;
+				if (!isPage()) {
+					item.restY = rect.top;
+				}
+				if (item.dash) {
+					var dash = item.dash.getBoundingClientRect();
+					item.dashLeft = dash.left;
+					item.dashY = dash.top + dash.height / 2;
+				}
+			});
+			if (!isPage()) {
+				items.forEach(function (item, at) {
+					item.restRoom = Math.max(1, at + 1 < items.length ? items[at + 1].restY - item.restY - item.restHead : 20);
+				});
+			}
+		}
+
+		// The parts of the page that step back: the title, the article and what
+		// follows it. The rail stays put and only fades.
+		function readPage() {
+			pageParts = [];
+			Array.prototype.forEach.call(document.body.children, function (element) {
+				if (element === layer || element.tagName === "SCRIPT" || element.hidden) {
+					return;
+				}
+				var rect = element.getBoundingClientRect();
+				pageParts.push({ element: element, left: rect.left, top: rect.top, moves: element !== toc && rect.height > 0 });
 			});
 		}
 
-		// The one point that doesn't move while everything folds towards it:
-		// between the fingers when folding, the chosen row when opening.
-		function aim(atY, index) {
-			if (index !== null) {
-				split = index;
-				focusY = tops[index] - pageTop() + 14;
-				focusRest = rest[index];
-				return;
-			}
-			var line = pageTop() + atY;
-			split = lastAtOrAbove(tops, line);
-			var last = split + 1 >= tops.length;
-			var end = last ? document.documentElement.scrollHeight : tops[split + 1];
-			var nextRest = last ? rest[split] + 44 : rest[split + 1];
-			focusY = atY;
-			focusRest = rest[split] + (nextRest - rest[split]) * clamp((line - tops[split]) / Math.max(1, end - tops[split]));
+		function clearPage() {
+			pageParts.forEach(function (part) {
+				part.element.style.transform = "";
+				part.element.style.transformOrigin = "";
+				part.element.style.opacity = "";
+				part.element.style.willChange = "";
+			});
+			pageParts = [];
 		}
+
+		function clearRows() {
+			items.forEach(function (item) {
+				item.label.style.transform = "";
+				item.label.style.opacity = "";
+				item.li.style.visibility = "";
+			});
+			shown = [0, items.length - 1];
+		}
+
+		// The one point that holds while everything closes towards it: under the
+		// fingers when folding, the place you chose when opening.
+		function aim(atY) {
+			var line = pageTop() + atY;
+			var at = 0;
+			for (var index = 1; index < items.length && items[index].top <= line; index++) {
+				at = index;
+			}
+			var item = items[at];
+			var inHead = line < item.top + item.head;
+			hold(at, inHead, clamp(inHead ? (line - item.top) / item.head : (line - item.top - item.head) / item.room));
+		}
+
+		function hold(at, inHead, share) {
+			var item = items[at];
+			var restHead = isPage() ? 0 : item.restHead;
+			anchor = {
+				at: at,
+				inHead: inHead,
+				share: share,
+				page: item.top - pageTop() + (inHead ? item.head * share : item.head + item.room * share),
+				rest: item.restY + (inHead ? restHead * share : restHead + item.restRoom * share)
+			};
+		}
+
+		// ---- One frame.
 
 		function render() {
 			var still = prefersStill();
-			var scroll = pageTop();
-			var late = clamp((progress - 0.7) / 0.3);
-			paper.style.opacity = clamp(progress / 0.3);
-			list.style.opacity = clamp((progress - 0.08) / 0.24);
-			list.style.setProperty("--calm-late", late);
-			foot.style.opacity = late;
-			if (still || progress >= 0.9995) {
-				clearRows();
+			var late = clamp((progress - 0.75) / 0.25);
+			inner.style.setProperty("--calm-late", late.toFixed(3));
+			if (still) {
+				pageParts.forEach(function (part) {
+					part.element.style.opacity = 1 - progress;
+				});
+				list.style.opacity = progress;
+				foot.style.opacity = progress;
+				if (isPage()) {
+					clearInk();
+					drawAll(1, 1, true);
+					canvas.style.opacity = progress;
+				}
 				return;
 			}
-			var centre = focusY + (focusRest - focusY) * progress;
-			rows.forEach(function (parts, index) {
-				// Distances shrink by the same factor each step, as they do when
-				// you zoom out, so far-off sections don't arrive in a rush.
-				var from = Math.max(1, Math.abs(tops[index] - scroll + 14 - focusY));
-				var to = Math.max(1, Math.abs(rest[index] - focusRest));
-				var side = index <= split ? -1 : 1;
-				var y = centre + side * Math.pow(from, 1 - progress) * Math.pow(to, progress);
-				if (index === split && from <= 1) {
-					y = centre;
+			list.style.opacity = "";
+			foot.style.opacity = late;
+			var scale = 1 - (1 - SMALL) * smooth(progress / 0.4);
+			var close = smooth((progress - CLOSE) / (1 - CLOSE));
+			var middle = column.left + column.width / 2;
+			var held = mix(anchor.page, anchor.rest, close);
+			// Text narrows and names step aside first, so they never cross.
+			var aside = smooth(close / 0.55);
+
+			var fade = clamp(progress / WORDS);
+			pageParts.forEach(function (part) {
+				var style = part.element.style;
+				style.opacity = 1 - fade;
+				if (part.moves && fade < 1) {
+					style.willChange = "transform, opacity";
+					style.transformOrigin = "0 0";
+					style.transform = "translate(" + (middle + (part.left - middle) * scale - part.left).toFixed(2) + "px," + (held + (part.top - anchor.page) * scale - part.top).toFixed(2) + "px) scale(" + scale.toFixed(4) + ")";
 				}
-				// Past the screen the exact distance doesn't show.
-				y = Math.max(-200, Math.min(window.innerHeight + 200, y));
-				parts.item.style.transform = "translate3d(0," + (y - rest[index]).toFixed(1) + "px,0)";
-				parts.name.style.transform = "translate3d(" + (indents[index] * (1 - progress)).toFixed(1) + "px,0,0) scale(" + (sizes[index] + (1 - sizes[index]) * progress).toFixed(3) + ")";
+			});
+
+			clearInk();
+			var place = placeItems(scale, close, held);
+			for (var hide = shown[0]; hide <= shown[1]; hide++) {
+				if (hide < place[0] || hide > place[1]) {
+					items[hide].li.style.visibility = "hidden";
+				}
+			}
+			for (var at = place[0]; at <= place[1]; at++) {
+				var item = items[at];
+				drawLines(item, scale, close, aside, fade, middle);
+				if (at < shown[0] || at > shown[1] || item.li.style.visibility) {
+					item.li.style.visibility = "";
+				}
+				var size = mix(scale / item.small, 1, close);
+				var left = mix(middle + (item.left - middle) * scale, item.restLeft, aside);
+				var top = item.y + (isPage() ? (item.nameTop - item.restY) * close : 0);
+				item.label.style.transform = "translate3d(" + (left - item.restLeft).toFixed(2) + "px," + (top - item.nameTop).toFixed(2) + "px,0) scale(" + size.toFixed(4) + ")";
+				item.label.style.opacity = item.li.classList.contains("isUnnamed") ? 1 - clamp(close * 2) : item.state === "Passed" ? mix(1, 0.62, close) : 1;
+			}
+			shown = place;
+		}
+
+		// Stacks the sections from the held point outwards. Each one's text closes
+		// by the same share per step, as distances do when you zoom out, so far
+		// sections arrive at an even pace and nothing ever overlaps.
+		function placeItems(scale, close, held) {
+			var headOf = function (item) {
+				return isPage() ? item.head * scale * (1 - smooth((close - 0.5) / 0.5)) : mix(item.head * scale, item.restHead, close);
+			};
+			var roomOf = function (item) {
+				return Math.pow(item.room * scale, 1 - close) * Math.pow(Math.max(1, item.restRoom), close);
+			};
+			var first = items[anchor.at];
+			first.h = headOf(first);
+			first.r = roomOf(first);
+			first.y = held - (anchor.inHead ? first.h * anchor.share : first.h + first.r * anchor.share);
+			var from = anchor.at;
+			var to = anchor.at;
+			while (from > 0 && items[from].y > -60) {
+				var above = items[from - 1];
+				above.h = headOf(above);
+				above.r = roomOf(above);
+				above.y = items[from].y - above.r - above.h;
+				from--;
+			}
+			while (to < items.length - 1 && items[to].y + items[to].h + items[to].r < viewHeight + 60) {
+				var below = items[to + 1];
+				below.h = headOf(below);
+				below.r = roomOf(below);
+				below.y = items[to].y + items[to].h + items[to].r;
+				to++;
+			}
+			return [from, to];
+		}
+
+		function clearInk() {
+			pen.clearRect(0, 0, viewWidth, viewHeight);
+			pen.strokeStyle = ink;
+			pen.fillStyle = ink;
+			pen.lineCap = "round";
+		}
+
+		function stroke(left, y, width, thick, alpha) {
+			if (alpha < 0.01 || y < -8 || y > viewHeight + 8) {
+				return;
+			}
+			var half = thick / 2;
+			pen.globalAlpha = Math.min(1, alpha);
+			pen.lineWidth = thick;
+			pen.beginPath();
+			pen.moveTo(left + half, y);
+			pen.lineTo(left + Math.max(thick + 0.1, width) - half, y);
+			pen.stroke();
+		}
+
+		// The rail's own shades.
+		var REST = { Passed: 0.2, Here: 0.9, Ahead: 0.36 };
+
+		// A section's text as thin lines. As they crowd, every other one fades, so
+		// the grey stays even and the drawing stays cheap at any length.
+		function drawLines(item, scale, close, across, fade, middle) {
+			var count = item.lineTops.length;
+			var start = item.y + item.h;
+			var toDash = !isPage();
+			var gather = toDash ? smooth((close - 0.55) / 0.45) : 0;
+			var thick = mix(5.2 * scale, toDash ? 2 : 1.6, smooth(close / 0.7));
+			var spacing = item.r / Math.max(1, count);
+			var least = toDash ? 5 + 70 * Math.pow(close, 5) : 3.1;
+			var level = Math.max(0, Math.log(least / spacing) / Math.LN2);
+			var step = Math.pow(2, Math.floor(level));
+			var thin = 1 - (level - Math.floor(level));
+			var pageInk = 0.17 * fade;
+			var strip = { left: pageStrip(), scale: 64 / column.width };
+
+			item.pictures.forEach(function (picture) {
+				var top = start + picture.from * item.r;
+				var tall = (picture.to - picture.from) * item.r;
+				if (top > viewHeight || top + tall < 0) {
+					return;
+				}
+				pen.globalAlpha = mix(0.1 * fade, toDash ? 0 : 0.22, close);
+				var left = mix(middle + (picture.left - middle) * scale, strip.left + (picture.left - column.left) * strip.scale, isPage() ? across : 0);
+				var width = mix(picture.width * scale, picture.width * strip.scale, isPage() ? across : 0);
+				pen.fillRect(left, top, width, Math.max(1, tall));
+			});
+
+			for (var index = 0; index < count; index += step) {
+				var strength = index % (step * 2) === 0 ? 1 : thin;
+				var y = start + item.lineTops[index] * item.r;
+				if (y > viewHeight + 40) {
+					break;
+				}
+				if (y < -40 && !toDash) {
+					continue;
+				}
+				var left = middle + (item.lineLefts[index] - middle) * scale;
+				var width = item.lineWidths[index] * scale;
+				if (toDash) {
+					var rest = item.dash ? REST[item.state] : 0;
+					if (index > 0) {
+						strength *= 1 - gather * gather;
+					}
+					var dashY = item.y + Math.min(item.h, (item.dashY || 0) - item.restY || item.h / 2);
+					y = mix(y, item.dash ? dashY : y, gather);
+					left = mix(left, item.dash ? item.dashLeft : item.restLeft, across);
+					width = mix(width, item.length || 24, across);
+					if (index === 0 && item.state === "Here" && item.dash && close > 0.6) {
+						// Your own dash: what you've read is faint, what's left is dark.
+						var part = smooth((close - 0.6) / 0.4);
+						stroke(left, y, width, thick, mix(pageInk, REST.Passed, close));
+						stroke(left + width * item.read, y, width * (1 - item.read), thick, REST.Here * part);
+						continue;
+					}
+					stroke(left, y, width, thick, mix(pageInk, index === 0 ? rest : pageInk, close) * strength);
+				} else {
+					left = mix(left, strip.left + (item.lineLefts[index] - column.left) * strip.scale, across);
+					width = mix(width, item.lineWidths[index] * strip.scale, across);
+					stroke(left, y, width, thick, mix(pageInk, lineInk(item, index), close) * strength);
+				}
+			}
+			if (toDash && item.dash && !count) {
+				stroke(item.dashLeft, item.y + item.h / 2, item.length, 2, REST[item.state] * smooth((close - 0.7) / 0.3));
+			}
+		}
+
+		function pageStrip() {
+			return Math.max(20, (viewWidth - Math.min(viewWidth, 560)) / 2 + 20);
+		}
+
+		// The same ink as the rail: behind you faint, on screen dark, ahead grey.
+		function lineInk(item, index) {
+			var y = item.top + item.head + item.lineTops[index] * item.room;
+			var top = pick === null ? origin : pick.top;
+			return y < top ? REST.Passed : y <= top + viewHeight ? 0.72 : REST.Ahead;
+		}
+
+		function drawAll(scale, close, everything) {
+			items.forEach(function (item) {
+				item.h = 0;
+				item.r = item.restRoom;
+				item.y = item.restY;
+				drawLines(item, SMALL, close, 1, 1, column.left + column.width / 2);
 			});
 		}
+
+		// ---- Moving between the two.
 
 		function finish() {
 			frame = null;
@@ -1494,9 +2272,24 @@
 			speed = 0;
 			if (goal === 0) {
 				layer.hidden = true;
+				clearPage();
 				clearRows();
 			} else {
-				render();
+				clearRows();
+				clearInk();
+				pageParts.forEach(function (part) {
+					part.element.style.transform = "";
+					part.element.style.willChange = "";
+					part.element.style.opacity = 0;
+				});
+				list.style.opacity = "";
+				foot.style.opacity = "";
+				canvas.style.opacity = "";
+				inner.style.setProperty("--calm-late", "1");
+				layer.classList.add("isResting");
+				if (isPage()) {
+					drawAll(1, 1);
+				}
 			}
 			setInert(goal === 1);
 			if (settled) {
@@ -1521,14 +2314,20 @@
 				window.cancelAnimationFrame(frame);
 			}
 			if (prefersStill()) {
-				layer.classList.add("isStill");
-				progress = to;
-				render();
-				window.setTimeout(function () {
-					if (goal === to) {
+				var start = null;
+				var from = progress;
+				var fadeStep = function (now) {
+					start = start === null ? now : start;
+					var share = clamp((now - start) / 140);
+					progress = mix(from, to, share);
+					render();
+					if (share === 1) {
 						finish();
+						return;
 					}
-				}, 130);
+					frame = window.requestAnimationFrame(fadeStep);
+				};
+				frame = window.requestAnimationFrame(fadeStep);
 				return;
 			}
 			var began = null;
@@ -1542,7 +2341,7 @@
 				var fall = Math.exp(-SPRING * t);
 				progress = clamp(to + (offset + push * t) * fall);
 				speed = (push - SPRING * (offset + push * t)) * fall;
-				if (Math.abs(progress - to) < 0.002 && t > 0.05) {
+				if (Math.abs(progress - to) < 0.0015 && t > 0.05) {
 					finish();
 					return;
 				}
@@ -1552,7 +2351,7 @@
 			frame = window.requestAnimationFrame(step);
 		}
 
-		function hold() {
+		function stop() {
 			if (frame !== null) {
 				window.cancelAnimationFrame(frame);
 				frame = null;
@@ -1562,7 +2361,10 @@
 
 		function foldFrom(button) {
 			opener = button || null;
-			prepare(window.innerHeight * 0.4);
+			stop();
+			prepare(null);
+			progress = 0.001;
+			speed = 0;
 			render();
 			settle(1, function () {
 				var here = list.querySelector("[aria-current]") || layer;
@@ -1570,21 +2372,27 @@
 			});
 		}
 
-		// The paper is still opaque here, so the article can be moved under it.
-		function openAt(top, index) {
+		// The article can't be seen here, so it can be moved under the outline.
+		function openAt(top, at, share) {
 			if (!layer || layer.hidden) {
 				return;
 			}
-			hold();
-			setInert(false);
-			readRest();
+			stop();
+			leave();
 			var from = pageTop();
 			if (Math.abs(top - from) > 1) {
 				jumpTo(top);
 			}
-			aim(window.innerHeight * 0.4, index);
+			measure();
+			readPage();
+			if (at === null || at === undefined) {
+				aim(viewHeight * 0.4);
+			} else {
+				hold(at, share === undefined, share || 0);
+			}
+			progress = Math.min(progress, 0.9999);
 			settle(0, function () {
-				var element = index ? entries[index].element : null;
+				var element = at && share === undefined ? items[at].source : null;
 				if (element && layer.contains(document.activeElement)) {
 					element.setAttribute("tabindex", "-1");
 					element.focus({ preventScroll: true });
@@ -1595,14 +2403,34 @@
 			});
 		}
 
+		// From rest, or from halfway, back to moving.
+		function leave() {
+			setInert(false);
+			pick = null;
+			layer.classList.remove("isPicking");
+			if (layer.classList.contains("isResting")) {
+				layer.classList.remove("isResting");
+				readRest();
+			}
+			pageParts.forEach(function (part) {
+				part.element.style.transform = "";
+			});
+			measure();
+		}
+
 		function isZoomed() {
 			return Boolean(window.visualViewport && window.visualViewport.scale > 1.02);
 		}
 
 		function begin(midY) {
 			var unfolding = layer !== null && !layer.hidden && progress > 0.5;
-			if (!unfolding && (!mapIs("fold") || isZoomed() || !hasOutline())) {
+			if (!unfolding && (isZoomed() || !hasOutline())) {
 				return;
+			}
+			if (!layer || layer.hidden) {
+				build();
+				// As the fingers land, so the first move doesn't wait for it.
+				measure();
 			}
 			pinch = { unfolding: unfolding, base: progress, midY: midY, moved: false, last: progress, at: 0, speed: 0 };
 		}
@@ -1616,29 +2444,15 @@
 				want = pinch.base - clamp((ratio - OPEN_FROM) / (OPEN_TO - OPEN_FROM));
 				if (!pinch.moved && want < pinch.base) {
 					pinch.moved = true;
-					hold();
-					setInert(false);
-					readRest();
-					// Spread over a row to open there; on your own row, to go
-					// back to the exact line you left.
-					var nearest = 0;
-					rest.forEach(function (y, index) {
-						if (Math.abs(y - midY) < Math.abs(rest[nearest] - midY)) {
-							nearest = index;
-						}
-					});
-					var isHere = rows[nearest].item.classList.contains("isHere");
-					pinch.index = isHere ? null : nearest;
-					if (!isHere) {
-						jumpTo(targetFor(nearest));
-					}
-					aim(midY, pinch.index);
+					stop();
+					leave();
+					chooseUnder(midY);
 				}
 			} else {
-				want = pinch.base + clamp((FOLD_FROM - ratio) / (FOLD_FROM - FOLD_TO));
+				want = pinch.base + clamp((CLOSE_FROM - ratio) / (CLOSE_FROM - CLOSE_TO));
 				if (!pinch.moved && want > pinch.base) {
 					pinch.moved = true;
-					hold();
+					stop();
 					if (!layer || layer.hidden) {
 						prepare(midY);
 					}
@@ -1647,7 +2461,8 @@
 			if (!pinch.moved) {
 				return;
 			}
-			var elapsed = Math.max(1, now - pinch.at);
+			// Touches can arrive in a bunch; that isn't speed.
+			var elapsed = Math.max(8, now - pinch.at);
 			progress = clamp(want);
 			pinch.speed = pinch.at ? pinch.speed * 0.6 + (progress - pinch.last) / elapsed * 1000 * 0.4 : 0;
 			pinch.last = progress;
@@ -1660,6 +2475,39 @@
 			}
 		}
 
+		// Spread over a section to open there; over your own, to go back to the
+		// exact line you left.
+		function chooseUnder(midY) {
+			if (isPage()) {
+				var spot = spotAt(midY);
+				pinch.target = Math.abs(spot.top - origin) < viewHeight * 0.6 ? null : spot.top;
+				if (pinch.target !== null) {
+					jumpTo(pinch.target);
+					measure();
+					readPage();
+					hold(spot.at, false, spot.share);
+					return;
+				}
+			} else {
+				var nearest = 0;
+				items.forEach(function (item, at) {
+					if (Math.abs(item.nameTop + item.restHead / 2 - midY) < Math.abs(items[nearest].nameTop + items[nearest].restHead / 2 - midY)) {
+						nearest = at;
+					}
+				});
+				pinch.target = items[nearest].state === "Here" ? null : targetFor(nearest);
+				if (pinch.target !== null) {
+					jumpTo(pinch.target);
+					measure();
+					readPage();
+					hold(nearest, true, 0);
+					return;
+				}
+			}
+			readPage();
+			aim(viewHeight * 0.4);
+		}
+
 		function release() {
 			var ended = pinch;
 			pinch = null;
@@ -1668,7 +2516,7 @@
 			}
 			speed = Math.max(-6, Math.min(6, ended.speed));
 			// A quick pinch counts even when it was short.
-			var toOutline = progress + speed * 0.12 > (ended.unfolding ? 0.7 : 0.3);
+			var toOutline = progress + speed * 0.12 > (ended.unfolding ? 0.62 : 0.3);
 			if (toOutline) {
 				settle(1, function () {
 					if (ended.unfolding && Math.abs(pageTop() - origin) > 1) {
@@ -1677,10 +2525,84 @@
 					layer.focus({ preventScroll: true });
 				});
 			} else {
-				if (ended.unfolding && ended.index !== null && ended.index !== undefined) {
-					cameFrom = origin;
+				if (ended.unfolding && ended.target !== null && ended.target !== undefined) {
+					placeBefore = origin;
 				}
 				settle(0);
+			}
+		}
+
+		// ---- The whole-page map: touch anywhere on it, slide, and lift to open.
+
+		function spotAt(y) {
+			var at = 0;
+			for (var index = 1; index < items.length && items[index].restY <= y; index++) {
+				at = index;
+			}
+			var item = items[at];
+			var share = clamp((y - item.restY) / Math.max(1, item.restRoom));
+			var line = item.top + item.head + share * item.room;
+			var most = document.documentElement.scrollHeight - window.innerHeight;
+			return { at: at, share: share, top: Math.max(0, Math.min(most, line - viewHeight * 0.4)) };
+		}
+
+		function nameAt(y) {
+			var nearest = 0;
+			items.forEach(function (item, at) {
+				var middle = item.nameTop + item.restHead / 2;
+				if (!item.li.classList.contains("isUnnamed") && Math.abs(middle - y) < Math.abs(items[nearest].nameTop + items[nearest].restHead / 2 - y)) {
+					nearest = at;
+				}
+			});
+			return { at: nearest, share: 0, top: targetFor(nearest), byName: true };
+		}
+
+		function listenForPicks() {
+			var id = null;
+			layer.addEventListener("pointerdown", function (event) {
+				if (!isPage() || progress < 1 || event.button || event.target.closest(".calmFoldFoot")) {
+					return;
+				}
+				id = event.pointerId;
+				show(event);
+			});
+			layer.addEventListener("pointermove", function (event) {
+				if (event.pointerId === id && !pinch) {
+					show(event);
+				}
+			});
+			layer.addEventListener("pointerup", function (event) {
+				if (event.pointerId !== id) {
+					return;
+				}
+				id = null;
+				if (pinch || !pick) {
+					return;
+				}
+				var spot = pick;
+				placeBefore = origin;
+				openAt(spot.top, spot.at, spot.byName ? undefined : spot.share);
+			});
+			layer.addEventListener("pointercancel", function () {
+				id = null;
+				pick = null;
+				layer.classList.remove("isPicking");
+				if (isPage() && progress === 1) {
+					clearInk();
+					drawAll(1, 1);
+				}
+			});
+			// On the strip you pick an exact place; on the names, a section.
+			function show(event) {
+				pick = event.clientX < pageStrip() + 64 + 10 ? spotAt(event.clientY) : nameAt(event.clientY);
+				clearInk();
+				drawAll(1, 1);
+				layer.classList.add("isPicking");
+				var picked = items[pick.at];
+				items.forEach(function (item, at) {
+					item.li.classList.toggle("isPicked", at === pick.at);
+					item.li.classList.toggle("isHushed", at !== pick.at && Math.abs(item.nameY - picked.nameY) < 25);
+				});
 			}
 		}
 
@@ -1724,372 +2646,17 @@
 		return foldFrom;
 	}
 
-	// Marks. While you scroll, a short dash shows where each section starts,
-	// beside the phone's own scroll bar, which is already the "you are here".
-	// Scroll fast, or hold the scroll bar and drag it, and the section's name
-	// appears next to it. Everything fades when you stop. It only listens to
-	// scrolling, and nothing on it can be touched.
-	function enableMarks() {
-		var FAST = 2.5;       // px per ms; reading and small flicks stay under it
-		var entries, tops, layer, label, ticks;
-		var height = 0;
-		var stale = true;
-		var frame = null;
-		var hideTimer = null;
-		var labelTimer = null;
-		var lastY = pageTop();
-		var lastAt = 0;
-		var current = -1;
-
-		function build() {
-			entries = getOutline().entries;
-			layer = document.createElement("div");
-			layer.className = "calmMarks";
-			layer.setAttribute("aria-hidden", "true");
-			ticks = entries.map(function (entry) {
-				var tick = document.createElement("i");
-				if (entry.depth) {
-					tick.className = "isNested";
-				}
-				layer.appendChild(tick);
-				return tick;
-			});
-			label = document.createElement("span");
-			layer.appendChild(label);
-			document.body.appendChild(layer);
-		}
-
-		function measure() {
-			stale = false;
-			tops = readTops(entries);
-			height = document.documentElement.scrollHeight;
-			var room = window.innerHeight;
-			ticks.forEach(function (tick, index) {
-				tick.style.transform = "translate3d(0," + (3 + tops[index] / height * (room - 6)).toFixed(1) + "px,0)";
-			});
-		}
-
-		function update() {
-			frame = null;
-			var now = performance.now();
-			var y = pageTop();
-			var pace = Math.abs(y - lastY) / Math.max(8, now - lastAt);
-			var fresh = now - lastAt > 300;
-			lastY = y;
-			lastAt = now;
-			if (!mapIs("marks")) {
-				return;
-			}
-			if (!layer) {
-				if (!hasOutline() || !getOutline().byHeading) {
-					window.removeEventListener("scroll", onScroll);
-					return;
-				}
-				build();
-			}
-			if (stale) {
-				measure();
-			}
-			layer.classList.add("isMoving");
-			window.clearTimeout(hideTimer);
-			hideTimer = window.setTimeout(function () {
-				layer.classList.remove("isMoving");
-				layer.classList.remove("isNaming");
-			}, 1100);
-			var here = lastAtOrAbove(tops, y + window.innerHeight * 0.4);
-			if (here !== current) {
-				current = here;
-				ticks.forEach(function (tick, index) {
-					tick.classList.toggle("isHere", index === here);
-				});
-				label.textContent = entries[here].name;
-			}
-			if (pace > FAST && !fresh) {
-				layer.classList.add("isNaming");
-				window.clearTimeout(labelTimer);
-				labelTimer = window.setTimeout(function () {
-					layer.classList.remove("isNaming");
-				}, 900);
-			}
-			var room = window.innerHeight;
-			label.style.transform = "translate3d(0," + Math.max(8, Math.min(room - 44, (y + room / 2) / height * room - 17)).toFixed(1) + "px,0)";
-		}
-
-		function onScroll() {
-			if (frame === null) {
-				frame = window.requestAnimationFrame(update);
-			}
-		}
-
-		window.addEventListener("scroll", onScroll, { passive: true });
-		window.addEventListener("resize", function () { stale = true; });
-		if ("ResizeObserver" in window) {
-			new window.ResizeObserver(function () { stale = true; }).observe(body);
-		}
+	// Which map the pinch opens. Only the trial copies change this.
+	function foldKind() {
+		return "sections";
 	}
 
-	// Thumb. Scroll back up and a small bar shows the section you're in, near
-	// your thumb. Tap it for the list, or press, slide to a section and lift, in
-	// one move. Scroll on and it goes away. Only the bar and its list take
-	// touches; the article keeps all of its own.
-	function enableThumb() {
-		var MOST_ROWS = 20;   // more than this can't be read at a thumb's pace
-		var root, scrim, list, bar, barName, rows, entries, tops;
-		var stale = true;
-		var frame = null;
-		var turnY = pageTop();
-		var lastY = turnY;
-		var press = null;
-		var picked = -1;
-		var isOpen = false;
-		var handled = 0;
-		var opener = null;
-
-		function build() {
-			entries = getOutline().entries;
-			if (entries.length > MOST_ROWS) {
-				var every = entries;
-				entries = [];
-				for (var index = 0; index < MOST_ROWS; index++) {
-					entries.push(every[Math.round(index * (every.length - 1) / (MOST_ROWS - 1))]);
-				}
-			}
-			root = document.createElement("div");
-			root.className = "calmThumb" + (getOutline().byHeading ? "" : " isOpeningWords");
-			scrim = document.createElement("div");
-			scrim.className = "calmThumbScrim";
-			list = document.createElement("ol");
-			list.id = "calmThumbList";
-			bar = document.createElement("button");
-			bar.type = "button";
-			bar.className = "calmThumbBar";
-			bar.setAttribute("aria-expanded", "false");
-			bar.setAttribute("aria-controls", "calmThumbList");
-			var mark = document.createElement("span");
-			mark.className = "calmDashes";
-			mark.setAttribute("aria-hidden", "true");
-			barName = document.createElement("span");
-			bar.appendChild(mark);
-			bar.appendChild(barName);
-			rows = buildRows(list, entries, choose);
-			root.appendChild(scrim);
-			root.appendChild(list);
-			root.appendChild(bar);
-			document.body.appendChild(root);
-
-			scrim.addEventListener("click", close);
-			root.addEventListener("keydown", function (event) {
-				if (event.key === "Escape") {
-					close();
-					bar.focus({ preventScroll: true });
-				}
-			});
-			bar.addEventListener("pointerdown", function (event) {
-				if (event.button) {
-					return;
-				}
-				press = { id: event.pointerId, x: event.clientX, y: event.clientY, wasOpen: isOpen, slid: false };
-				try {
-					bar.setPointerCapture(event.pointerId);
-				} catch (error) {}
-				open();
-			});
-			bar.addEventListener("pointermove", function (event) {
-				if (!press || event.pointerId !== press.id) {
-					return;
-				}
-				if (Math.abs(event.clientY - press.y) > 12) {
-					press.slid = true;
-				}
-				if (press.slid) {
-					pick(event.clientY);
-				}
-			});
-			bar.addEventListener("pointerup", function (event) {
-				if (!press || event.pointerId !== press.id) {
-					return;
-				}
-				var ended = press;
-				press = null;
-				handled = event.timeStamp;
-				if (ended.slid) {
-					var index = picked;
-					pick(null);
-					if (index >= 0) {
-						choose(index);
-					} else {
-						close();
-					}
-				} else if (ended.wasOpen) {
-					close();
-				}
-			});
-			bar.addEventListener("pointercancel", function () {
-				press = null;
-				pick(null);
-				close();
-			});
-			// VoiceOver and the keyboard send a click without a press.
-			bar.addEventListener("click", function (event) {
-				if (event.timeStamp - handled < 400) {
-					return;
-				}
-				if (isOpen) {
-					close();
-				} else {
-					open();
-					focusHere();
-				}
-			});
-		}
-
-		function focusHere() {
-			var here = list.querySelector("[aria-current]");
-			if (here) {
-				here.focus({ preventScroll: true });
-			}
-		}
-
-		function measure() {
-			stale = false;
-			tops = readTops(entries);
-		}
-
-		function pick(y) {
-			var index = -1;
-			if (y !== null && y < bar.getBoundingClientRect().top - 4) {
-				var box = list.getBoundingClientRect();
-				index = Math.max(0, Math.min(rows.length - 1, Math.floor((y - box.top - 8) / ((box.height - 16) / rows.length))));
-			}
-			if (index === picked) {
-				return;
-			}
-			if (picked >= 0) {
-				rows[picked].item.classList.remove("isPicked");
-			}
-			picked = index;
-			if (picked >= 0) {
-				rows[picked].item.classList.add("isPicked");
-			}
-		}
-
-		function open() {
-			if (isOpen) {
-				return;
-			}
-			isOpen = true;
-			measure();
-			markRows(rows, entries, tops, pageTop() + window.innerHeight * 0.4);
-			root.style.setProperty("--calm-row", Math.max(25, Math.min(44, window.innerHeight * 0.74 / rows.length)).toFixed(1) + "px");
-			root.classList.add("isShown");
-			root.classList.add("isOpen");
-			bar.setAttribute("aria-expanded", "true");
-		}
-
-		function close() {
-			isOpen = false;
-			root.classList.remove("isOpen");
-			bar.setAttribute("aria-expanded", "false");
-			turnY = pageTop();
-			if (opener) {
-				opener.focus({ preventScroll: true });
-				opener = null;
-			}
-		}
-
-		function choose(index) {
-			opener = null;
-			close();
-			var target = tops[index] <= 0 ? 0 : tops[index] - 24;
-			window.scrollTo({ top: target, left: 0, behavior: prefersStill() ? "instant" : "smooth" });
-		}
-
-		function update() {
-			frame = null;
-			var y = pageTop();
-			if (isOpen || !mapIs("thumb")) {
-				lastY = y;
-				return;
-			}
-			var goingUp = y < lastY;
-			if (goingUp !== (lastY < turnY)) {
-				turnY = lastY;
-			}
-			lastY = y;
-			var moved = y - turnY;
-			var isShown = Boolean(root && root.classList.contains("isShown"));
-			if (isShown && (moved > 24 || y < window.innerHeight * 0.5)) {
-				root.classList.remove("isShown");
-				return;
-			}
-			if (!isShown && !(moved < -48 && y > window.innerHeight)) {
-				return;
-			}
-			if (!root) {
-				if (!hasOutline()) {
-					window.removeEventListener("scroll", onScroll);
-					return;
-				}
-				build();
-				void root.offsetWidth;
-			}
-			if (stale) {
-				measure();
-			}
-			var name = entries[lastAtOrAbove(tops, y + window.innerHeight * 0.4)].name;
-			if (barName.textContent !== name) {
-				barName.textContent = name;
-				bar.setAttribute("aria-label", "Sections. You're in " + name);
-			}
-			root.classList.add("isShown");
-		}
-
-		function onScroll() {
-			if (frame === null) {
-				frame = window.requestAnimationFrame(update);
-			}
-		}
-
-		window.addEventListener("scroll", onScroll, { passive: true });
-		window.addEventListener("resize", function () { stale = true; });
-		if ("ResizeObserver" in window) {
-			new window.ResizeObserver(function () { stale = true; }).observe(body);
-		}
-		return function (button) {
-			if (!root) {
-				build();
-				void root.offsetWidth;
-			}
-			open();
-			barName.textContent = barName.textContent || entries[0].name;
-			opener = button;
-			focusHere();
-		};
-	}
-
-	// Which map is on. Marks and Thumb are the two others Raisul is trying on
-	// his phone; one stays and the rest of this goes before a release.
-	function mapIs(name) {
-		return name === "fold";
-	}
-
+	// Fold also works on the iPad and, with a trackpad pinch, on the Mac, where
+	// it sits beside the rail.
 	function enableMap() {
-		// Fold also works on the iPad and, with a trackpad pinch, on the Mac,
-		// where it sits beside the rail.
-		var openers = {};
-		if (mapIs("fold")) {
-			openers.fold = enableFold();
-		}
-		if (shouldDisableRail() && mapIs("marks")) {
-			enableMarks();
-		}
-		if (shouldDisableRail() && mapIs("thumb")) {
-			openers.thumb = enableThumb();
-		}
-		if ((openers.fold || openers.thumb) && mayHaveOutline()) {
-			makeReadingTimeOpen(function (button) {
-				(mapIs("thumb") ? openers.thumb : openers.fold)(button);
-			});
+		var fold = enableFold();
+		if (mayHaveOutline()) {
+			makeReadingTimeOpen(fold);
 		}
 	}
 
@@ -2217,7 +2784,6 @@
 			control.type = "button";
 			control.setAttribute("aria-label", text);
 			control.setAttribute("data-label", text);
-			control.textContent = text;
 			item.appendChild(control);
 			tocList.appendChild(item);
 		}
@@ -2275,6 +2841,7 @@
 				item.classList.toggle("is-before", activeIndex > -1 && index < activeIndex);
 				item.classList.toggle("is-after", activeIndex > -1 && index > activeIndex);
 			});
+			showPlace();
 		}
 
 		if (controls[0]) {
@@ -2345,27 +2912,48 @@
 			});
 		}
 
-		// The names' minutes, and names for the marks of an article without
-		// headings, are worked out the first time you reach for the rail.
+		// Reach for the rail and it opens: names, how long each section is, and
+		// what's left of the one you're in, all as the fold shows them. Worked out
+		// then, not while you read.
 		var isNamed = false;
 		function nameMarks() {
-			if (isNamed) {
-				return;
+			if (!isNamed) {
+				isNamed = true;
+				toc.classList.add("isNaming");
+				controls.forEach(addName);
+				(useHeadingTargets ? nameSections : nameDepths)();
+				// Seen once as hidden, so the first time fades in like the rest.
+				void toc.offsetWidth;
+				toc.classList.remove("isNaming");
 			}
-			isNamed = true;
-			if (useHeadingTargets) {
-				var words = {};
-				getOutline().entries.forEach(function (entry) {
-					words[entry.name] = entry.words;
-				});
-				controls.forEach(function (control) {
-					var name = control.getAttribute("data-label").replace(/\s+/g, " ").trim();
-					if (words[name]) {
-						control.setAttribute("data-time", minutesLabel(words[name]));
-					}
-				});
-				return;
-			}
+			fitNames();
+			showPlace();
+			backControl.hidden = placeBefore === null || Math.abs(placeBefore - pageTop()) < window.innerHeight / 2;
+		}
+
+		function addName(control) {
+			var label = document.createElement("span");
+			control.calmName = document.createElement("span");
+			control.calmTime = document.createElement("span");
+			label.className = "readerTocName";
+			control.calmName.textContent = control.getAttribute("data-label");
+			label.appendChild(control.calmName);
+			label.appendChild(control.calmTime);
+			control.appendChild(label);
+		}
+
+		function nameSections() {
+			var words = {};
+			getOutline().entries.forEach(function (entry) {
+				words[entry.name] = entry.words;
+			});
+			controls.forEach(function (control) {
+				control.calmWords = words[control.getAttribute("data-label").replace(/\s+/g, " ").trim()] || 0;
+			});
+		}
+
+		// An article without headings: the words you'd find at each depth.
+		function nameDepths() {
 			var paragraphs = Array.prototype.slice.call(body.querySelectorAll("p"));
 			var tops = paragraphs.map(function (paragraph) {
 				return paragraph.getBoundingClientRect().top + pageTop();
@@ -2377,11 +2965,42 @@
 				var line = cachedTargetTops[index] + (index === controls.length - 1 ? 0 : getMarkerOffset() * 0.5);
 				for (var at = 0; at < tops.length; at++) {
 					if (tops[at] >= line && countWords(paragraphs[at].textContent) >= 5) {
-						control.setAttribute("data-label", "\u201c" + paragraphs[at].textContent.replace(/\s+/g, " ").trim().slice(0, 60) + "\u2026\u201d");
+						control.calmName.textContent = paragraphs[at].textContent.replace(/\s+/g, " ").trim().slice(0, 90);
 						return;
 					}
 				}
 			});
+		}
+
+		function showPlace() {
+			if (!isNamed || !useHeadingTargets) {
+				return;
+			}
+			var top = pageTop();
+			controls.forEach(function (control, index) {
+				var start = cachedStarts[index];
+				var size = Math.max(1, (index + 1 < cachedStarts.length ? cachedStarts[index + 1] : root.scrollHeight) - start);
+				var share = function (y) {
+					return Math.min(1, Math.max(0, (y - start) / size));
+				};
+				var read = index === shownIndex ? share(top + getMarkerOffset()) : 0;
+				var style = control.parentElement.style;
+				style.setProperty("--calm-read", (read * 100).toFixed(0) + "%");
+				style.setProperty("--calm-from", (share(top) * 100).toFixed(0) + "%");
+				style.setProperty("--calm-to", (share(top + window.innerHeight) * 100).toFixed(0) + "%");
+				if (control.calmWords) {
+					var isLeft = index === shownIndex && !isScrubbing;
+					control.calmTime.textContent = minutesLabel(control.calmWords * (isLeft ? 1 - read : 1)) + (isLeft ? " left" : "");
+				}
+			});
+		}
+
+		// Names go in the margin when it's wide enough for them, and otherwise in
+		// a panel over the text, as on the iPad.
+		function fitNames() {
+			var room = Math.floor(toc.getBoundingClientRect().left - 14);
+			toc.classList.toggle("isNarrow", room < 200 || window.matchMedia("(any-pointer: coarse)").matches);
+			toc.style.setProperty("--calm-room", room + "px");
 		}
 
 		function cacheMarkerCenters() {
@@ -2456,7 +3075,7 @@
 		}
 
 		function updateActiveFromScroll() {
-			if (sectionTargets.length < 1) {
+			if (sectionTargets.length < 1 || isScrubbing) {
 				return;
 			}
 
@@ -2472,7 +3091,6 @@
 
 		// After a jump, the open rail offers the way back.
 		var backControl = document.createElement("button");
-		var cameFrom = 0;
 		backControl.type = "button";
 		backControl.className = "readerTocBack";
 		backControl.hidden = true;
@@ -2482,7 +3100,8 @@
 		});
 		backControl.addEventListener("click", function () {
 			backControl.hidden = true;
-			window.scrollTo({ top: cameFrom, left: 0, behavior: getBehavior() });
+			window.scrollTo({ top: placeBefore, left: 0, behavior: getBehavior() });
+			placeBefore = null;
 		});
 		toc.appendChild(backControl);
 
@@ -2490,8 +3109,8 @@
 			if (!section) {
 				return;
 			}
-			cameFrom = pageTop();
-			backControl.hidden = Math.abs(cameFrom - (cachedTargetTops[sectionIndex] || 0)) < window.innerHeight / 2;
+			placeBefore = pageTop();
+			backControl.hidden = Math.abs(placeBefore - (cachedTargetTops[sectionIndex] || 0)) < window.innerHeight / 2;
 			var nextTop = cachedTargetTops[sectionIndex];
 			if (typeof nextTop !== "number") {
 				nextTop = getTargetScrollTop(section, getMarkerOffset(), getScrollMax());
@@ -3016,6 +3635,8 @@
 	safely(restoreFootnoteIds);
 	safely(markFootnotes);
 	safely(markUntitled);
+	safely(hideRepeatedTitle);
+	safely(curlTitleQuotes);
 	safely(markArticleLanguage);
 	safely(layoutGalleries);
 	safely(showVideoThumbnails);

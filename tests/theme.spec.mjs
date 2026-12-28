@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { extractInlineScript } from "../scripts/extract-inline-script.mjs";
 import { componentArticle, componentSteps, instrumentScript, stressArticle } from "./stress-fixtures.mjs";
-import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
+import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, poemCases, quoteCases, repeatedTitleCases, signupCases, taskCases, titleQuoteCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
 
 const stylesheet = readFileSync("Calm.nnwtheme/stylesheet.css", "utf8");
 const themeScript = extractInlineScript("Calm.nnwtheme/template.html");
@@ -34,12 +34,11 @@ async function loadFixture(page, options = {}) {
 		<body>
 			<nav class="readerToc" aria-label="Article sections" hidden>
 				<div class="readerTocTitle">Sections</div>
-				<div class="readerTocContext" aria-hidden="true"></div>
 				<ol id="readerTocList"></ol>
 			</nav>
 			<header class="articleHeader" id="readerTop">
-				<div class="articleTitle"><h1><a href="#">${options.title ?? articleTitle}</a></h1></div>
-				<div class="articleMeta"><span class="feedName">Field Notes</span></div>
+				<div class="articleTitle"><h1><a href="${options.link ?? "#"}">${options.title ?? articleTitle}</a></h1></div>
+				<div class="articleMeta">${options.meta ?? '<span class="feedName">Field Notes</span>'}</div>
 				<div class="externalLink" hidden></div>
 			</header>
 			<article><div id="bodyContainer" class="articleBody mediumText">${fixtureBody(options)}</div></article>
@@ -79,8 +78,8 @@ test("@webkit adapts markers to article length and heading hierarchy", async ({ 
 	await expect(page.locator(".readerToc")).toBeHidden();
 
 	await loadFixture(page, { paragraphCount: 36 });
-	await expect(page.locator(".readerToc button")).toHaveCount(5);
-	await expect(page.locator(".readerToc button").first()).toHaveAttribute("aria-current", "location");
+	await expect(page.locator(".readerToc li button")).toHaveCount(5);
+	await expect(page.locator(".readerToc li button").first()).toHaveAttribute("aria-current", "location");
 
 	await loadFixture(page, {
 		paragraphCount: 16,
@@ -99,8 +98,9 @@ test("@webkit adapts markers to article length and heading hierarchy", async ({ 
 			{ level: 2, text: "Conclusion" },
 		],
 	});
-	const labels = await page.locator(".readerToc button").allTextContents();
-	expect(labels.length).toBeLessThanOrEqual(9);
+	const labels = await page.locator(".readerToc li button").evaluateAll((marks) => marks.map((mark) => mark.dataset.label));
+	// The title and all nine real sections: 800px has room for a mark each.
+	expect(labels).toHaveLength(10);
 	expect(labels.filter((label) => label.toLowerCase() === "opening")).toHaveLength(1);
 	expect(labels).not.toContain("Advertisement");
 	expect(labels).not.toContain("Supporting detail");
@@ -114,7 +114,7 @@ test("@webkit marks the clicked section as current when its heading lands on a f
 		paragraphCount: 16,
 		headings: ["Context", "Method", "Evidence", "Tradeoffs", "Practice"].map((text) => ({ level: 2, text })),
 	});
-	const markers = page.locator(".readerToc button");
+	const markers = page.locator(".readerToc li button");
 	await expect(markers).toHaveCount(6);
 	for (let index = 1; index < 6; index++) {
 		await markers.nth(index).click();
@@ -147,7 +147,7 @@ test("@webkit reaches every final-screen heading and the true bottom", async ({ 
 		window.dispatchEvent(new Event("resize"));
 	});
 	await page.waitForTimeout(200);
-	const markers = page.locator(".readerToc button");
+	const markers = page.locator(".readerToc li button");
 	await expect(markers).toHaveCount(9);
 	for (let index = 1; index < 9; index++) {
 		await markers.nth(index).click();
@@ -167,7 +167,7 @@ test("@webkit reaches every final-screen heading and the true bottom", async ({ 
 test("@webkit sends the Bottom depth marker to the end of the article", async ({ page }) => {
 	await page.setViewportSize({ width: 1180, height: 800 });
 	await loadFixture(page, { paragraphCount: 36 });
-	const markers = page.locator(".readerToc button");
+	const markers = page.locator(".readerToc li button");
 	await expect(markers).toHaveCount(5);
 	await markers.nth(4).click();
 	await expect
@@ -187,12 +187,12 @@ test("@webkit sends the Bottom depth marker to the end of the article", async ({
 test("@webkit rebuilds across Split View and refreshes targets after content growth", async ({ page }) => {
 	await page.setViewportSize({ width: 1024, height: 800 });
 	await loadFixture(page, { paragraphCount: 36 });
-	await expect(page.locator(".readerToc button")).toHaveCount(5);
+	await expect(page.locator(".readerToc li button")).toHaveCount(5);
 
 	await page.setViewportSize({ width: 744, height: 800 });
-	await expect(page.locator(".readerToc button")).toHaveCount(0);
+	await expect(page.locator(".readerToc li button")).toHaveCount(0);
 	await page.setViewportSize({ width: 1024, height: 800 });
-	await expect(page.locator(".readerToc button")).toHaveCount(5);
+	await expect(page.locator(".readerToc li button")).toHaveCount(5);
 
 	const oldScrollMax = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 	await page.locator("#bodyContainer").evaluate((body) => {
@@ -203,7 +203,7 @@ test("@webkit rebuilds across Split View and refreshes targets after content gro
 	});
 	await page.waitForFunction((previous) => document.documentElement.scrollHeight - innerHeight > previous + 1000, oldScrollMax);
 	await page.waitForTimeout(100);
-	await page.locator(".readerToc button").last().click();
+	await page.locator(".readerToc li button").last().click();
 	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(oldScrollMax + 500);
 });
 
@@ -229,7 +229,84 @@ test("@webkit builds the map when late media turns a short article long", async 
 	});
 
 	await expect(page.locator(".readerToc")).toBeVisible();
-	await expect(page.locator(".readerToc button")).toHaveCount(5);
+	await expect(page.locator(".readerToc li button")).toHaveCount(5);
+});
+
+// Fold: the outline behind a pinch, or a tap on the reading time.
+const outlineArticle = ["Context", "Method", "Evidence", "Tradeoffs", "Practice", "Thanks"]
+	.map((name) => `<h2>${name}</h2>${`<p>${paragraph}</p>`.repeat(10)}`)
+	.join("");
+
+// Two fingers moving from one distance apart to another. True if the page
+// blocked any of it.
+const pinchTo = (page, from, to) =>
+	page.evaluate(
+		async ([start, end]) => {
+			const send = (type, gap) => {
+				const touches = gap ? [{ clientX: 195, clientY: 380 - gap / 2 }, { clientX: 195, clientY: 380 + gap / 2 }] : [];
+				const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches });
+				document.body.dispatchEvent(event);
+				return event.defaultPrevented;
+			};
+			let blocked = send("touchstart", start);
+			for (let step = 1; step <= 10; step++) {
+				await new Promise((resolve) => requestAnimationFrame(resolve));
+				blocked = send("touchmove", start + ((end - start) * step) / 10) || blocked;
+			}
+			return send("touchend", 0) || blocked;
+		},
+		[from, to],
+	);
+
+test("@webkit opens the outline from the reading time, and a row goes to its section", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openPerfPage(page, perfPage(outlineArticle, themeScript));
+	await expect(page.locator(".calmFold"), "nothing is added until it's asked for").toHaveCount(0);
+	await page.locator(".calmOpener").click();
+	const outline = page.getByRole("dialog", { name: "Article outline" });
+	await expect(outline).toBeVisible();
+	await expect(outline.locator(".calmRowName")).toHaveText([new RegExp(`^${articleTitle}.*min left$`), "Context", "Method", "Evidence", "Tradeoffs", "Practice", "Thanks"]);
+	await expect(outline.locator("[aria-current]")).toHaveCount(1);
+	await expect.poll(() => page.locator("article").evaluate((node) => node.inert)).toBe(true);
+
+	await outline.getByRole("button", { name: "Tradeoffs" }).click();
+	await expect(page.locator(".calmFold")).toBeHidden();
+	expect(await page.locator("article").evaluate((node) => node.inert)).toBe(false);
+	const top = await page.locator("h2", { hasText: "Tradeoffs" }).evaluate((node) => node.getBoundingClientRect().top);
+	expect(Math.abs(top - 24)).toBeLessThan(3);
+});
+
+test("@webkit closes the outline with Escape and leaves the page where it was", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openPerfPage(page, perfPage(outlineArticle, themeScript));
+	await page.locator(".calmOpener").click();
+	await expect.poll(() => page.locator("article").evaluate((node) => node.inert)).toBe(true);
+	await page.keyboard.press("Escape");
+	await expect(page.locator(".calmFold")).toBeHidden();
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	await expect(page.locator(".calmOpener")).toBeFocused();
+});
+
+test("@webkit folds on a pinch in, ignores a spread, and never blocks a touch", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openPerfPage(page, perfPage(outlineArticle, themeScript));
+	await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
+	expect(await pinchTo(page, 150, 400), "a spread is the page's own zoom").toBe(false);
+	await page.waitForTimeout(500);
+	await expect(page.locator(".calmFold:not([hidden])")).toHaveCount(0);
+	expect(await pinchTo(page, 400, 150)).toBe(false);
+	await expect(page.locator(".calmFold")).toBeVisible();
+	await expect(page.locator(".calmFold .isHere")).toHaveCount(1);
+	expect(await page.evaluate(() => window.scrollY)).toBe(900);
+});
+
+test("@webkit gives a short article no outline", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openPerfPage(page, perfPage(`<h2>One</h2><p>${paragraph}</p><h2>Two</h2><p>${paragraph}</p><h2>Three</h2><p>${paragraph}</p>`, themeScript));
+	await expect(page.locator(".calmOpener")).toHaveCount(0);
+	await pinchTo(page, 400, 150);
+	await page.waitForTimeout(300);
+	await expect(page.locator(".calmFold:not([hidden])")).toHaveCount(0);
 });
 
 test("@visual matches the canonical compact reading surface", async ({ page }) => {
@@ -409,7 +486,7 @@ test("@webkit builds the map when NetNewsWire 7.3 primary media outside the body
 	});
 
 	await expect(page.locator(".readerToc")).toBeVisible();
-	await expect(page.locator(".readerToc button")).toHaveCount(5);
+	await expect(page.locator(".readerToc li button")).toHaveCount(5);
 });
 
 test("@webkit removes the gaps that feeds' empty blocks leave", async ({ page }) => {
@@ -839,7 +916,7 @@ test("@webkit keeps a malformed footnote link and an emoji story's screenshot fr
 			<p><img id="shot" alt="" width="1200" height="800" src="${svg(1200, 800)}#/new-emoji.png"></p>`,
 	});
 	await expect(page.locator('[data-test="blank"]')).toBeHidden();
-	await expect(page.locator(".readerToc button")).toHaveCount(5);
+	await expect(page.locator(".readerToc li button")).toHaveCount(5);
 	const height = await page.locator("#shot").evaluate((node) => node.getBoundingClientRect().height);
 	expect(height).toBeGreaterThan(200);
 });
@@ -1021,7 +1098,6 @@ function perfPage(bodyHtml, script) {
 		<body>
 			<nav class="readerToc" aria-label="Article sections" hidden>
 				<div class="readerTocTitle">Sections</div>
-				<div class="readerTocContext" aria-hidden="true"></div>
 				<ol id="readerTocList"></ol>
 			</nav>
 			<header class="articleHeader" id="readerTop">
@@ -1603,7 +1679,7 @@ test("@webkit grows the gap between paragraphs with the reader's text size, and 
 // default Dynamic Type setting). The @supports test is swapped for one every
 // browser passes, so the iOS block applies here as it does on a phone.
 const iosStylesheet = (systemSize) =>
-	stylesheet.replaceAll("[[font-size]]", String(systemSize)).replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: block)");
+	stylesheet.replaceAll("[[font-size]]", String(systemSize)).replaceAll("@supports (-webkit-touch-callout: none)", "@supports (display: block)").replaceAll("@supports not (-webkit-touch-callout: none)", "@supports not (display: block)");
 
 // On iOS, device-width is the screen's portrait width whatever the window or
 // pane: 440px or less on every iPhone, 744px or more on every iPad.
@@ -2146,4 +2222,228 @@ test.describe("on a touch screen", () => {
 		});
 		expect(result).toEqual({ beforeEnd: true, before: true, m1: true, m2: true, fs: true, substack: true, above: true });
 	});
+});
+
+// The Mac column by text size: about 34.5 times the text, so a line holds the same
+// number of letters at every size. NetNewsWire writes the two largest classes as
+// xLargeText and xxLargeText; its page has no doctype, so the case doesn't matter.
+const macColumns = { smallText: [15.75, 544], mediumText: [17.5, 604], largeText: [19.25, 665], xLargeText: [21.25, 734], xxLargeText: [23.25, 803] };
+const layoutAt = (size) => {
+	document.getElementById("bodyContainer").className = `articleBody ${size}`;
+	const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+	const toc = document.querySelector(".readerToc");
+	const text = box("#bodyContainer");
+	return {
+		font: parseFloat(getComputedStyle(document.getElementById("bodyContainer")).fontSize),
+		text: text.width,
+		title: box(".articleHeader").width,
+		mapShown: getComputedStyle(toc).display !== "none",
+		mapLeft: box(".readerToc").left,
+		mapGap: text.left - box(".readerToc").right,
+		overflow: document.documentElement.scrollWidth - innerWidth,
+	};
+};
+
+test("@webkit keeps the Mac's line length steady at every text size, title and text together", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await loadFixture(page, { paragraphCount: 24 });
+	for (const [size, [font, column]] of Object.entries(macColumns)) {
+		const seen = await page.evaluate(layoutAt, size);
+		expect.soft(seen.font, `${size}: text size`).toBeCloseTo(font, 2);
+		expect.soft(Math.abs(seen.text - column), `${size}: column ${seen.text}`).toBeLessThan(1);
+		expect.soft(seen.text / seen.font, `${size}: column over text size`).toBeGreaterThan(34.3);
+		expect.soft(seen.text / seen.font, `${size}: column over text size`).toBeLessThan(34.8);
+		expect.soft(seen.title, `${size}: title as wide as the text`).toBe(seen.text);
+	}
+});
+
+test("@webkit keeps the reading map on screen and just beside the text at every text size and pane width", async ({ page }) => {
+	for (const width of [821, 860, 900, 960, 1080, 1280, 1600]) {
+		await page.setViewportSize({ width, height: 800 });
+		await loadFixture(page, { paragraphCount: 36 });
+		for (const size of Object.keys(macColumns)) {
+			const seen = await page.evaluate(layoutAt, size);
+			expect.soft(seen.mapShown, `${size} @${width}: map shows`).toBe(true);
+			expect.soft(seen.mapLeft, `${size} @${width}: map inside the pane`).toBeGreaterThanOrEqual(8);
+			expect.soft(Math.abs(seen.mapGap - 12), `${size} @${width}: map 12px from the text, got ${seen.mapGap}`).toBeLessThan(1.5);
+			expect.soft(seen.overflow, `${size} @${width}: no sideways scroll`).toBeLessThanOrEqual(0);
+		}
+	}
+});
+
+test("@webkit shows a whole section name beside the widest columns", async ({ page }) => {
+	for (const width of [1080, 1180, 1280]) {
+		await page.setViewportSize({ width, height: 800 });
+		await loadFixture(page, { headings: ["The man with the key", "What the room gave me", "A list of the birds", "The wobbling table", "The door on the latch"].map((text) => ({ level: 2, text })), paragraphCount: 30 });
+		for (const size of ["xLargeText", "xxLargeText"]) {
+			const label = await page.evaluate((name) => {
+				document.getElementById("bodyContainer").className = `articleBody ${name}`;
+				const toc = document.querySelector(".readerToc");
+				toc.dispatchEvent(new MouseEvent("mouseenter"));
+				const node = toc.querySelectorAll(".readerTocName span:first-child")[2];
+				const box = node.getBoundingClientRect();
+				// 50vw counts a scroll bar that takes up room; the Mac's floats over the page.
+				return { cut: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight + 1, left: box.left + (innerWidth - document.documentElement.clientWidth) / 2, width: box.width };
+			}, size);
+			expect.soft(label.width, `${size} @${width}: has room`).toBeGreaterThan(60);
+			expect.soft(label.cut, `${size} @${width}: not cut`).toBe(false);
+			expect.soft(label.left, `${size} @${width}: on screen`).toBeGreaterThanOrEqual(0);
+		}
+	}
+});
+
+test("@webkit leaves the iPhone and iPad column alone, whatever text size class NetNewsWire adds", async ({ browser }) => {
+	for (const [name, device] of Object.entries(iosDevices)) {
+		await withDevice(browser, device, async (page) => {
+			await loadFixture(page, { paragraphCount: 3, css: iosStylesheet(17) });
+			const widths = [];
+			for (const size of Object.keys(macColumns)) widths.push((await page.evaluate(layoutAt, size)).text);
+			const room = await page.evaluate(() => document.body.clientWidth - parseFloat(getComputedStyle(document.body).paddingLeft) * 2);
+			expect(new Set(widths).size, `${name}: one width`).toBe(1);
+			expect(widths[0], `${name}: width`).toBeCloseTo(Math.min(665, room), 0);
+		});
+	}
+});
+
+test("@webkit curls straight quotes in titles, and leaves what can't be told apart", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const item of titleQuoteCases) {
+		const html = item.english === false ? "<p>Der Text und das Bild, nicht für die Leser und mit dem Ton, ist ein Test von der Redaktion.</p>" : `<p>${paragraph}</p><p>What the room gave me was an hour that nobody had plans for, and that is the point of it.</p>`;
+		await loadFixture(page, { paragraphCount: 0, title: item.title, html });
+		const text = await page.evaluate(() => ({ title: document.querySelector(".articleTitle h1").textContent, body: document.getElementById("bodyContainer").textContent.includes("“") }));
+		expect.soft(text.title, item.platform).toBe(item.curled);
+		expect.soft(text.body, `${item.platform}: article text untouched`).toBe(false);
+	}
+	// With no article text to go by, paired quotes stay and apostrophes still change.
+	await loadFixture(page, { paragraphCount: 0, title: `"Frozen" Isn't Over` });
+	expect(await page.locator(".articleTitle h1").textContent()).toBe(`"Frozen" Isn’t Over`);
+});
+
+test("@webkit sets poems from every platform as article text with their lines, and leaves code alone", async ({ page }) => {
+	for (const width of [390, 1280]) {
+		for (const item of poemCases) {
+			await loadCase(page, item.html, width);
+			const seen = await page.evaluate(() => {
+				const pre = document.getElementById("p");
+				const style = getComputedStyle(pre);
+				const body = getComputedStyle(document.getElementById("bodyContainer"));
+				const range = document.createRange();
+				range.selectNodeContents(pre);
+				return {
+					asText: style.fontFamily === body.fontFamily && style.fontSize === body.fontSize && style.lineHeight === body.lineHeight,
+					plain: style.backgroundColor === "rgba(0, 0, 0, 0)" && style.paddingLeft === "0px",
+					indents: new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size,
+					copy: document.querySelectorAll(".calmCopy").length,
+					overflow: document.documentElement.scrollWidth - innerWidth,
+				};
+			});
+			expect.soft(seen.asText, `${item.platform} @${width}: article text`).toBe(item.poem);
+			expect.soft(seen.plain, `${item.platform} @${width}: no box`).toBe(item.poem);
+			if (item.poem) {
+				expect.soft(seen.indents, `${item.platform} @${width}: four lines`).toBeGreaterThanOrEqual(4);
+				expect.soft(seen.copy, `${item.platform} @${width}: no Copy`).toBe(0);
+			}
+			expect.soft(seen.overflow, `${item.platform} @${width}: fits`).toBeLessThanOrEqual(0);
+		}
+	}
+});
+
+test("@webkit hides an article's repeated title only when it opens with exactly that, and keeps the map right", async ({ page }) => {
+	for (const item of repeatedTitleCases) {
+		await loadFixture(page, { paragraphCount: 0, title: "Don't Rush the Morning", link: "https://blog.example.com/morning", html: withImages(item.html, svg) });
+		const seen = await page.evaluate(() => {
+			const next = document.querySelector("[data-calm-repeat] + *");
+			return { hidden: document.getElementById("t").getClientRects().length === 0, marked: document.querySelectorAll("[data-calm-repeat]").length, gap: next ? getComputedStyle(next).marginTop : "0px" };
+		});
+		expect.soft(seen.hidden, item.platform).toBe(item.hidden);
+		expect.soft(seen.marked, `${item.platform}: blocks hidden`).toBe(item.hidden ? 1 : 0);
+		expect.soft(seen.gap, `${item.platform}: no gap left behind`).toBe("0px");
+	}
+	// No title, nothing to repeat.
+	await loadFixture(page, { title: "", paragraphCount: 1, html: "" });
+	expect(await page.locator("[data-calm-repeat]").count()).toBe(0);
+});
+
+test("@webkit keeps the title steps under 10 ms on a huge article", async ({ page }) => {
+	const { steps } = await passTimes(page, `<div><div><h2>${articleTitle}</h2>${stressArticle()}</div></div>`);
+	expect(steps.hideRepeatedTitle + steps.curlTitleQuotes).toBeLessThan(10);
+});
+
+// The byline's dots sit between items. An item that starts a new line starts flush
+// with the row, and its dot falls past the edge that the row is clipped to.
+const bylines = {
+	short: ["Ana Whitlock", "Dec 28, 2026", "Field Notes"],
+	"long feed name": ["Ana Whitlock", "Dec 28, 2026", "The Quarterly Review of Small Libraries and Reading Rooms"],
+	"long author": ["Ana Whitlock, Tomas Reyes-Lindqvist, and Four Other Volunteers", "Dec 28, 2026", "Field Notes"],
+	"one long word": ["Ana", "Dec 28, 2026", "smalllibrariesandreadingroomsquarterly.example.com"],
+	"no author": ["", "Dec 28, 2026", "The Quarterly Review of Small Libraries"],
+};
+
+test("@webkit never starts a wrapped byline line with a dot", async ({ page }) => {
+	let wrapped = 0;
+	let inline = 0;
+	for (const dir of ["ltr", "rtl"]) {
+		for (const width of [320, 375, 402, 430, 1280]) {
+			await page.setViewportSize({ width, height: 800 });
+			for (const [name, [author, date, feed]] of Object.entries(bylines)) {
+				const meta = `<span class="byline">${author}</span>\n<span class="metaDate"><a href="#">${date}</a></span>\n<span class="feedName"><a href="#">${feed}</a></span>\n<span class="readingTime">4 min</span>`;
+				await loadFixture(page, { paragraphCount: 2, meta });
+				for (const scale of ["100%", "150%"]) {
+					const seen = await page.evaluate(({ dir, scale }) => {
+						document.documentElement.dir = dir;
+						document.documentElement.style.fontSize = scale;
+						const row = document.querySelector(".articleMeta");
+						const edge = row.getBoundingClientRect();
+						const rtl = dir === "rtl";
+						const items = Array.from(row.children).filter((item) => item.getClientRects().length && item.textContent.trim());
+						const text = items.map((item) => {
+							const range = document.createRange();
+							range.selectNodeContents(item);
+							const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+							const lineTop = Math.min(...rects.map((rect) => rect.top));
+							const line = rects.filter((rect) => rect.top < lineTop + 4);
+							const start = rtl ? edge.right - Math.max(...line.map((rect) => rect.right)) : Math.min(...line.map((rect) => rect.left)) - edge.left;
+							return { start, top: lineTop, bottom: Math.max(...rects.map((rect) => rect.bottom)), box: item.getBoundingClientRect() };
+						});
+						const gap = parseFloat(getComputedStyle(row).columnGap);
+						const dateRange = document.createRange();
+						dateRange.selectNodeContents(row.querySelector(".metaDate a"));
+						return {
+							dateLines: new Set(Array.from(dateRange.getClientRects(), (rect) => Math.round(rect.top))).size,
+							tap: innerWidth > 820 ? 44 : parseFloat(getComputedStyle(row.querySelector(".metaDate a"), "::after").height),
+							clip: getComputedStyle(row).clipPath,
+							gap,
+							items: text.map((item, index) => {
+								const before = text[index - 1];
+								const startsLine = !before || item.top > before.top + 8;
+								const end = before && (rtl ? edge.right - before.box.left : before.box.right - edge.left);
+								return { startsLine: Boolean(before) && startsLine, first: !before, start: item.start, space: before && item.start - end, level: before && item.top - before.top, clear: before && item.top - before.bottom };
+							}),
+							overflow: document.documentElement.scrollWidth - innerWidth,
+						};
+					}, { dir, scale });
+					const where = `${name} @${width} ${dir} ${scale}`;
+					expect.soft(seen.clip, where).toMatch(/^inset\(-\d+px -4px\)$/);
+					expect.soft(seen.gap, `${where}: the dot's middle is outside the clip`).toBeGreaterThan(12);
+					expect.soft(seen.dateLines, `${where}: the date stays on one line`).toBe(1);
+					expect.soft(seen.tap, `${where}: tap target`).toBeGreaterThanOrEqual(43.9);
+					expect.soft(seen.overflow, `${where}: fits`).toBeLessThanOrEqual(0);
+					for (const item of seen.items) {
+						if (item.first) continue;
+						if (item.startsLine) {
+							wrapped += 1;
+							expect.soft(item.clear, `${where}: lines don't touch`).toBeGreaterThan(2);
+							expect.soft(Math.abs(item.start), `${where}: wrapped item flush, got ${item.start}`).toBeLessThan(1);
+						} else {
+							inline += 1;
+							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1.5);
+							expect.soft(Math.abs(item.space - seen.gap), `${where}: room for one dot, got ${item.space}`).toBeLessThan(1);
+						}
+					}
+				}
+			}
+		}
+	}
+	expect(wrapped).toBeGreaterThan(20);
+	expect(inline).toBeGreaterThan(20);
 });

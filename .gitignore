@@ -1,9 +1,11 @@
 .DS_Store
 *.nnwtheme.zip
 !Calm.nnwtheme.zip
-!map-test/*.nnwtheme.zip
+!map-test/CalmFold.nnwtheme.zip
 map-test/checks.html
 map-test/fold-*.html
+map-test/show-*.html
+map-test/debug.html
 map-test/others*.html
 map-test/mac-*.html
 map-test/ipad.html

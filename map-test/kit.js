@@ -10,6 +10,8 @@ var pinch=async(o)=>{const mid=o.mid||innerHeight/2,a=o.from,b=o.to,n=o.steps||1
 var isOpen=()=>{const l=$(".calmFold");return !!l&&!l.hidden;};
 var seen=(e)=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"&&r.top<innerHeight&&r.bottom>0;};
 var point=(type,el,x,y,id)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id||7,isPrimary:true,clientX:x,clientY:y,bubbles:true,cancelable:true,button:0,pointerType:"touch"}));
+// Draws the rail as if the pointer were on it: a page can't fake :hover.
+var unhover=(r)=>{if(r.cssRules&&r.cssRules.length&&!r.selectorText){Array.from(r.cssRules).forEach(unhover);return;}if(r.selectorText&&/readerToc/.test(r.selectorText)&&/hover/.test(r.selectorText)&&!/button[^ ]*:is\\(:hover|button:hover|Back:hover/.test(r.selectorText))r.selectorText=r.selectorText.replace(/:is\\(:hover[^)]*\\)/g,".isScrubbing").replace(/:hover/g,".isScrubbing");};
 var h2=(n)=>$$(".articleBody h2")[n];
 var topOf=(e)=>e.getBoundingClientRect().top;
 `;

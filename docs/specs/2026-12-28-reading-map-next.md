@@ -1,8 +1,10 @@
-# Reading map, next: Fold, Marks, Thumb, and a fuller rail
+# Reading map, next: the pinch, and a rail that matches it
 
-Prototype, not approved for release. Raisul asked on 2026-12-28 for the dots
-to be more useful and faster, to reach the iPhone, and to use pinch or another
-gesture. One phone map stays; the other two go before a release.
+Not released. Raisul asked on 2026-12-28 for the dots to be more useful and
+faster, to reach the iPhone, and to use pinch or another gesture. He was shown
+three phone maps the same day and picked **Fold**, then asked to elevate the
+pinch and to align the rail with it. He plans to release them with 1.5.2. None
+of that is a yes to release.
 
 ## What was true before
 
@@ -29,30 +31,71 @@ From its source (27ea384) and WebKit's, both read on 2026-12-28:
   long press (link menus, selection, and NetNewsWire's menu in full screen),
   image taps (its viewer).
 - **Holding and dragging the iPhone's scroll bar** is a system feature. Marks
-  gives it section names.
+  gave it section names.
 - **Nothing persists.** The web view's store is thrown away, so "where you've
   been" lasts only while the article is open.
 
-## The three phone maps
+## The pinch
 
-- **Fold (the pick).** Pinch in; the text fades and the headings close up into
-  an outline, with your place and what's left there. Tap or spread to open. The
-  reading time opens it too. It covers the article and never folds it, so the
-  scroll height, NetNewsWire's saved place and rotation are untouched. Its touch
-  listeners are passive and can't block anything. It does no work while you read.
-- **Marks.** Dashes beside the scroll bar while scrolling; names when moving
-  fast. Nothing to touch. You can see where you are but can't pick a section.
-- **Thumb.** A bar on the way back up. Press, slide, lift. One-handed, but it
-  adds a floating control to the page.
+The first Fold faded the text and let the headings float over it to a list.
+It looked broken halfway and ended as a plain list. Now nothing flies in:
+
+1. Each line of text turns into a thin grey line where it stood.
+2. Those lines close up between their headings. Headings stay in order and never
+   cross or overlap.
+3. What's left is the rail's own mark.
+
+It follows the fingers both ways: the same distance apart always draws the same
+picture. What's under the fingers holds still. When they lift, a spring with no
+bounce finishes in about a third of a second. The article is measured once as
+the fingers land, then only scaled and faded, so its scroll height and
+NetNewsWire's saved place are untouched. Touch listeners are passive. Nothing
+runs while you read. Reduced Motion gets a short fade.
+
+Ideas taken, not looks:
+
+- LiquidText's pinch: what you fold away stays as a thin band, sized by how much
+  is hidden.
+- Elision based text zooming (Davis, UBC): anchor on the thing under the
+  pointer, hide in small steps.
+- Paperfold: words that survive the zoom move; nothing is swapped, and it can
+  stop halfway or go back.
+- Apple, Designing Fluid Interfaces (WWDC18): redirect at any moment, no bounce
+  the finger didn't give it.
+- Bringhurst and John D. Berry on contents pages: keep a number close to its
+  title, no dot leaders.
+
+## Three versions
+
+| | Ends as | Because readers |
+| --- | --- | --- |
+| **Fold** | headings, each with one mark as long as its section | step back to choose the next section, and don't want to lose their place |
+| **Whole page** | the article as a small page, dark where the screen is, names beside it; slide to any spot | remember where on the page something was |
+| **First lines** | every paragraph's first line under its heading | skim first lines before they commit |
 
 An article without headings is listed by the first words of a paragraph every
 so often. They are the writer's words, so Calm still never invents a section.
 
-## The rail (Mac and iPad)
+Not picked earlier, and taken out (code in 8b7c3f2): **Marks**, dashes beside
+the scroll bar; **Thumb**, a bar on the way back up.
 
-Kept: dash length for section length, every name on approach, sections behind
-you fainter, minutes on the name under the pointer, a mark for up to 16
-sections, a way back after a jump, names beside the finger on iPad.
+## The rail (Mac and iPad): the same map
+
+Same on both: a mark as long as its section; faint behind you, dark where you
+are, grey ahead; your own mark split into read and left; names in the article's
+own face; one number, the time left, beside your section; the same section and
+time at every scroll position; the same way back after a jump; the same curve
+and time.
+
+Different on purpose:
+
+- A pointer can ask, so the name under it adds that section's length. A finger
+  covers what it asks about.
+- Rail names are regular weight at a small size, bold only where you are. The
+  fold's names are the headings themselves.
+- The rail never covers the text on a Mac with room in the margin. In a narrow
+  window, or on an iPad, the names open in a panel over it.
+- When the margin can't hold a name and the time, the name wins.
 
 Dropped: marks for figures (noise), a "visited" state (it can't be remembered),
 spacing by length (short sections became impossible to hit).
@@ -60,6 +103,5 @@ spacing by length (short sections became impossible to hit).
 ## Not done
 
 - Nothing has run on an iPhone, iPad or Mac, or in WebKit.
-- The Playwright suite still tests the old single label and wasn't updated.
-- `map-test/`, `scripts/map-test.mjs`, two of the three maps and `mapIs()` go
-  before a release.
+- The Playwright suite is updated, with four tests for the pinch, but hasn't run.
+- `map-test/` and `scripts/map-test.mjs` go before a release.
