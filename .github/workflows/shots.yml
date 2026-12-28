@@ -1,0 +1,32 @@
+name: Shots (temporary)
+on:
+  push:
+    branches: [claude/calm-1-5-2-9anpgu]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ["mac", "iPad Air 11", "iPhone 17"]
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Shoot
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 https://github.com/Ranchero-Software/NetNewsWire.git "$RUNNER_TEMP/nnw"
+          export NNW="$RUNNER_TEMP/nnw"
+          mkdir "$RUNNER_TEMP/base"; git archive origin/main Calm.nnwtheme | tar -x -C "$RUNNER_TEMP/base"
+          export BEFORE="$RUNNER_TEMP/base/Calm.nnwtheme" AFTER="$PWD/Calm.nnwtheme"
+          bash shots/build.sh "${{ matrix.target }}" "$PWD/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.target }}
+          path: out
