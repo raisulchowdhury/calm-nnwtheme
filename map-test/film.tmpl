@@ -1,30 +1,36 @@
 <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>film</title>
-<style>body{margin:0;background:#77756f;display:flex;gap:10px;overflow:hidden}.box{position:relative;overflow:hidden;width:390px;height:844px;background:GROUND;zoom:1.04}iframe{display:block;border:0;width:390px;height:844px}.tip{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(128,124,118,.35);box-shadow:inset 0 0 0 1.5px rgba(128,124,118,.5);opacity:0}</style>
+<style>body{margin:0;background:#77756f;display:flex;gap:10px;overflow:hidden}.box{position:relative;overflow:hidden;width:402px;height:874px;background:GROUND}iframe{display:block;border:0;width:402px;height:768px;margin-top:106px}.under{position:absolute;inset:0 0 auto;height:134px;background:linear-gradient(GROUND 100px,transparent)}.tip{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(150,146,140,.35);box-shadow:inset 0 0 0 1.5px rgba(150,146,140,.55);opacity:0}</style>
 <body><script src="kit.js"></script><script>
 const HTML=PAGE;
-const ease=(t)=>t*t*(3-2*t);
-// 1 reading, 30 folding, 1 folded, 26 opening another section, 1 there.
-const N=30,M=26,states=[];
-for(let i=0;i<=N;i++)states.push({fold:ease(i/N)});
-while(states.length%3)states.push({fold:1});
-const turn=states.length;
-for(let i=0;i<=M;i++)states.push({open:ease(i/M)});
-while(states.length%3)states.push({open:1});
-const mid=400,rest=300;
+// Every frame is a sixtieth of a second on a clock of its own, so the springs are
+// drawn as they really run. Three frames at a time; resizing the window moves on.
+const HZ=60,MID=400,WIDE=300,PICK=5,frames=[];
+const swing=(t)=>.5-.5*Math.cos(Math.PI*t);
+const add=(n,f)=>{for(let i=0;i<n;i++)frames.push(f(i))};
+// Pinch in and let go before the end; the spring finishes it.
+add(1,()=>({start:1}));add(50,(i)=>({p:swing((i+1)/50*.84),on:Math.min(1,(i+1)/6)}));add(1,()=>({end:1,on:1}));add(34,(i)=>({on:Math.max(0,1-(i+1)/8)}));
+// Tap a heading.
+add(8,(i)=>({tip:(i+1)/8}));add(1,()=>({tap:1,tip:1}));add(62,(i)=>({tip:Math.max(0,1-(i+1)/8)}));
+// Pinch a little, change your mind.
+add(1,()=>({start:1}));add(24,(i)=>({p:.24*swing((i+1)/24),on:Math.min(1,(i+1)/6)}));add(1,()=>({end:1,on:1}));add(26,(i)=>({on:Math.max(0,1-(i+1)/8)}));
+while(frames.length%3)frames.push({});
+// #s1,9,17 lays those frames side by side instead.
+const strip=location.hash[1]==="s"?location.hash.slice(2).split(",").map(Number):null;
+if(strip){document.body.style.flexWrap="wrap";document.body.style.zoom=.47}
 let step=(+location.hash.slice(1)||0)-1,busy=false;
-const boxes=[0,1,2].map(()=>{const b=document.createElement("div");b.className="box";b.innerHTML='<iframe aria-hidden="true"></iframe><i class="tip"></i><i class="tip"></i>';document.body.append(b);return b});
-const tips=(b,on,m,gap)=>{const t=b.querySelectorAll(".tip");[-1,1].forEach((k,i)=>{t[i].style.opacity=on;t[i].style.left=195+k*gap*.35+"px";t[i].style.top=m+k*gap*.47+"px"})};
-const show=async(b,s)=>{const w=b.firstChild.contentWindow;if(!s)return;
-if("fold" in s){const gap=rest*(0.97-s.fold*0.51);
-if(!b.started){b.started=1;await w.eval("go(1650)");w.eval("fire('touchstart',two("+mid+","+rest+"))");}
-w.eval("fire('touchmove',two("+mid+","+(s.fold?gap:rest)+"))");
-const on=s.fold<=0?.0:s.fold>=1?0:Math.min(1,s.fold/.03,(1-s.fold)/.03);tips(b,on,mid,gap);}
-else{if(!b.opened){b.opened=1;w.eval("fire('touchend',two("+mid+",138))");await w.eval("wait(700)");w.eval("document.activeElement.blur()");
-b.mid=await w.eval("(()=>{const r=$$('.calmFold li')[5].querySelector('.calmRowName').getBoundingClientRect();return r.top+r.height/2})()");w.eval("fire('touchstart',two("+b.mid+",150))");}
-const gap=150*(1.04+s.open*.86);if(s.open)w.eval("fire('touchmove',two("+b.mid+","+gap+"))");
-if(s.open>=1){w.eval("fire('touchend',two("+b.mid+","+gap+"))");await w.eval("wait(300)");}
-tips(b,s.open<=0||s.open>=1?0:Math.min(1,s.open/.03,(1-s.open)/.03),b.mid,gap);}
-await w.eval("frame()");await w.eval("frame()");};
-const next=async()=>{if(busy)return;busy=true;step++;await Promise.all(boxes.map((b,i)=>show(b,states[step*3+i])));document.title="step "+step+" of "+states.length/3;busy=false;};
-addEventListener("load",()=>setTimeout(async()=>{boxes.forEach(b=>b.firstChild.srcdoc=HTML);await new Promise(r=>setTimeout(r,1500));boxes.forEach(b=>b.firstChild.contentWindow.eval(KIT));await next();addEventListener("resize",next);},7000));
+const boxes=(strip||[0,1,2]).map(()=>{const b=document.createElement("div");b.className="box";b.innerHTML='<iframe aria-hidden="true"></iframe><i class="under"></i>BUTTONS<i class="tip"></i><i class="tip"></i>';document.body.append(b);b.at=0;b.gap=WIDE;return b});
+const setup=`var Q=[],T=1000,N=0;window.requestAnimationFrame=(f)=>{Q.push([++N,f]);return N};window.cancelAnimationFrame=(n)=>{Q=Q.filter((q)=>q[0]!==n)};
+var tick=()=>{T+=1000/${HZ};const q=Q;Q=[];q.forEach((x)=>x[1](T))};
+var touch=(type,pts)=>{const t=pts.map((q,i)=>new Touch({identifier:i,target:document.body,clientX:q[0],clientY:q[1]}));const e=new TouchEvent(type,{touches:t,targetTouches:t,changedTouches:t,bubbles:true,cancelable:true});Object.defineProperty(e,"timeStamp",{value:T});document.body.dispatchEvent(e)};`;
+const play=(b,s)=>{const w=b.firstChild.contentWindow,[one,other]=b.querySelectorAll(".tip");
+const put=(t,x,y,o)=>{t.style.left=x+"px";t.style.top=106+y+"px";t.style.opacity=o};
+if(s.start){b.gap=WIDE;w.eval(`touch("touchstart",two(${MID},${WIDE}))`)}
+if("p" in s){b.gap=WIDE*(.97-s.p*.51);w.eval(`touch("touchmove",two(${MID},${b.gap}))`)}
+if(s.end)w.eval(`touch("touchend",[])`);
+if("tip" in s){if(!b.pick)b.pick=w.eval(`(()=>{const r=$$(".calmFold li")[${PICK}].querySelector(".calmRowName").getBoundingClientRect();return r.top+r.height/2})()`);put(one,120,b.pick,s.tip*.9);put(other,0,0,0)}
+else{put(one,201-b.gap*.35,MID-b.gap*.47,s.on||0);put(other,201+b.gap*.35,MID+b.gap*.47,s.on||0)}
+if(s.tap)w.eval(`$$(".calmFold li")[${PICK}].querySelector("button").click();document.activeElement.blur()`);
+w.eval("tick()")};
+const next=async()=>{if(busy)return;busy=true;step++;boxes.forEach((b,i)=>{const to=Math.min(frames.length-1,strip?strip[i]:step*3+i);while(b.at<=to)play(b,frames[b.at++])});await new Promise(r=>setTimeout(r,60));document.title="step "+step+" of "+frames.length/3;busy=false;};
+addEventListener("load",()=>setTimeout(async()=>{boxes.forEach(b=>b.firstChild.srcdoc=HTML);await new Promise(r=>setTimeout(r,1500));for(const b of boxes){const w=b.firstChild.contentWindow;w.eval(KIT);await w.eval("go(1650)");w.eval(setup)}await next();addEventListener("resize",next);},4000));
 </script>

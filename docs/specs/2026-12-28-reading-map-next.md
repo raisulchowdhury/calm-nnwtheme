@@ -37,32 +37,43 @@ From its source (27ea384) and WebKit's, both read on 2026-12-28:
 
 ## The pinch
 
-1. The article's words fade, each held between its two headings, so nothing runs
-   over anything.
-2. The headings close up and travel down to their place. They stay in order and
-   never cross.
+1. The page shrinks with your fingers from the first touch. Every gap closes by
+   the same share at the same time, so the page keeps its shape while it gets
+   smaller, then eases into the size of the list.
+2. The article's words fade, each held between its two headings, so nothing runs
+   over anything. The far paragraphs go first and the one you're on goes last.
+   Headings stay in order and never cross.
 3. On the way each heading changes from the article's serif to the list's sans.
    Every word is drawn at one place, width and baseline in both faces, so it
    changes where it stands instead of showing double.
-4. What's left is the title and the list, low enough for a thumb. Where you were
-   is dark, the rest is grey. No lines, numbers, icons or buttons.
+4. What's left is the title and the list, in the middle of the space between
+   NetNewsWire's buttons. Where you were is dark, the rest is grey. No lines,
+   numbers, icons or buttons.
 
 **Clear of NetNewsWire's buttons.** On an iPhone the article runs under the
 floating buttons to the bottom of the screen, and the page is told nothing about
 them (`safe-area-inset-bottom` is 0). Their top edge is 76 points up, so on touch
-screens the list ends 96 points up. Found on Raisul's iPhone, Dec 29.
+screens nothing rests lower than 96 points up. Found on Raisul's iPhone, Dec 29.
+A list too long for the screen scrolls, and fades out before the buttons.
 
 **One heading is always marked.** Above the first heading, that's the one you're
 about to reach. Before, only the title was marked there, and it always is light,
 so nothing showed.
 
 Tap a heading, or spread two fingers over it, to open the article there. Tap the
-empty page to go back to the exact line you left. On an iPad or a Mac there's no
-thumb to reach with, so the list sits in the middle.
+empty page to go back to the exact line you left.
+
+**Close rows that are hard to mis-tap.** Rows are about 34 points apart, less
+than Apple's 44, so the finger is followed instead of the first touch. The
+heading under it lights up, sliding moves the light to another, and lifting opens
+the lit one. Sliding off the list opens nothing, and neither does a flick. On a
+list that scrolls, the light waits 90 ms so a scroll doesn't flash. VoiceOver,
+the keyboard and a mouse still use plain clicks.
 
 It follows the fingers both ways: the same distance apart always draws the same
-picture. When they lift, a spring with no bounce finishes in about a third of a
-second. The article is measured once as the fingers land and never laid out
+picture. When they lift, a spring with no bounce finishes it, a little slower
+after a tap, because the eye has to follow it alone. In the last moment of the way
+back in, a new touch finishes it at once and scrolls the page. The article is measured once as the fingers land and never laid out
 again, so its scroll height and NetNewsWire's saved place are untouched. Touch
 listeners are passive. Nothing runs while you read. Reduced Motion gets a short
 fade.
@@ -82,8 +93,12 @@ VoiceOver hears the name, how long each section takes, and where you are.
   screen after pinch".
 - The end screen: a title page, with everything low ("Like 3 more than others"),
   then "A. Serif title, sans list".
-- Two changes from the picture he picked. Rows are 44 px apart, so a thumb can
-  hit them. The grey is Calm's own muted colour, dark enough to read.
+- The grey is Calm's own muted colour, darker than in the picture he picked, so
+  it can be read.
+- On his iPhone, Dec 29: "The end screen feels off", then "Can they be vertically
+  middle aligned? Also too much gap between sub headers. Think through the
+  animations better". So: the middle, rows 34 apart instead of 44, and new motion.
+  Of the still and the clip: "Yes, build it".
 
 Earlier phone maps, taken out (code in 8b7c3f2): dashes beside the scroll bar,
 and a bar on the way back up.

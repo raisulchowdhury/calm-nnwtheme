@@ -2,8 +2,8 @@
 
 On `claude/calm-map-next-a1y2dm` only, on top of `claude/calm-next-preview`.
 Raisul picked the design on 2026-12-28: the text fades, the headings close up,
-and the page ends as a serif title over a sans list, low near the thumb, with
-nothing else on it. He plans to release it with 1.5.2, but only after he has
+and the page ends as a serif title over a sans list, in the middle of the screen
+(his Dec 29 change), with nothing else on it. He plans to release it with 1.5.2, but only after he has
 tested the combined copy and says so.
 
 - **What and why:** `docs/specs/2026-12-28-reading-map-next.md`.
@@ -17,7 +17,10 @@ tested the combined copy and says so.
 - **Dec 29:** Raisul tried it on his iPhone: "The end screen feels off". The list
   ran under NetNewsWire's bottom buttons and no heading was marked at the start of
   an article. Both fixed; `map-test` has sheets with the buttons drawn in
-  (`phone-dark`, `phone`, `phone-one`). Waiting for him to try it again.
+  (`phone-dark`, `phone`, `phone-one`).
+- **Dec 29, later:** centered, tighter rows, new motion, and a press that follows
+  the finger, so close rows are hard to mis-tap. He said "Yes, build it" to a
+  still and a clip. Waiting for him to try it on his iPhone.
 - **Not run:** the Playwright suite (updated, with four tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it:** match the rail's names to the list's face if he
