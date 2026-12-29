@@ -88,41 +88,6 @@
 	}
 }
 
-/*
- * Mac: the column follows NetNewsWire's text size, so a line holds about the
- * same number of letters (75 or so) at every size. The column used to stay at
- * 665px, which ran from about 60 letters at the largest size to 90 at the
- * smallest. Large keeps that 665px. The size class is on the article, so the
- * column is set from the root for the title, the text and the reading map.
- * iPhone and iPad keep the measure above.
- */
-@supports not (-webkit-touch-callout: none) {
-	:root:has(.articleBody.smallText) {
-		--reader-measure: 34rem;
-		--reader-half-measure: 17rem;
-	}
-
-	:root:has(.articleBody.mediumText) {
-		--reader-measure: 37.75rem;
-		--reader-half-measure: 18.875rem;
-	}
-
-	:root:has(.articleBody.largeText) {
-		--reader-measure: 41.5625rem;
-		--reader-half-measure: 20.78125rem;
-	}
-
-	:root:has(.articleBody.xlargeText) {
-		--reader-measure: 45.875rem;
-		--reader-half-measure: 22.9375rem;
-	}
-
-	:root:has(.articleBody.xxlargeText) {
-		--reader-measure: 50.1875rem;
-		--reader-half-measure: 25.09375rem;
-	}
-}
-
 *,
 *::before,
 *::after {
@@ -1250,9 +1215,7 @@ sub {
 	position: fixed;
 	z-index: 1;
 	top: 0;
-	/* Beside the text, whether the text fills its measure or the pane is
-	   narrower and the page padding sets its edge. */
-	right: calc(min(50% + var(--reader-half-measure), 100% - var(--reader-page-pad-x)) + 0.75rem);
+	right: calc(50% + var(--reader-half-measure) + 0.75rem);
 	left: auto;
 	width: 1.9rem;
 	height: 100vh;
@@ -1355,23 +1318,38 @@ sub {
 	white-space: nowrap;
 }
 
+.readerTocContext {
+	display: none;
+}
+
 .readerToc button::before {
 	content: "";
 	position: absolute;
 	top: 50%;
 	left: 0.56rem;
-	width: var(--calm-length, 5px);
+	width: 5px;
 	height: 2px;
 	border-radius: 999px;
 	background: var(--reader-heading);
-	opacity: 0.36;
+	opacity: 0.2;
 	transform: translateY(-50%);
 	transition: width 0.12s ease, background 0.12s ease, opacity 0.12s ease;
 }
 
-/* Sections behind you are fainter than the ones to come. */
+.readerToc li.article button::before,
+.readerToc li.h1 button::before,
+.readerToc li.h2 button::before {
+	width: 6px;
+}
+
+.readerToc li.h4 button::before,
+.readerToc li.h5 button::before,
+.readerToc li.h6 button::before {
+	width: 4px;
+}
+
 .readerToc li.is-before button::before {
-	opacity: 0.2;
+	opacity: 0.26;
 }
 
 .readerToc button:hover,
@@ -1381,9 +1359,9 @@ sub {
 }
 
 .readerToc li button.active::before {
-	width: max(8px, var(--calm-length, 8px));
+	width: 7px;
 	background: var(--reader-heading);
-	opacity: 0.9;
+	opacity: 0.78;
 }
 
 .readerToc button:hover::before {
@@ -1430,206 +1408,42 @@ sub {
 	}
 }
 
-/*
- * Reach for the rail and it opens into the same map the pinch folds to: every
- * section's name in the article's own face, faint once it's behind you, with
- * the time left beside the one you're in. The names are the marks' own labels,
- * so they can be clicked and dragged across like the marks. A pointer can also
- * ask: the name under it adds how long that section is.
- */
-.readerToc .readerTocName {
-	position: absolute;
-	top: 50%;
-	display: flex;
-	/* When there isn't room for both, the number gives way to the name: it
-	   wraps to a second line that isn't shown. */
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0.35rem 0.7em;
-	overflow: hidden;
-	width: max-content;
-	height: 1.25rem;
-	color: var(--reader-heading);
-	font-family: var(--reader-serif-display);
-	font-size: 0.86rem;
-	font-weight: 400;
-	line-height: 1.25rem;
-	letter-spacing: 0;
-	opacity: 0;
-	pointer-events: none;
-	transform: translate(var(--calm-slide, 0), -50%);
-	transition: opacity 160ms ease, transform 330ms cubic-bezier(0.2, 0.75, 0.2, 1);
-	white-space: nowrap;
-}
-
-.readerTocName span:first-child {
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.readerTocName span:last-child {
-	flex: none;
-	display: none;
-	color: var(--reader-muted);
-	font: 500 0.74rem/1 var(--reader-sans);
-	font-variant-numeric: tabular-nums;
-	opacity: 0.85;
-}
-
-.readerToc button.active .readerTocName {
-	font-weight: 700;
-}
-
-.readerToc.is-heading-based button.active .readerTocName span:last-child {
-	display: block;
-}
-
-.readerToc li.is-before .readerTocName {
-	color: color-mix(in srgb, var(--reader-heading) 62%, var(--reader-bg));
-}
-
-/* What you've read of your own section is faint, as on the fold. */
-.readerToc:is(:hover, :focus-within) button.active::before {
-	background: linear-gradient(to right, color-mix(in srgb, var(--reader-heading) 20%, transparent) var(--calm-read, 0%), var(--reader-heading) var(--calm-read, 0%));
-}
-
-.readerToc .readerTocBack {
-	position: absolute;
-	top: calc(50% + var(--calm-count, 0) * 0.68rem + 0.75rem);
-	width: max-content;
-	height: 1.75rem;
-	color: var(--reader-muted);
-	font-size: 0.78rem;
-	font-weight: 500;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.readerToc .readerTocBack::before,
-.readerToc .readerTocBack[hidden] {
-	display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.readerToc,
-	.readerToc ol {
+@media (min-width: 1080px) and (hover: hover) and (pointer: fine) {
+	.readerToc.is-heading-based {
 		overflow: visible;
 	}
 
-	/* In the margin, towards the edge of the window. */
-	.readerToc .readerTocName {
-		--calm-slide: 8px;
-		right: calc(100% + 0.3rem);
-		max-width: min(19rem, var(--calm-room, 12rem));
-		flex-direction: row-reverse;
-	}
-
-	.readerToc .readerTocBack {
-		right: calc(100% - 0.21rem);
-	}
-
-	.readerToc:is(:hover, :focus-within, .isScrubbing) .readerTocName {
-		--calm-slide: 0px;
-		opacity: 1;
-		pointer-events: auto;
-	}
-
-	.readerToc.is-heading-based button:is(:hover, :focus-visible) .readerTocName span:last-child {
+	.readerToc.is-heading-based .readerTocContext {
 		display: block;
+		position: absolute;
+		right: calc(100% + 0.75rem);
+		width: min(12rem, calc(50vw - var(--reader-half-measure) - 3.75rem));
+		overflow: hidden;
+		color: var(--reader-muted);
+		font-family: var(--reader-sans);
+		font-size: 0.78rem;
+		font-weight: 500;
+		line-height: 1.25;
+		letter-spacing: 0.01em;
+		opacity: 0;
+		pointer-events: none;
+		text-align: right;
+		text-overflow: ellipsis;
+		transform: translateY(-50%);
+		transition: opacity 120ms ease;
+		white-space: nowrap;
 	}
 
-	.readerToc:is(:hover, :focus-within) .readerTocBack {
+	.readerToc.is-heading-based:hover .readerTocContext,
+	.readerToc.is-heading-based:focus-within .readerTocContext,
+	.readerToc.is-heading-based.isScrubbing .readerTocContext {
 		opacity: 1;
-		pointer-events: auto;
-	}
-
-	.readerToc .readerTocBack:hover {
-		color: var(--reader-heading);
-	}
-}
-
-/*
- * No room in the margin (a narrow window, or the largest text), or a finger on
- * an iPad: the same names, on the other side, in a panel over the text.
- */
-.readerToc.isNarrow .readerTocName {
-	--calm-slide: 0px;
-	right: auto;
-	left: 3.4rem;
-	max-width: min(20rem, 55vw);
-	flex-direction: row;
-}
-
-.readerToc.isNarrow ol {
-	position: relative;
-}
-
-.readerToc.isNarrow ol::before {
-	content: "";
-	position: absolute;
-	z-index: -1;
-	inset: -12px auto -12px 2.4rem;
-	width: calc(min(20rem, 55vw) + 2rem);
-	border-radius: 18px;
-	background: var(--reader-popover-bg);
-	box-shadow: var(--reader-popover-shadow);
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 160ms ease;
-}
-
-.readerToc.isNarrow .readerTocBack {
-	display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.readerToc.isNarrow:is(:hover, :focus-within, .isScrubbing) ol::before {
-		opacity: 1;
-	}
-
-	/* The way back sits at the panel's foot. */
-	.readerToc.isNarrow .readerTocBack:not([hidden]) {
-		display: block;
-		right: auto;
-		left: 3.4rem;
 	}
 }
 
 @media (any-pointer: coarse) {
-	.readerToc.isScrubbing,
-	.readerToc.isScrubbing ol {
-		overflow: visible;
-	}
-
-	.readerToc.isNarrow .readerTocName {
-		left: 60px;
-		font-size: 1rem;
-	}
-
-	.readerToc.isNarrow ol::before {
-		left: 44px;
-	}
-
-	.readerToc.isScrubbing .readerTocName,
-	.readerToc.isScrubbing ol::before {
-		opacity: 1;
-	}
-
-	/* The one under your finger, since the finger hides its mark. */
-	.readerToc.isScrubbing li:not(:has(.active)) .readerTocName {
-		color: color-mix(in srgb, var(--reader-heading) 62%, var(--reader-bg));
-	}
-}
-
-.readerToc.isNaming .readerTocName {
-	--calm-slide: 8px;
-	opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.readerToc .readerTocName {
-		--calm-slide: 0px !important;
+	.readerTocContext {
+		display: none !important;
 	}
 }
 
@@ -1648,7 +1462,7 @@ sub {
 	}
 
 	.readerToc button::before {
-		left: 15px;
+		left: 19px;
 	}
 }
 
@@ -1740,9 +1554,15 @@ sub {
 	}
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.readerTocContext {
+		transition: none;
+	}
+}
+
 /*
  * The reading map without a margin to put it in. See enableMap in the template.
- * The three stacked dashes are the rail's own marks, used as its sign.
+ * The three stacked dashes stand for the list it opens.
  */
 .calmDashes {
 	display: inline-block;

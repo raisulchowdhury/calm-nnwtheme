@@ -9,7 +9,8 @@
 <body>
 	<nav class="readerToc" aria-label="Article sections" hidden>
 		<div class="readerTocTitle">Sections</div>
-			<ol id="readerTocList"></ol>
+		<div class="readerTocContext" aria-hidden="true"></div>
+		<ol id="readerTocList"></ol>
 	</nav>
 
 	<header class="articleHeader" id="readerTop">
@@ -78,6 +79,7 @@
 	var body = document.getElementById("bodyContainer");
 	var toc = document.querySelector(".readerToc");
 	var tocList = document.getElementById("readerTocList");
+	var tocContext = toc ? toc.querySelector(".readerTocContext") : null;
 	var readingTime = document.getElementById("readingTime");
 	var articleMeta = document.querySelector(".articleMeta");
 	var metadataItems = articleMeta ? articleMeta.children : [];
@@ -1268,16 +1270,13 @@
 		readingTime.hidden = false;
 	}
 
-	// The article's sections, in order. The rail and the outline both read this
-	// list, so they always agree. One heading level is used, plus the next one
-	// when the first has too few to be useful.
+	// The article's sections, in order, for the outline. One heading level is used,
+	// plus the next one when the first has too few to be useful.
 	var sectionHeadings = null;
 	function headingLevel(heading) {
 		return heading.tagName === "P" ? 6 : Number(heading.tagName.slice(1));
 	}
 
-	// Where you were before a jump, from the rail or from the outline.
-	var placeBefore = null;
 	function findSectionHeadings() {
 		if (sectionHeadings) {
 			return sectionHeadings;
@@ -1416,8 +1415,8 @@
 		return Boolean(mayHaveOutline() && getOutline().entries.length >= 3);
 	}
 
-	// The reading time becomes the visible way in, with the rail's own dashes
-	// beside it. Nothing new is added to the page.
+	// The reading time becomes the visible way in on a phone, with three small
+	// dashes beside it. Nothing new is added to the page.
 	function makeReadingTimeOpen(open) {
 		if (!readingTime || readingTime.hidden) {
 			return;
@@ -1670,7 +1669,6 @@
 		}
 
 		function choose(item) {
-			placeBefore = origin;
 			openAt(targetFor(item.at), item.at);
 		}
 
@@ -1816,7 +1814,7 @@
 		}
 
 		// The line of text nearest to a height on the screen.
-		function lineAt(atY, inItem) {
+		function lineAt(atY) {
 			var scroll = pageTop();
 			var best = null;
 			textLines.forEach(function (part) {
@@ -1832,8 +1830,7 @@
 					if (index === count - 1 && count > 1) {
 						far += part.line * 1.2;
 					}
-					var isIn = !inItem || y + scroll > inItem.top + inItem.head - 2 && y + scroll < inItem.end;
-					if (isIn && y > 24 && y + part.line < viewHeight - 24 && (!best || far < best.far)) {
+					if (y > 24 && y + part.line < viewHeight - 24 && (!best || far < best.far)) {
 						best = { far: far, top: y + scroll, height: part.line, at: 0 };
 					}
 				}
@@ -2077,7 +2074,7 @@
 			// With no fingers to go by, a line a third of the way down, or the
 			// one the rail goes by.
 			var want = atY !== null ? atY : shouldDisableRail() ? viewHeight * 0.36 : markerOffset() + 14;
-			place = lineAt(want, atY === null && !shouldDisableRail() ? railItem() : null);
+			place = lineAt(want);
 			markPlace();
 			layRows();
 			readRest();
@@ -2105,12 +2102,6 @@
 				one.shown = null;
 				one.row.style.opacity = "";
 			});
-		}
-
-		// The section the rail marks, so the two never disagree.
-		function railItem() {
-			var isAtEnd = pageTop() + viewHeight >= document.documentElement.scrollHeight - 2;
-			return isAtEnd ? items[items.length - 1] : nameNear(markerOffset() + 1);
 		}
 
 		function nameNear(atY) {
@@ -2431,13 +2422,16 @@
 		return foldFrom;
 	}
 
-	// Fold also works on the iPad and, with a trackpad pinch, on the Mac, where
-	// it sits beside the rail.
+	// Fold also works on the iPad and, with a trackpad pinch, on the Mac. The rail
+	// already names the sections there, so the page looks as it always has. The
+	// reading time opens the list only on a touch screen without a rail.
 	function enableMap() {
 		var fold = enableFold();
 		if (mayHaveOutline()) {
 			document.documentElement.style.touchAction = "pan-x pan-y";
-			makeReadingTimeOpen(fold);
+			if (shouldDisableRail() && window.matchMedia("(any-pointer: coarse)").matches) {
+				makeReadingTimeOpen(fold);
+			}
 		}
 	}
 
@@ -2461,14 +2455,13 @@
 		var activeTouchId = null;
 		var markerCenters = [];
 		var cachedTargetTops = [];
-		var cachedStarts = [];
 		var scrollFrame = null;
-		// Every section gets a mark while they fit; past that they're sampled.
-		var MAX_HEADING_MARKERS = Math.max(8, Math.min(16, Math.floor((window.innerHeight - 96) / (window.matchMedia("(any-pointer: coarse)").matches ? 44 : 22))));
+		var MAX_HEADING_MARKERS = 8;
 		var MIN_HEADING_MARKERS = 5;
 		// Scroll positions round to whole or device pixels, so a heading scrolled
 		// to the marker line can sit a fraction below it. Count it as reached.
 		var ACTIVE_SECTION_TOLERANCE = 2;
+		var noisyHeadingPattern = /^(advertisement|sponsored|related(?: posts|stories)?|share(?: this)?|comments?|more(?: stories)?|newsletter|subscribe)$/i;
 
 		function getScrollMax() {
 			return Math.max(0, root.scrollHeight - window.innerHeight);
@@ -2527,7 +2520,35 @@
 			return sampled;
 		}
 
-		var headings = capHeadingMarkers(findSectionHeadings());
+		var rawHeadings = Array.prototype.slice.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"))
+			.filter(function (heading) {
+				// A Ghost toggle card's heading is a question in an FAQ, not a section.
+				return heading.textContent.trim().length > 0 && !(heading.closest && heading.closest(".kg-toggle-card"));
+			});
+		var titleKey = headingKey(titleText);
+		var seenHeadingKeys = {};
+		var sectionHeadings = rawHeadings.filter(function (heading) {
+			var text = heading.textContent.replace(/\s+/g, " ").trim();
+			var key = headingKey(text);
+			if (!key || (titleKey && key === titleKey) || text.length > 100 || noisyHeadingPattern.test(text) || seenHeadingKeys[key]) {
+				return false;
+			}
+			seenHeadingKeys[key] = true;
+			return true;
+		});
+		var primaryLevel = sectionHeadings.reduce(function (level, heading) {
+			return Math.min(level, Number(heading.tagName.slice(1)));
+		}, 6);
+		var headingCandidates = sectionHeadings.filter(function (heading) {
+			var level = Number(heading.tagName.slice(1));
+			return level === primaryLevel;
+		});
+		if (headingCandidates.length < MIN_HEADING_MARKERS) {
+			headingCandidates = sectionHeadings.filter(function (heading) {
+				return Number(heading.tagName.slice(1)) <= primaryLevel + 1;
+			});
+		}
+		var headings = capHeadingMarkers(headingCandidates);
 		var useHeadingTargets = headings.length >= MIN_HEADING_MARKERS;
 
 		if (root.scrollHeight < window.innerHeight * 2) {
@@ -2565,6 +2586,7 @@
 			control.type = "button";
 			control.setAttribute("aria-label", text);
 			control.setAttribute("data-label", text);
+			control.textContent = text;
 			item.appendChild(control);
 			tocList.appendChild(item);
 		}
@@ -2597,16 +2619,8 @@
 		toc.hidden = false;
 
 		var controls = Array.prototype.slice.call(tocList.querySelectorAll("button"));
-		toc.style.setProperty("--calm-count", controls.length);
 
-		// Runs on every frame of a scroll, so it does nothing until you reach
-		// another section.
-		var shownIndex = -1;
 		function setActiveSection(activeIndex) {
-			if (activeIndex === shownIndex) {
-				return;
-			}
-			shownIndex = activeIndex;
 			controls.forEach(function (control, index) {
 				var item = control.parentElement;
 				var isActive = index === activeIndex;
@@ -2622,7 +2636,17 @@
 				item.classList.toggle("is-before", activeIndex > -1 && index < activeIndex);
 				item.classList.toggle("is-after", activeIndex > -1 && index > activeIndex);
 			});
-			showPlace();
+
+			var activeControl = activeIndex > -1 ? controls[activeIndex] : null;
+			if (tocContext && useHeadingTargets && activeControl) {
+				var activeRect = activeControl.getBoundingClientRect();
+				var tocRect = toc.getBoundingClientRect();
+				tocContext.textContent = activeControl.getAttribute("data-label") || "";
+				tocContext.style.top = (activeRect.top - tocRect.top + activeRect.height / 2) + "px";
+			} else if (tocContext) {
+				tocContext.textContent = "";
+				tocContext.style.top = "";
+			}
 		}
 
 		if (controls[0]) {
@@ -2640,8 +2664,8 @@
 		// Cache where the page should scroll for each marker, not where each
 		// target sits. Headings scroll to the marker line, depth markers to their
 		// share of the scroll range, so "Bottom" reaches the true end.
-		function getTargetScrollTop(section, markerOffset, scrollMax, start) {
-			var top = typeof start === "number" ? start : getTargetTop(section);
+		function getTargetScrollTop(section, markerOffset, scrollMax) {
+			var top = getTargetTop(section);
 			if (section.element) {
 				top = top <= 0 ? 0 : top - markerOffset;
 			}
@@ -2651,9 +2675,8 @@
 		function cacheTargetOffsets() {
 			var markerOffset = getMarkerOffset();
 			var scrollMax = getScrollMax();
-			cachedStarts = sectionTargets.map(getTargetTop);
-			cachedTargetTops = sectionTargets.map(function (section, index) {
-				return getTargetScrollTop(section, markerOffset, scrollMax, cachedStarts[index]);
+			cachedTargetTops = sectionTargets.map(function (section) {
+				return getTargetScrollTop(section, markerOffset, scrollMax);
 			});
 
 			// Headings on the article's last screen can't scroll up to the marker
@@ -2675,113 +2698,6 @@
 			for (var step = 0; step < count; step++) {
 				cachedTargetTops[firstUnreachable + step] = Math.round(start + (scrollMax - start) * (step + 1) / count);
 			}
-		}
-
-		// Each dash is as long as its section, so the rail shows where the
-		// article spends its time. Read from the offsets already in hand.
-		function drawLengths() {
-			if (!useHeadingTargets) {
-				return;
-			}
-			var starts = cachedStarts;
-			var lengths = starts.map(function (start, index) {
-				return (index + 1 < starts.length ? starts[index + 1] : root.scrollHeight) - start;
-			});
-			var longest = Math.max.apply(null, lengths);
-			controls.forEach(function (control, index) {
-				control.parentElement.style.setProperty("--calm-length", (4 + 11 * lengths[index] / longest).toFixed(1) + "px");
-			});
-		}
-
-		// Reach for the rail and it opens: names, how long each section is, and
-		// what's left of the one you're in, all as the fold shows them. Worked out
-		// then, not while you read.
-		var isNamed = false;
-		function nameMarks() {
-			if (!isNamed) {
-				isNamed = true;
-				toc.classList.add("isNaming");
-				controls.forEach(addName);
-				(useHeadingTargets ? nameSections : nameDepths)();
-				// Seen once as hidden, so the first time fades in like the rest.
-				void toc.offsetWidth;
-				toc.classList.remove("isNaming");
-			}
-			fitNames();
-			showPlace();
-			backControl.hidden = placeBefore === null || Math.abs(placeBefore - pageTop()) < window.innerHeight / 2;
-		}
-
-		function addName(control) {
-			var label = document.createElement("span");
-			control.calmName = document.createElement("span");
-			control.calmTime = document.createElement("span");
-			label.className = "readerTocName";
-			control.calmName.textContent = control.getAttribute("data-label");
-			label.appendChild(control.calmName);
-			label.appendChild(control.calmTime);
-			control.appendChild(label);
-		}
-
-		function nameSections() {
-			var words = {};
-			getOutline().entries.forEach(function (entry) {
-				words[entry.name] = entry.words;
-			});
-			controls.forEach(function (control) {
-				control.calmWords = words[control.getAttribute("data-label").replace(/\s+/g, " ").trim()] || 0;
-			});
-		}
-
-		// An article without headings: the words you'd find at each depth.
-		function nameDepths() {
-			var paragraphs = Array.prototype.slice.call(body.querySelectorAll("p"));
-			var tops = paragraphs.map(function (paragraph) {
-				return paragraph.getBoundingClientRect().top + pageTop();
-			});
-			controls.forEach(function (control, index) {
-				if (index === 0) {
-					return;
-				}
-				var line = cachedTargetTops[index] + (index === controls.length - 1 ? 0 : getMarkerOffset() * 0.5);
-				for (var at = 0; at < tops.length; at++) {
-					if (tops[at] >= line && countWords(paragraphs[at].textContent) >= 5) {
-						control.calmName.textContent = paragraphs[at].textContent.replace(/\s+/g, " ").trim().slice(0, 90);
-						return;
-					}
-				}
-			});
-		}
-
-		function showPlace() {
-			if (!isNamed || !useHeadingTargets) {
-				return;
-			}
-			var top = pageTop();
-			controls.forEach(function (control, index) {
-				var start = cachedStarts[index];
-				var size = Math.max(1, (index + 1 < cachedStarts.length ? cachedStarts[index + 1] : root.scrollHeight) - start);
-				var share = function (y) {
-					return Math.min(1, Math.max(0, (y - start) / size));
-				};
-				var read = index === shownIndex ? share(top + getMarkerOffset()) : 0;
-				var style = control.parentElement.style;
-				style.setProperty("--calm-read", (read * 100).toFixed(0) + "%");
-				style.setProperty("--calm-from", (share(top) * 100).toFixed(0) + "%");
-				style.setProperty("--calm-to", (share(top + window.innerHeight) * 100).toFixed(0) + "%");
-				if (control.calmWords) {
-					var isLeft = index === shownIndex && !isScrubbing;
-					control.calmTime.textContent = minutesLabel(control.calmWords * (isLeft ? 1 - read : 1)) + (isLeft ? " left" : "");
-				}
-			});
-		}
-
-		// Names go in the margin when it's wide enough for them, and otherwise in
-		// a panel over the text, as on the iPad.
-		function fitNames() {
-			var room = Math.floor(toc.getBoundingClientRect().left - 14);
-			toc.classList.toggle("isNarrow", room < 200 || window.matchMedia("(any-pointer: coarse)").matches);
-			toc.style.setProperty("--calm-room", room + "px");
 		}
 
 		function cacheMarkerCenters() {
@@ -2817,7 +2733,6 @@
 		}
 
 		function beginScrub(pointerId, clientY) {
-			nameMarks();
 			isScrubbing = true;
 			activePointerId = pointerId;
 			cacheMarkerCenters();
@@ -2850,13 +2765,13 @@
 
 		function getBehavior() {
 			if (reducedMotionQuery && reducedMotionQuery.matches) {
-				return "instant";
+				return "auto";
 			}
 			return "smooth";
 		}
 
 		function updateActiveFromScroll() {
-			if (sectionTargets.length < 1 || isScrubbing) {
+			if (sectionTargets.length < 1) {
 				return;
 			}
 
@@ -2870,28 +2785,10 @@
 			setActiveSection(activeIndex);
 		}
 
-		// After a jump, the open rail offers the way back.
-		var backControl = document.createElement("button");
-		backControl.type = "button";
-		backControl.className = "readerTocBack";
-		backControl.hidden = true;
-		backControl.textContent = "Back to where you were";
-		backControl.addEventListener("pointerdown", function (event) {
-			event.stopPropagation();
-		});
-		backControl.addEventListener("click", function () {
-			backControl.hidden = true;
-			window.scrollTo({ top: placeBefore, left: 0, behavior: getBehavior() });
-			placeBefore = null;
-		});
-		toc.appendChild(backControl);
-
 		function scrollToSection(section, sectionIndex) {
 			if (!section) {
 				return;
 			}
-			placeBefore = pageTop();
-			backControl.hidden = Math.abs(placeBefore - (cachedTargetTops[sectionIndex] || 0)) < window.innerHeight / 2;
 			var nextTop = cachedTargetTops[sectionIndex];
 			if (typeof nextTop !== "number") {
 				nextTop = getTargetScrollTop(section, getMarkerOffset(), getScrollMax());
@@ -2995,9 +2892,6 @@
 			endScrub();
 		}
 
-		toc.addEventListener("mouseenter", nameMarks);
-		toc.addEventListener("focusin", nameMarks);
-
 		if (hasPointerEvents) {
 			toc.addEventListener("pointerdown", onPointerDown, { passive: false });
 			toc.addEventListener("pointermove", onPointerMove, { passive: false });
@@ -3024,7 +2918,6 @@
 		function refreshLayout() {
 			cacheTargetOffsets();
 			cacheMarkerCenters();
-			drawLengths();
 			toc.hidden = root.scrollHeight < window.innerHeight * 2;
 			updateActiveFromScroll();
 		}
@@ -3045,8 +2938,6 @@
 		var stopObservingLayout = observeLayoutChanges(refreshLayout);
 
 		return function cleanupToc() {
-			toc.removeEventListener("mouseenter", nameMarks);
-			toc.removeEventListener("focusin", nameMarks);
 			if (hasPointerEvents) {
 				toc.removeEventListener("pointerdown", onPointerDown);
 				toc.removeEventListener("pointermove", onPointerMove);
@@ -3067,7 +2958,6 @@
 			if (scrollFrame !== null) {
 				window.cancelAnimationFrame(scrollFrame);
 			}
-			backControl.remove();
 			resetToc();
 		};
 	}
@@ -3080,6 +2970,10 @@
 		toc.classList.remove("is-heading-based");
 		toc.classList.remove("isScrubbing");
 		tocList.textContent = "";
+		if (tocContext) {
+			tocContext.textContent = "";
+			tocContext.style.top = "";
+		}
 	}
 
 	// Footnotes open in the text. A tap on the number puts the note on its own

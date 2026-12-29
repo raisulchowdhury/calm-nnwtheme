@@ -48,7 +48,7 @@ class FakeNode {
 		this.className = "";
 		this.rectTop = 0;
 		this.type = "";
-		this.style = { top: "", setProperty(name, value) { this[name] = value; } };
+		this.style = { top: "" };
 		this._listeners = new Map();
 		this.classList = new FakeClassList(this);
 	}
@@ -84,17 +84,6 @@ class FakeNode {
 
 	getAttribute(name) {
 		return this.attributes.get(name) || "";
-	}
-
-	getElementsByTagName(name) {
-		return this.querySelectorAll(name);
-	}
-
-	remove() {
-		const parent = this.parentElement;
-		if (parent) {
-			parent.children = parent.children.filter((child) => child !== this);
-		}
 	}
 
 	removeAttribute(name) {
@@ -159,6 +148,9 @@ function createFixture(headingCount = sectionHeadings.length, options = {}) {
 	const toc = new FakeNode("nav");
 	toc.className = "readerToc";
 	toc.hidden = true;
+	const tocContext = new FakeNode("div");
+	tocContext.className = "readerTocContext";
+	toc.appendChild(tocContext);
 	const tocList = new FakeNode("ol");
 	tocList.id = "readerTocList";
 	toc.appendChild(tocList);
@@ -213,9 +205,6 @@ function createFixture(headingCount = sectionHeadings.length, options = {}) {
 		createElement(tagName) {
 			return new FakeNode(tagName);
 		},
-		createTreeWalker() {
-			return { nextNode: () => null };
-		},
 	};
 
 	const windowListeners = new Map();
@@ -251,21 +240,19 @@ function createFixture(headingCount = sectionHeadings.length, options = {}) {
 		scrollTo() {},
 	};
 
-	return { compactMedia, document, window, windowListeners, toc, tocList };
+	return { compactMedia, document, window, windowListeners, toc, tocContext, tocList };
 }
 
 function runScript(path, headingCount, options = {}) {
-	const { compactMedia, document, window, windowListeners, toc, tocList } =
+	const { compactMedia, document, window, windowListeners, toc, tocContext, tocList } =
 		createFixture(headingCount, options);
-	vm.runInNewContext(extractInlineScript(path), { document, window, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 } });
+	vm.runInNewContext(extractInlineScript(path), { document, window });
 	const controls = tocList.querySelectorAll("button");
-	const labels = controls.map((button) => button.getAttribute("data-label"));
+	const labels = controls.map((button) => button.textContent);
 	const currentLocations = controls.map((button) => button.getAttribute("aria-current"));
-	const current = () => controls.find((button) => button.getAttribute("aria-current"))?.getAttribute("data-label") || "";
-	const initialSection = current();
-	const names = controls.map((button) => button.getAttribute("data-label"));
-	const lengths = controls.map((button) => button.parentElement.style["--calm-length"]);
-	let scrubSection = "";
+	const initialContext = tocContext.textContent;
+	const initialContextTop = tocContext.style.top;
+	let scrubContext = "";
 	let scrubbingDuring = false;
 	let scrubbingAfter = false;
 	if (controls.length > 0) {
@@ -281,12 +268,11 @@ function runScript(path, headingCount, options = {}) {
 			preventDefault() {},
 		};
 		toc._listeners.get("pointerdown")?.(pointerEvent);
-		scrubSection = current();
+		scrubContext = tocContext.textContent;
 		scrubbingDuring = toc.className.split(/\s+/).includes("isScrubbing");
 		toc._listeners.get("pointerup")?.(pointerEvent);
 		scrubbingAfter = toc.className.split(/\s+/).includes("isScrubbing");
 	}
-	const sectionAfterScrub = current();
 	const initialPointerListener = toc._listeners.has("pointerdown");
 	const initialScrollListener = windowListeners.has("scroll");
 	compactMedia.setMatches(true);
@@ -304,20 +290,19 @@ function runScript(path, headingCount, options = {}) {
 		compactHidden,
 		compactPointerListener,
 		compactScrollListener,
-		sectionAfterScrub,
+		contextAfterScrub: tocContext.textContent,
 		headingBased: toc.className.split(/\s+/).includes("is-heading-based"),
 		initialPointerListener,
 		initialScrollListener,
-		initialSection,
-		names,
-		lengths,
+		initialContext,
+		initialContextTop,
 		labels,
 		currentLocations,
 		restoredControlCount,
 		restoredHidden,
 		restoredPointerListener,
 		restoredScrollListener,
-		scrubSection,
+		scrubContext,
 		scrubbingAfter,
 		scrubbingDuring,
 		tocHidden: toc.hidden,
@@ -330,13 +315,12 @@ for (const path of ["Calm.nnwtheme/template.html", "preview/index.html"]) {
 	assert.equal(headingRail.headingBased, true, `${path} should mark real-heading navigation`);
 	assert.ok(headingRail.labels.includes("BACKGROUND"), `${path} should include real h4 section headings`);
 	assert.ok(!headingRail.labels.includes("25%"), `${path} should not fall back to scroll-depth markers`);
-	assert.equal(headingRail.scrubSection, sectionHeadings.at(-1), `${path} should follow the pointer while scrubbing`);
+	assert.equal(headingRail.scrubContext, sectionHeadings.at(-1), `${path} should update the label while scrubbing`);
 	assert.equal(headingRail.scrubbingDuring, true, `${path} should expose the active scrubbing state`);
 	assert.equal(headingRail.scrubbingAfter, false, `${path} should clear the active scrubbing state`);
-	assert.equal(headingRail.sectionAfterScrub, articleTitle, `${path} should restore the current section after scrubbing`);
-	assert.equal(headingRail.initialSection, articleTitle, `${path} should start at the title`);
-	assert.deepEqual(headingRail.names, headingRail.labels, `${path} should name every mark`);
-	assert.ok(headingRail.lengths.every((length) => /px$/.test(length)), `${path} should size each mark by its section`);
+	assert.equal(headingRail.contextAfterScrub, articleTitle, `${path} should restore the current section after scrubbing`);
+	assert.equal(headingRail.initialContext, articleTitle, `${path} should synchronize the active heading label`);
+	assert.equal(headingRail.initialContextTop, "8px", `${path} should align the label to the active marker`);
 	assert.equal(headingRail.currentLocations[0], "location", `${path} should expose the active marker location`);
 	assert.ok(headingRail.currentLocations.slice(1).every((value) => value === ""), `${path} should expose only one current location`);
 	assert.equal(headingRail.initialPointerListener, true, `${path} should initialize wide pointer interaction`);
@@ -354,7 +338,7 @@ for (const path of ["Calm.nnwtheme/template.html", "preview/index.html"]) {
 	assert.equal(depthRail.tocHidden, false, `${path} should show depth markers for shallow long articles`);
 	assert.equal(depthRail.headingBased, false, `${path} should not mark depth navigation as heading-based`);
 	assert.ok(depthRail.labels.includes("25%"), `${path} should preserve scroll-depth markers`);
-	assert.ok(depthRail.lengths.every((length) => length === undefined), `${path} should not size depth markers`);
+	assert.equal(depthRail.initialContext, "", `${path} should not expose section text for depth markers`);
 
 	const shortRail = runScript(path, 0, { scrollHeight: 1500, innerHeight: 800 });
 	assert.equal(shortRail.tocHidden, true, `${path} should hide the rail below two viewport heights`);
@@ -377,7 +361,7 @@ for (const path of ["Calm.nnwtheme/template.html", "preview/index.html"]) {
 		],
 	});
 	assert.equal(adaptiveRail.headingBased, true, `${path} should use a coherent heading hierarchy`);
-	assert.ok(adaptiveRail.labels.length <= 17, `${path} should cap the title plus body markers at seventeen`);
+	assert.ok(adaptiveRail.labels.length <= 9, `${path} should cap the title plus body markers at nine`);
 	assert.equal(adaptiveRail.labels.filter((label) => label.toLowerCase() === "opening").length, 1, `${path} should deduplicate headings`);
 	assert.ok(!adaptiveRail.labels.includes("Advertisement"), `${path} should filter utility headings`);
 	assert.ok(!adaptiveRail.labels.includes("A supporting detail"), `${path} should prefer the established top-level hierarchy`);

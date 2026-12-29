@@ -1,17 +1,19 @@
-# Reading map, next: the pinch, and a rail that matches it
+# Reading map, next: the pinch
 
 Not released. Raisul asked on 2026-12-28 for the dots to be more useful and
 faster, to reach the iPhone, and to use pinch or another gesture. He was shown
-several designs the same day and picked this one step by step (below). He also
-asked to align the rail with it. He plans to release them with 1.5.2. None
-of that is a yes to release.
+several designs the same day and picked this pinch step by step (below). A new
+rail for the Mac and iPad was built to match it. He saw it beside the released
+one that evening and kept the released one: "First 3 row current better. Pinch
+add." So the Mac and iPad keep the released rail, names and column exactly, and
+the pinch is the one addition. He plans to release it with 1.5.2. None of that is
+a yes to release.
 
 ## What was true before
 
 - **Cost while scrolling.** Every frame rewrote every mark and read the layout
   twice to place a label nobody could see. In a desktop Chromium that was about
-  0.10 to 0.20 ms a frame. It now does nothing until the section changes:
-  0.01 to 0.02 ms, and no layout reads. Nobody will feel this on its own.
+  0.10 to 0.20 ms a frame. Nobody feels that, so it stays as it is.
 - **Meaning.** Equal dashes said which section you were in, not how long the
   sections are. Only the current name showed. Past eight sections, some had no
   mark. An article without headings showed no words at all.
@@ -99,7 +101,7 @@ VoiceOver hears the name, how long each section takes, and where you are.
 Many newsletters set their section names as short bold paragraphs, with no heading
 tags. When an article has fewer than three real headings, those lines count: a
 paragraph that is all bold, up to 64 letters, not ending like a sentence, and not
-in a list, quote or caption. The rail uses them too.
+in a list, quote or caption. The rail goes by real headings only, as before.
 
 ### How it was chosen (2026-12-28, Raisul's words)
 
@@ -125,30 +127,26 @@ in a list, quote or caption. The rail uses them too.
 Earlier phone maps, taken out (code in 8b7c3f2): dashes beside the scroll bar,
 and a bar on the way back up.
 
-## The rail (Mac and iPad): the same map
+## On the Mac and iPad
 
-Same on both: a mark as long as its section; faint behind you, dark where you
-are, grey ahead; your own mark split into read and left; names in the article's
-own face; one number, the time left, beside your section; the same section as
-the pinch at every scroll position; the same way back after a jump; the same curve
-and time.
-
-Different on purpose:
-
-- A pointer can ask, so the name under it adds that section's length. A finger
-  covers what it asks about.
-- Rail names are still in the serif. The pinch's list is in the sans.
-- The rail never covers the text on a Mac with room in the margin. In a narrow
-  window, or on an iPad, the names open in a panel over it.
-- When the margin can't hold a name and the time, the name wins.
-
-Dropped: marks for figures (noise), a "visited" state (it can't be remembered),
-spacing by length (short sections became impossible to hit).
+- **The page looks as the released Calm does.** `checks.html` draws both and
+  compares every box, colour and font in the title, the text and the rail: at
+  rest, with the pointer on the marks, and after a click, at five text sizes and
+  from 700 to 1600 points wide. Only the byline's words may differ, by about a
+  point, because of 1.5.2's fix for stray dots.
+- **The Mac's way in is the trackpad pinch.** The reading time has no icon there or
+  beside an iPad's rail: the rail already names the sections. A phone, and an iPad
+  pane too narrow for the rail, keep the icon.
+- **Dropped after he saw them on a Mac:** marks as long as their sections, every
+  name beside the marks, a panel of names in a narrow window, the time left, a way
+  back after a jump, and a 75-letter column. The code is in 0410677.
 
 ## Not done
 
+- The trackpad pinch hasn't run on a real Mac. The checks send the events WebKit
+  sends (`gesturestart`, `gesturechange`), in a desktop Chromium.
 - This motion hasn't run on an iPhone, iPad or Mac, or in WebKit. Whether
   `touch-action` really stops iOS's zoom inside NetNewsWire is the first thing to
   see there.
-- The Playwright suite is updated, with four tests for the pinch, but hasn't run.
+- The Playwright suite is updated, with five tests for the pinch, but hasn't run.
 - `map-test/` and `scripts/map-test.mjs` go before a release.

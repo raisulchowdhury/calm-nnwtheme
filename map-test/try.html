@@ -1133,41 +1133,6 @@ a.footnote {
 	}
 }
 
-/*
- * Mac: the column follows NetNewsWire's text size, so a line holds about the
- * same number of letters (75 or so) at every size. The column used to stay at
- * 665px, which ran from about 60 letters at the largest size to 90 at the
- * smallest. Large keeps that 665px. The size class is on the article, so the
- * column is set from the root for the title, the text and the reading map.
- * iPhone and iPad keep the measure above.
- */
-@supports not (-webkit-touch-callout: none) {
-	:root:has(.articleBody.smallText) {
-		--reader-measure: 34rem;
-		--reader-half-measure: 17rem;
-	}
-
-	:root:has(.articleBody.mediumText) {
-		--reader-measure: 37.75rem;
-		--reader-half-measure: 18.875rem;
-	}
-
-	:root:has(.articleBody.largeText) {
-		--reader-measure: 41.5625rem;
-		--reader-half-measure: 20.78125rem;
-	}
-
-	:root:has(.articleBody.xlargeText) {
-		--reader-measure: 45.875rem;
-		--reader-half-measure: 22.9375rem;
-	}
-
-	:root:has(.articleBody.xxlargeText) {
-		--reader-measure: 50.1875rem;
-		--reader-half-measure: 25.09375rem;
-	}
-}
-
 *,
 *::before,
 *::after {
@@ -2295,9 +2260,7 @@ sub {
 	position: fixed;
 	z-index: 1;
 	top: 0;
-	/* Beside the text, whether the text fills its measure or the pane is
-	   narrower and the page padding sets its edge. */
-	right: calc(min(50% + var(--reader-half-measure), 100% - var(--reader-page-pad-x)) + 0.75rem);
+	right: calc(50% + var(--reader-half-measure) + 0.75rem);
 	left: auto;
 	width: 1.9rem;
 	height: 100vh;
@@ -2400,23 +2363,38 @@ sub {
 	white-space: nowrap;
 }
 
+.readerTocContext {
+	display: none;
+}
+
 .readerToc button::before {
 	content: "";
 	position: absolute;
 	top: 50%;
 	left: 0.56rem;
-	width: var(--calm-length, 5px);
+	width: 5px;
 	height: 2px;
 	border-radius: 999px;
 	background: var(--reader-heading);
-	opacity: 0.36;
+	opacity: 0.2;
 	transform: translateY(-50%);
 	transition: width 0.12s ease, background 0.12s ease, opacity 0.12s ease;
 }
 
-/* Sections behind you are fainter than the ones to come. */
+.readerToc li.article button::before,
+.readerToc li.h1 button::before,
+.readerToc li.h2 button::before {
+	width: 6px;
+}
+
+.readerToc li.h4 button::before,
+.readerToc li.h5 button::before,
+.readerToc li.h6 button::before {
+	width: 4px;
+}
+
 .readerToc li.is-before button::before {
-	opacity: 0.2;
+	opacity: 0.26;
 }
 
 .readerToc button:hover,
@@ -2426,9 +2404,9 @@ sub {
 }
 
 .readerToc li button.active::before {
-	width: max(8px, var(--calm-length, 8px));
+	width: 7px;
 	background: var(--reader-heading);
-	opacity: 0.9;
+	opacity: 0.78;
 }
 
 .readerToc button:hover::before {
@@ -2475,206 +2453,42 @@ sub {
 	}
 }
 
-/*
- * Reach for the rail and it opens into the same map the pinch folds to: every
- * section's name in the article's own face, faint once it's behind you, with
- * the time left beside the one you're in. The names are the marks' own labels,
- * so they can be clicked and dragged across like the marks. A pointer can also
- * ask: the name under it adds how long that section is.
- */
-.readerToc .readerTocName {
-	position: absolute;
-	top: 50%;
-	display: flex;
-	/* When there isn't room for both, the number gives way to the name: it
-	   wraps to a second line that isn't shown. */
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0.35rem 0.7em;
-	overflow: hidden;
-	width: max-content;
-	height: 1.25rem;
-	color: var(--reader-heading);
-	font-family: var(--reader-serif-display);
-	font-size: 0.86rem;
-	font-weight: 400;
-	line-height: 1.25rem;
-	letter-spacing: 0;
-	opacity: 0;
-	pointer-events: none;
-	transform: translate(var(--calm-slide, 0), -50%);
-	transition: opacity 160ms ease, transform 330ms cubic-bezier(0.2, 0.75, 0.2, 1);
-	white-space: nowrap;
-}
-
-.readerTocName span:first-child {
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.readerTocName span:last-child {
-	flex: none;
-	display: none;
-	color: var(--reader-muted);
-	font: 500 0.74rem/1 var(--reader-sans);
-	font-variant-numeric: tabular-nums;
-	opacity: 0.85;
-}
-
-.readerToc button.active .readerTocName {
-	font-weight: 700;
-}
-
-.readerToc.is-heading-based button.active .readerTocName span:last-child {
-	display: block;
-}
-
-.readerToc li.is-before .readerTocName {
-	color: color-mix(in srgb, var(--reader-heading) 62%, var(--reader-bg));
-}
-
-/* What you've read of your own section is faint, as on the fold. */
-.readerToc:is(:hover, :focus-within) button.active::before {
-	background: linear-gradient(to right, color-mix(in srgb, var(--reader-heading) 20%, transparent) var(--calm-read, 0%), var(--reader-heading) var(--calm-read, 0%));
-}
-
-.readerToc .readerTocBack {
-	position: absolute;
-	top: calc(50% + var(--calm-count, 0) * 0.68rem + 0.75rem);
-	width: max-content;
-	height: 1.75rem;
-	color: var(--reader-muted);
-	font-size: 0.78rem;
-	font-weight: 500;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.readerToc .readerTocBack::before,
-.readerToc .readerTocBack[hidden] {
-	display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.readerToc,
-	.readerToc ol {
+@media (min-width: 1080px) and (hover: hover) and (pointer: fine) {
+	.readerToc.is-heading-based {
 		overflow: visible;
 	}
 
-	/* In the margin, towards the edge of the window. */
-	.readerToc .readerTocName {
-		--calm-slide: 8px;
-		right: calc(100% + 0.3rem);
-		max-width: min(19rem, var(--calm-room, 12rem));
-		flex-direction: row-reverse;
-	}
-
-	.readerToc .readerTocBack {
-		right: calc(100% - 0.21rem);
-	}
-
-	.readerToc:is(:hover, :focus-within, .isScrubbing) .readerTocName {
-		--calm-slide: 0px;
-		opacity: 1;
-		pointer-events: auto;
-	}
-
-	.readerToc.is-heading-based button:is(:hover, :focus-visible) .readerTocName span:last-child {
+	.readerToc.is-heading-based .readerTocContext {
 		display: block;
+		position: absolute;
+		right: calc(100% + 0.75rem);
+		width: min(12rem, calc(50vw - var(--reader-half-measure) - 3.75rem));
+		overflow: hidden;
+		color: var(--reader-muted);
+		font-family: var(--reader-sans);
+		font-size: 0.78rem;
+		font-weight: 500;
+		line-height: 1.25;
+		letter-spacing: 0.01em;
+		opacity: 0;
+		pointer-events: none;
+		text-align: right;
+		text-overflow: ellipsis;
+		transform: translateY(-50%);
+		transition: opacity 120ms ease;
+		white-space: nowrap;
 	}
 
-	.readerToc:is(:hover, :focus-within) .readerTocBack {
+	.readerToc.is-heading-based:hover .readerTocContext,
+	.readerToc.is-heading-based:focus-within .readerTocContext,
+	.readerToc.is-heading-based.isScrubbing .readerTocContext {
 		opacity: 1;
-		pointer-events: auto;
-	}
-
-	.readerToc .readerTocBack:hover {
-		color: var(--reader-heading);
-	}
-}
-
-/*
- * No room in the margin (a narrow window, or the largest text), or a finger on
- * an iPad: the same names, on the other side, in a panel over the text.
- */
-.readerToc.isNarrow .readerTocName {
-	--calm-slide: 0px;
-	right: auto;
-	left: 3.4rem;
-	max-width: min(20rem, 55vw);
-	flex-direction: row;
-}
-
-.readerToc.isNarrow ol {
-	position: relative;
-}
-
-.readerToc.isNarrow ol::before {
-	content: "";
-	position: absolute;
-	z-index: -1;
-	inset: -12px auto -12px 2.4rem;
-	width: calc(min(20rem, 55vw) + 2rem);
-	border-radius: 18px;
-	background: var(--reader-popover-bg);
-	box-shadow: var(--reader-popover-shadow);
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 160ms ease;
-}
-
-.readerToc.isNarrow .readerTocBack {
-	display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.readerToc.isNarrow:is(:hover, :focus-within, .isScrubbing) ol::before {
-		opacity: 1;
-	}
-
-	/* The way back sits at the panel's foot. */
-	.readerToc.isNarrow .readerTocBack:not([hidden]) {
-		display: block;
-		right: auto;
-		left: 3.4rem;
 	}
 }
 
 @media (any-pointer: coarse) {
-	.readerToc.isScrubbing,
-	.readerToc.isScrubbing ol {
-		overflow: visible;
-	}
-
-	.readerToc.isNarrow .readerTocName {
-		left: 60px;
-		font-size: 1rem;
-	}
-
-	.readerToc.isNarrow ol::before {
-		left: 44px;
-	}
-
-	.readerToc.isScrubbing .readerTocName,
-	.readerToc.isScrubbing ol::before {
-		opacity: 1;
-	}
-
-	/* The one under your finger, since the finger hides its mark. */
-	.readerToc.isScrubbing li:not(:has(.active)) .readerTocName {
-		color: color-mix(in srgb, var(--reader-heading) 62%, var(--reader-bg));
-	}
-}
-
-.readerToc.isNaming .readerTocName {
-	--calm-slide: 8px;
-	opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.readerToc .readerTocName {
-		--calm-slide: 0px !important;
+	.readerTocContext {
+		display: none !important;
 	}
 }
 
@@ -2693,7 +2507,7 @@ sub {
 	}
 
 	.readerToc button::before {
-		left: 15px;
+		left: 19px;
 	}
 }
 
@@ -2785,9 +2599,15 @@ sub {
 	}
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.readerTocContext {
+		transition: none;
+	}
+}
+
 /*
  * The reading map without a margin to put it in. See enableMap in the template.
- * The three stacked dashes are the rail's own marks, used as its sign.
+ * The three stacked dashes stand for the list it opens.
  */
 .calmDashes {
 	display: inline-block;
@@ -3990,6 +3810,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 
 <nav class="readerToc" aria-label="Article sections" hidden>
 	<div class="readerTocTitle">Sections</div>
+	<div class="readerTocContext" aria-hidden="true"></div>
 	<ol id="readerTocList"></ol>
 </nav>
 
@@ -4020,6 +3841,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 	var body = document.getElementById("bodyContainer");
 	var toc = document.querySelector(".readerToc");
 	var tocList = document.getElementById("readerTocList");
+	var tocContext = toc ? toc.querySelector(".readerTocContext") : null;
 	var readingTime = document.getElementById("readingTime");
 	var articleMeta = document.querySelector(".articleMeta");
 	var metadataItems = articleMeta ? articleMeta.children : [];
@@ -5210,16 +5032,13 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		readingTime.hidden = false;
 	}
 
-	// The article's sections, in order. The rail and the outline both read this
-	// list, so they always agree. One heading level is used, plus the next one
-	// when the first has too few to be useful.
+	// The article's sections, in order, for the outline. One heading level is used,
+	// plus the next one when the first has too few to be useful.
 	var sectionHeadings = null;
 	function headingLevel(heading) {
 		return heading.tagName === "P" ? 6 : Number(heading.tagName.slice(1));
 	}
 
-	// Where you were before a jump, from the rail or from the outline.
-	var placeBefore = null;
 	function findSectionHeadings() {
 		if (sectionHeadings) {
 			return sectionHeadings;
@@ -5358,8 +5177,8 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		return Boolean(mayHaveOutline() && getOutline().entries.length >= 3);
 	}
 
-	// The reading time becomes the visible way in, with the rail's own dashes
-	// beside it. Nothing new is added to the page.
+	// The reading time becomes the visible way in on a phone, with three small
+	// dashes beside it. Nothing new is added to the page.
 	function makeReadingTimeOpen(open) {
 		if (!readingTime || readingTime.hidden) {
 			return;
@@ -5612,7 +5431,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		}
 
 		function choose(item) {
-			placeBefore = origin;
 			openAt(targetFor(item.at), item.at);
 		}
 
@@ -5758,7 +5576,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		}
 
 		// The line of text nearest to a height on the screen.
-		function lineAt(atY, inItem) {
+		function lineAt(atY) {
 			var scroll = pageTop();
 			var best = null;
 			textLines.forEach(function (part) {
@@ -5774,8 +5592,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 					if (index === count - 1 && count > 1) {
 						far += part.line * 1.2;
 					}
-					var isIn = !inItem || y + scroll > inItem.top + inItem.head - 2 && y + scroll < inItem.end;
-					if (isIn && y > 24 && y + part.line < viewHeight - 24 && (!best || far < best.far)) {
+					if (y > 24 && y + part.line < viewHeight - 24 && (!best || far < best.far)) {
 						best = { far: far, top: y + scroll, height: part.line, at: 0 };
 					}
 				}
@@ -6019,7 +5836,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			// With no fingers to go by, a line a third of the way down, or the
 			// one the rail goes by.
 			var want = atY !== null ? atY : shouldDisableRail() ? viewHeight * 0.36 : markerOffset() + 14;
-			place = lineAt(want, atY === null && !shouldDisableRail() ? railItem() : null);
+			place = lineAt(want);
 			markPlace();
 			layRows();
 			readRest();
@@ -6047,12 +5864,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				one.shown = null;
 				one.row.style.opacity = "";
 			});
-		}
-
-		// The section the rail marks, so the two never disagree.
-		function railItem() {
-			var isAtEnd = pageTop() + viewHeight >= document.documentElement.scrollHeight - 2;
-			return isAtEnd ? items[items.length - 1] : nameNear(markerOffset() + 1);
 		}
 
 		function nameNear(atY) {
@@ -6373,13 +6184,16 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		return foldFrom;
 	}
 
-	// Fold also works on the iPad and, with a trackpad pinch, on the Mac, where
-	// it sits beside the rail.
+	// Fold also works on the iPad and, with a trackpad pinch, on the Mac. The rail
+	// already names the sections there, so the page looks as it always has. The
+	// reading time opens the list only on a touch screen without a rail.
 	function enableMap() {
 		var fold = enableFold();
 		if (mayHaveOutline()) {
 			document.documentElement.style.touchAction = "pan-x pan-y";
-			makeReadingTimeOpen(fold);
+			if (shouldDisableRail() && window.matchMedia("(any-pointer: coarse)").matches) {
+				makeReadingTimeOpen(fold);
+			}
 		}
 	}
 
@@ -6403,14 +6217,13 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var activeTouchId = null;
 		var markerCenters = [];
 		var cachedTargetTops = [];
-		var cachedStarts = [];
 		var scrollFrame = null;
-		// Every section gets a mark while they fit; past that they're sampled.
-		var MAX_HEADING_MARKERS = Math.max(8, Math.min(16, Math.floor((window.innerHeight - 96) / (window.matchMedia("(any-pointer: coarse)").matches ? 44 : 22))));
+		var MAX_HEADING_MARKERS = 8;
 		var MIN_HEADING_MARKERS = 5;
 		// Scroll positions round to whole or device pixels, so a heading scrolled
 		// to the marker line can sit a fraction below it. Count it as reached.
 		var ACTIVE_SECTION_TOLERANCE = 2;
+		var noisyHeadingPattern = /^(advertisement|sponsored|related(?: posts|stories)?|share(?: this)?|comments?|more(?: stories)?|newsletter|subscribe)$/i;
 
 		function getScrollMax() {
 			return Math.max(0, root.scrollHeight - window.innerHeight);
@@ -6469,7 +6282,35 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			return sampled;
 		}
 
-		var headings = capHeadingMarkers(findSectionHeadings());
+		var rawHeadings = Array.prototype.slice.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"))
+			.filter(function (heading) {
+				// A Ghost toggle card's heading is a question in an FAQ, not a section.
+				return heading.textContent.trim().length > 0 && !(heading.closest && heading.closest(".kg-toggle-card"));
+			});
+		var titleKey = headingKey(titleText);
+		var seenHeadingKeys = {};
+		var sectionHeadings = rawHeadings.filter(function (heading) {
+			var text = heading.textContent.replace(/\s+/g, " ").trim();
+			var key = headingKey(text);
+			if (!key || (titleKey && key === titleKey) || text.length > 100 || noisyHeadingPattern.test(text) || seenHeadingKeys[key]) {
+				return false;
+			}
+			seenHeadingKeys[key] = true;
+			return true;
+		});
+		var primaryLevel = sectionHeadings.reduce(function (level, heading) {
+			return Math.min(level, Number(heading.tagName.slice(1)));
+		}, 6);
+		var headingCandidates = sectionHeadings.filter(function (heading) {
+			var level = Number(heading.tagName.slice(1));
+			return level === primaryLevel;
+		});
+		if (headingCandidates.length < MIN_HEADING_MARKERS) {
+			headingCandidates = sectionHeadings.filter(function (heading) {
+				return Number(heading.tagName.slice(1)) <= primaryLevel + 1;
+			});
+		}
+		var headings = capHeadingMarkers(headingCandidates);
 		var useHeadingTargets = headings.length >= MIN_HEADING_MARKERS;
 
 		if (root.scrollHeight < window.innerHeight * 2) {
@@ -6507,6 +6348,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			control.type = "button";
 			control.setAttribute("aria-label", text);
 			control.setAttribute("data-label", text);
+			control.textContent = text;
 			item.appendChild(control);
 			tocList.appendChild(item);
 		}
@@ -6539,16 +6381,8 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		toc.hidden = false;
 
 		var controls = Array.prototype.slice.call(tocList.querySelectorAll("button"));
-		toc.style.setProperty("--calm-count", controls.length);
 
-		// Runs on every frame of a scroll, so it does nothing until you reach
-		// another section.
-		var shownIndex = -1;
 		function setActiveSection(activeIndex) {
-			if (activeIndex === shownIndex) {
-				return;
-			}
-			shownIndex = activeIndex;
 			controls.forEach(function (control, index) {
 				var item = control.parentElement;
 				var isActive = index === activeIndex;
@@ -6564,7 +6398,17 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				item.classList.toggle("is-before", activeIndex > -1 && index < activeIndex);
 				item.classList.toggle("is-after", activeIndex > -1 && index > activeIndex);
 			});
-			showPlace();
+
+			var activeControl = activeIndex > -1 ? controls[activeIndex] : null;
+			if (tocContext && useHeadingTargets && activeControl) {
+				var activeRect = activeControl.getBoundingClientRect();
+				var tocRect = toc.getBoundingClientRect();
+				tocContext.textContent = activeControl.getAttribute("data-label") || "";
+				tocContext.style.top = (activeRect.top - tocRect.top + activeRect.height / 2) + "px";
+			} else if (tocContext) {
+				tocContext.textContent = "";
+				tocContext.style.top = "";
+			}
 		}
 
 		if (controls[0]) {
@@ -6582,8 +6426,8 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		// Cache where the page should scroll for each marker, not where each
 		// target sits. Headings scroll to the marker line, depth markers to their
 		// share of the scroll range, so "Bottom" reaches the true end.
-		function getTargetScrollTop(section, markerOffset, scrollMax, start) {
-			var top = typeof start === "number" ? start : getTargetTop(section);
+		function getTargetScrollTop(section, markerOffset, scrollMax) {
+			var top = getTargetTop(section);
 			if (section.element) {
 				top = top <= 0 ? 0 : top - markerOffset;
 			}
@@ -6593,9 +6437,8 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		function cacheTargetOffsets() {
 			var markerOffset = getMarkerOffset();
 			var scrollMax = getScrollMax();
-			cachedStarts = sectionTargets.map(getTargetTop);
-			cachedTargetTops = sectionTargets.map(function (section, index) {
-				return getTargetScrollTop(section, markerOffset, scrollMax, cachedStarts[index]);
+			cachedTargetTops = sectionTargets.map(function (section) {
+				return getTargetScrollTop(section, markerOffset, scrollMax);
 			});
 
 			// Headings on the article's last screen can't scroll up to the marker
@@ -6617,113 +6460,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			for (var step = 0; step < count; step++) {
 				cachedTargetTops[firstUnreachable + step] = Math.round(start + (scrollMax - start) * (step + 1) / count);
 			}
-		}
-
-		// Each dash is as long as its section, so the rail shows where the
-		// article spends its time. Read from the offsets already in hand.
-		function drawLengths() {
-			if (!useHeadingTargets) {
-				return;
-			}
-			var starts = cachedStarts;
-			var lengths = starts.map(function (start, index) {
-				return (index + 1 < starts.length ? starts[index + 1] : root.scrollHeight) - start;
-			});
-			var longest = Math.max.apply(null, lengths);
-			controls.forEach(function (control, index) {
-				control.parentElement.style.setProperty("--calm-length", (4 + 11 * lengths[index] / longest).toFixed(1) + "px");
-			});
-		}
-
-		// Reach for the rail and it opens: names, how long each section is, and
-		// what's left of the one you're in, all as the fold shows them. Worked out
-		// then, not while you read.
-		var isNamed = false;
-		function nameMarks() {
-			if (!isNamed) {
-				isNamed = true;
-				toc.classList.add("isNaming");
-				controls.forEach(addName);
-				(useHeadingTargets ? nameSections : nameDepths)();
-				// Seen once as hidden, so the first time fades in like the rest.
-				void toc.offsetWidth;
-				toc.classList.remove("isNaming");
-			}
-			fitNames();
-			showPlace();
-			backControl.hidden = placeBefore === null || Math.abs(placeBefore - pageTop()) < window.innerHeight / 2;
-		}
-
-		function addName(control) {
-			var label = document.createElement("span");
-			control.calmName = document.createElement("span");
-			control.calmTime = document.createElement("span");
-			label.className = "readerTocName";
-			control.calmName.textContent = control.getAttribute("data-label");
-			label.appendChild(control.calmName);
-			label.appendChild(control.calmTime);
-			control.appendChild(label);
-		}
-
-		function nameSections() {
-			var words = {};
-			getOutline().entries.forEach(function (entry) {
-				words[entry.name] = entry.words;
-			});
-			controls.forEach(function (control) {
-				control.calmWords = words[control.getAttribute("data-label").replace(/\s+/g, " ").trim()] || 0;
-			});
-		}
-
-		// An article without headings: the words you'd find at each depth.
-		function nameDepths() {
-			var paragraphs = Array.prototype.slice.call(body.querySelectorAll("p"));
-			var tops = paragraphs.map(function (paragraph) {
-				return paragraph.getBoundingClientRect().top + pageTop();
-			});
-			controls.forEach(function (control, index) {
-				if (index === 0) {
-					return;
-				}
-				var line = cachedTargetTops[index] + (index === controls.length - 1 ? 0 : getMarkerOffset() * 0.5);
-				for (var at = 0; at < tops.length; at++) {
-					if (tops[at] >= line && countWords(paragraphs[at].textContent) >= 5) {
-						control.calmName.textContent = paragraphs[at].textContent.replace(/\s+/g, " ").trim().slice(0, 90);
-						return;
-					}
-				}
-			});
-		}
-
-		function showPlace() {
-			if (!isNamed || !useHeadingTargets) {
-				return;
-			}
-			var top = pageTop();
-			controls.forEach(function (control, index) {
-				var start = cachedStarts[index];
-				var size = Math.max(1, (index + 1 < cachedStarts.length ? cachedStarts[index + 1] : root.scrollHeight) - start);
-				var share = function (y) {
-					return Math.min(1, Math.max(0, (y - start) / size));
-				};
-				var read = index === shownIndex ? share(top + getMarkerOffset()) : 0;
-				var style = control.parentElement.style;
-				style.setProperty("--calm-read", (read * 100).toFixed(0) + "%");
-				style.setProperty("--calm-from", (share(top) * 100).toFixed(0) + "%");
-				style.setProperty("--calm-to", (share(top + window.innerHeight) * 100).toFixed(0) + "%");
-				if (control.calmWords) {
-					var isLeft = index === shownIndex && !isScrubbing;
-					control.calmTime.textContent = minutesLabel(control.calmWords * (isLeft ? 1 - read : 1)) + (isLeft ? " left" : "");
-				}
-			});
-		}
-
-		// Names go in the margin when it's wide enough for them, and otherwise in
-		// a panel over the text, as on the iPad.
-		function fitNames() {
-			var room = Math.floor(toc.getBoundingClientRect().left - 14);
-			toc.classList.toggle("isNarrow", room < 200 || window.matchMedia("(any-pointer: coarse)").matches);
-			toc.style.setProperty("--calm-room", room + "px");
 		}
 
 		function cacheMarkerCenters() {
@@ -6759,7 +6495,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		}
 
 		function beginScrub(pointerId, clientY) {
-			nameMarks();
 			isScrubbing = true;
 			activePointerId = pointerId;
 			cacheMarkerCenters();
@@ -6792,13 +6527,13 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 
 		function getBehavior() {
 			if (reducedMotionQuery && reducedMotionQuery.matches) {
-				return "instant";
+				return "auto";
 			}
 			return "smooth";
 		}
 
 		function updateActiveFromScroll() {
-			if (sectionTargets.length < 1 || isScrubbing) {
+			if (sectionTargets.length < 1) {
 				return;
 			}
 
@@ -6812,28 +6547,10 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			setActiveSection(activeIndex);
 		}
 
-		// After a jump, the open rail offers the way back.
-		var backControl = document.createElement("button");
-		backControl.type = "button";
-		backControl.className = "readerTocBack";
-		backControl.hidden = true;
-		backControl.textContent = "Back to where you were";
-		backControl.addEventListener("pointerdown", function (event) {
-			event.stopPropagation();
-		});
-		backControl.addEventListener("click", function () {
-			backControl.hidden = true;
-			window.scrollTo({ top: placeBefore, left: 0, behavior: getBehavior() });
-			placeBefore = null;
-		});
-		toc.appendChild(backControl);
-
 		function scrollToSection(section, sectionIndex) {
 			if (!section) {
 				return;
 			}
-			placeBefore = pageTop();
-			backControl.hidden = Math.abs(placeBefore - (cachedTargetTops[sectionIndex] || 0)) < window.innerHeight / 2;
 			var nextTop = cachedTargetTops[sectionIndex];
 			if (typeof nextTop !== "number") {
 				nextTop = getTargetScrollTop(section, getMarkerOffset(), getScrollMax());
@@ -6937,9 +6654,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			endScrub();
 		}
 
-		toc.addEventListener("mouseenter", nameMarks);
-		toc.addEventListener("focusin", nameMarks);
-
 		if (hasPointerEvents) {
 			toc.addEventListener("pointerdown", onPointerDown, { passive: false });
 			toc.addEventListener("pointermove", onPointerMove, { passive: false });
@@ -6966,7 +6680,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		function refreshLayout() {
 			cacheTargetOffsets();
 			cacheMarkerCenters();
-			drawLengths();
 			toc.hidden = root.scrollHeight < window.innerHeight * 2;
 			updateActiveFromScroll();
 		}
@@ -6987,8 +6700,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var stopObservingLayout = observeLayoutChanges(refreshLayout);
 
 		return function cleanupToc() {
-			toc.removeEventListener("mouseenter", nameMarks);
-			toc.removeEventListener("focusin", nameMarks);
 			if (hasPointerEvents) {
 				toc.removeEventListener("pointerdown", onPointerDown);
 				toc.removeEventListener("pointermove", onPointerMove);
@@ -7009,7 +6720,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			if (scrollFrame !== null) {
 				window.cancelAnimationFrame(scrollFrame);
 			}
-			backControl.remove();
 			resetToc();
 		};
 	}
@@ -7022,6 +6732,10 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		toc.classList.remove("is-heading-based");
 		toc.classList.remove("isScrubbing");
 		tocList.textContent = "";
+		if (tocContext) {
+			tocContext.textContent = "";
+			tocContext.style.top = "";
+		}
 	}
 
 	// Footnotes open in the text. A tap on the number puts the note on its own

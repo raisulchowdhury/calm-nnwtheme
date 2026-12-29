@@ -1,4 +1,4 @@
-# Handoff: the pinch and the rail (2026-12-28), to ship inside 1.5.2
+# Handoff: the pinch (2026-12-28), to ship inside 1.5.2
 
 On `claude/calm-map-next-a1y2dm` only, on top of `claude/calm-next-preview`.
 Raisul picked the design on 2026-12-28: the text fades, the headings close up,
@@ -24,13 +24,17 @@ tested the combined copy and says so.
   turned off in articles that fold, and bold lines count as headings when there
   are no others. He said "Yes, build it" to a clip. Waiting for him to try it on
   his iPhone. `film-live.html#audit` measures every frame of the clip's pinches.
-- **Not run:** the Playwright suite (updated, with four tests for the pinch),
+- **Dec 29, on the Mac:** he saw the new rail beside the released one:
+  "First 3 row current better. Pinch add." The Mac and iPad have the released rail,
+  names, reading time and 665px column again, and only the pinch is new.
+  `checks.html#released` compares the two; it needs `RELEASED=` pointing at the
+  1.5.1 theme when you build. The iPhone's pinch didn't change.
+- **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
-- **Next, after he tries it:** match the rail's names to the list's face if he
-  wants that, then a combined test copy on a new branch from the latest 1.5.2
-  draft (`calm-1.5.2-ipad-text`, 2ae97f7 or later, for its Gist fix). If the
-  four next-version ideas stay out, `headingKey` comes from them: add a small
-  stand-in.
+- **Next, after he tries it on his iPhone:** a combined test copy on a new branch
+  from the latest 1.5.2 draft (`calm-1.5.2-ipad-text`, 2ae97f7 or later, for its
+  Gist fix). If the preview's curly titles, poems and repeated titles stay out,
+  `headingKey` comes from them: add a small stand-in.
 - **Before a release:** drop `map-test/`, `scripts/map-test.mjs` and their
   `.gitignore` lines, run the suites on a Mac, write the changelog, and rebuild
   `Calm.nnwtheme.zip`.

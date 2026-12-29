@@ -34,7 +34,7 @@ assertContains(
 	"paired reader measure tokens",
 );
 assertContains(
-	"right: calc(min(50% + var(--reader-half-measure), 100% - var(--reader-page-pad-x)) + 0.75rem);\n\tleft: auto;",
+	"right: calc(50% + var(--reader-half-measure) + 0.75rem);\n\tleft: auto;",
 	"article-relative rail position",
 );
 assertContains(
@@ -58,7 +58,7 @@ assertContains(
 	"wide touch rail target",
 );
 assertContains(
-	".readerToc button {\n\t\twidth: 44px;\n\t\theight: 44px;\n\t}\n\n\t.readerToc button::before {\n\t\tleft: 15px;\n\t}",
+	".readerToc button {\n\t\twidth: 44px;\n\t\theight: 44px;\n\t}\n\n\t.readerToc button::before {\n\t\tleft: 19px;\n\t}",
 	"wide touch rail control and marker geometry",
 );
 assertContains(

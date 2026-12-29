@@ -2,13 +2,6 @@
 
 ## Unreleased
 
-- On the Mac, the column follows NetNewsWire's text size, so a line holds
-  about 75 letters at every size. Large keeps the old 665px. iPhone and iPad
-  are unchanged.
-- The reading map stays beside the text when the pane is narrower than the
-  column.
-- At the two largest Mac text sizes, a section name beside the reading map wraps
-  when there is little room, so it isn't cut.
 - Straight quotes and apostrophes in a title are curled. Feet and inches,
   code, and marks that could mean two things stay as they came.
 - Poems (WordPress's verse block and others) read as article text with their

@@ -15,7 +15,7 @@ map-test/beside*.html
 map-test/quiet*.html
 map-test/debug.html
 map-test/others*.html
-map-test/mac-*.html
+map-test/mac*.html
 map-test/ipad.html
 .superpowers/
 node_modules/

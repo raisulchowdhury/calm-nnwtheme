@@ -46,17 +46,12 @@ for (const path of ["Calm.nnwtheme/template.html", "preview/index.html"]) {
 	);
 	assert.match(
 		script,
-		/MAX_HEADING_MARKERS = Math\.max\(8, Math\.min\(16,/,
+		/MAX_HEADING_MARKERS = 8/,
 		`${path} should cap body-heading markers`,
 	);
 	assert.match(
 		script,
-		/advertisement\|sponsored/,
+		/noisyHeadingPattern/,
 		`${path} should filter common utility headings`,
-	);
-	assert.match(
-		script,
-		/if \(activeIndex === shownIndex\) \{\s*return;/,
-		`${path} should do nothing on a scroll frame until the section changes`,
 	);
 }
