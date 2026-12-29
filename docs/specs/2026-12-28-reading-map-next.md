@@ -47,6 +47,15 @@ From its source (27ea384) and WebKit's, both read on 2026-12-28:
 4. What's left is the title and the list, low enough for a thumb. Where you were
    is dark, the rest is grey. No lines, numbers, icons or buttons.
 
+**Clear of NetNewsWire's buttons.** On an iPhone the article runs under the
+floating buttons to the bottom of the screen, and the page is told nothing about
+them (`safe-area-inset-bottom` is 0). Their top edge is 76 points up, so on touch
+screens the list ends 96 points up. Found on Raisul's iPhone, Dec 29.
+
+**One heading is always marked.** Above the first heading, that's the one you're
+about to reach. Before, only the title was marked there, and it always is light,
+so nothing showed.
+
 Tap a heading, or spread two fingers over it, to open the article there. Tap the
 empty page to go back to the exact line you left. On an iPad or a Mac there's no
 thumb to reach with, so the list sits in the middle.

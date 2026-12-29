@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { essay, long, plain, links, levels, depth, three, wordy } from "../map-test/articles.mjs";
+import { essay, news, long, plain, links, levels, depth, three, wordy } from "../map-test/articles.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = join(root, "map-test");
@@ -66,13 +66,20 @@ const { sheets, checks } = await import("../map-test/checks.mjs");
 const base = process.env.BASE;
 const js = (value) => JSON.stringify(value).replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
 const at = (which) => ({ base, old: process.env.OLD, live, ...themes })[which];
-const articles = { essay, long, plain, links, levels, depth, three, wordy };
+const articles = { essay, news, long, plain, links, levels, depth, three, wordy };
 const make = (p) => page(at(p.theme || "live"), articles[p.article || "essay"], { ios: p.sim.dev !== "mac", sim: p.sim });
+// NetNewsWire's floating buttons, measured from a screenshot of an iPhone 402 wide.
+const buttons = (dark) => {
+	const [fill, ink, edge] = dark ? ["#2c2c2ce8", "#fff", "#ffffff1f"] : ["#fffffff0", "#1c1c1e", "#0000001a"];
+	const pill = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}" stroke="${edge}"/>`;
+	const line = (d) => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+	return `<svg width="402" height="874" style="position:absolute;inset:0;pointer-events:none">${pill(16, 62, 44, 44)}${pill(286, 62, 99, 44)}${pill(28, 798, 110, 48)}${pill(177, 798, 48, 48)}${pill(266, 798, 108, 48)}${line("M41 76l-8 8 8 8M301 88l8-8 8 8M354 80l8 8 8-8M194 819l7 6 7-6")}${[[54, 822, 10], [201, 822, 10]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${ink}" stroke-width="2"/>`).join("")}${line("M111 811l3.4 7.2 7.6 1-5.600 5.400 1.400 7.800-6.800-3.800-6.800 3.800 1.400-7.800-5.600-5.400 7.600-1zM284 811h16v22h-16zM288 817h8M288 822h8M288 827h5M348 812v14M343 816l5-5 5 5M342 820h-1v13h14v-13h-1")}</svg>`;
+};
 for (const s of sheets) {
 	const panes = s.panes.map((p) => ({ ...s.base, ...p, sim: { ...s.base?.sim, ...p.sim } }));
 	const z = s.zoom || 1;
 	const pages = [...new Set(panes.map(make))];
-	writeFileSync(join(out, `${s.id}.html`), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${s.id}</title><style>html{background:#77756f}body{margin:0;zoom:${z}}main{${s.perRow ? `display:grid;grid-template-columns:repeat(${s.perRow},max-content)` : "display:flex"};gap:${20 / z}px;padding:${14 / z}px ${16 / z}px;width:max-content}figure{margin:0}figcaption{font:600 ${15 / z}px/1.2 system-ui,sans-serif;color:#fff;margin:0 0 ${8 / z}px;height:${20 / z}px}.box{position:relative;overflow:hidden;border-radius:${10 / z}px}iframe{display:block;border:0}</style><main aria-hidden="true">${panes.map((p) => `<figure style="color-scheme:${p.sim.dark ? "dark" : "light"}"><figcaption>${esc(p.label)}</figcaption><div class="box" style="width:${p.w}px;height:${p.h}px;background:${p.sim.dark ? "#000" : "#fff"}"><iframe aria-hidden="true" data-js="${esc(p.js || "")}" style="width:${p.w}px;height:${p.h}px" data-page="${pages.indexOf(make(p))}"></iframe></div></figure>`).join("")}</main><script src="kit.js"></script><script>const P=${js(pages)};addEventListener("load",()=>setTimeout(async()=>{let e=[];for(const f of document.querySelectorAll("iframe"))f.srcdoc=P[f.dataset.page];await new Promise(r=>setTimeout(r,900));for(const f of document.querySelectorAll("iframe")){try{f.contentWindow.eval(KIT);await f.contentWindow.eval("(async()=>{"+f.dataset.js+"})()")}catch(x){e.push(String(x))}}document.title="ready "+e.join("|")},2500))</script>`);
+	writeFileSync(join(out, `${s.id}.html`), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${s.id}</title><style>html{background:#77756f}body{margin:0;zoom:${z}}main{${s.perRow ? `display:grid;grid-template-columns:repeat(${s.perRow},max-content)` : "display:flex"};gap:${20 / z}px;padding:${14 / z}px ${16 / z}px;width:max-content}figure{margin:0}figcaption{font:600 ${15 / z}px/1.2 system-ui,sans-serif;color:#fff;margin:0 0 ${8 / z}px;height:${20 / z}px}.box{position:relative;overflow:hidden;border-radius:${10 / z}px}iframe{display:block;border:0}</style><main aria-hidden="true">${panes.map((p) => `<figure style="color-scheme:${p.sim.dark ? "dark" : "light"}"><figcaption>${esc(p.label)}</figcaption><div class="box" style="width:${p.w}px;height:${p.bars ? 874 : p.h}px;background:${p.bars ? (p.sim.dark ? (p.top ? "#000" : "#100f0f") : "#fff") : p.sim.dark ? "#000" : "#fff"}"><iframe aria-hidden="true" data-js="${esc(p.js || "")}" style="width:${p.w}px;height:${p.h}px${p.bars ? ";margin-top:106px" : ""}" data-page="${pages.indexOf(make(p))}"></iframe>${p.bars ? buttons(p.sim.dark) : ""}</div></figure>`).join("")}</main><script src="kit.js"></script><script>const P=${js(pages)};addEventListener("load",()=>setTimeout(async()=>{let e=[];for(const f of document.querySelectorAll("iframe"))f.srcdoc=P[f.dataset.page];await new Promise(r=>setTimeout(r,900));for(const f of document.querySelectorAll("iframe")){try{f.contentWindow.eval(KIT);await f.contentWindow.eval("(async()=>{"+f.dataset.js+"})()")}catch(x){e.push(String(x))}}document.title="ready "+e.join("|")},2500))</script>`);
 }
 // The recordings, three frames at a time. Resizing the window by a pixel moves on.
 for (const theme of ["live"]) for (const dark of [false, true]) writeFileSync(join(out, `film-${theme}${dark ? "-dark" : ""}.html`), readFileSync(join(out, "film.tmpl"), "utf8").replace("PAGE", () => js(make({ theme, sim: { dev: "iphone", dark } }))).replaceAll("GROUND", dark ? "#000" : "#fff"));

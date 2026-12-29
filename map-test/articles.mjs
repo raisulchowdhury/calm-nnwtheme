@@ -51,6 +51,8 @@ export const long = { ...meta, title: "A Year of Early Mornings, Kept Week by We
 // Few headings, and headings as long as they come.
 export const three = { ...meta, title: "The Hour Before Opening", html: intro + sections.slice(0, 3).map(([name, html]) => `<h2>${name}</h2>${html}${html}`).join("") };
 export const wordy = { ...meta, title: "Everything I Learned from Standing Outside a Closed Bakery at Five in the Morning for a Year", html: intro + sections.map(([name, html], i) => `<h2>${name}${[", and what that means for the rest of us who sleep", " in the first week of a cold and very wet spring", ""][i % 3]}</h2>${html}`).join("") };
+// A newsletter: a title of four lines, a long opening, four headings.
+export const news = { ...meta, title: "[Field Notes] Slow Mornings at the Library (Part 1), the Bakery and the Night Bus", html: intro + sections[1][1] + ["The morning recap", "The evening recap", "/r/libraries + /r/nightbus recap", "Less technical early riser recap"].map((name, i) => `<h2>${name}</h2>${sections[i + 2][1]}`).join("") };
 // Linked headings, a repeated title, utility headings, long names, a picture and code.
 export const links = { feed: "", byline: "", title: "", html: `<h2>Subscribe</h2>${intro}` + sections.map(([name, html], i) => `<h${i % 3 === 2 ? 3 : 2}><a href="https://example.com/${i}">${name}${i === 1 ? ", and what it quietly takes away while you sit there" : ""}</a></h${i % 3 === 2 ? 3 : 2}>${html}${i === 3 ? "<pre><code>swift  12\nwren    4\nheron   1</code></pre>" : ""}`).join("") + "<h2>Comments</h2><p>None yet.</p>" };
 // The two articles that tests/theme.spec.mjs counts marks on.

@@ -1759,7 +1759,8 @@
 				var share = isHere && place ? clamp((place.top - item.top) / (item.end - item.top)) : 0;
 				var length = minutesLabel(item.entry.words * (1 - share)).replace(" min", "");
 				var spoken = length === "½" ? "less than a minute" : length === "1" ? "1 minute" : length + " minutes";
-				item.li.classList.toggle("isHere", isHere);
+				// Above the first heading, the one you're about to reach is marked.
+				item.li.classList.toggle("isHere", at === (here || Math.min(1, items.length - 1)));
 				if (isHere) {
 					item.row.setAttribute("aria-current", "location");
 				} else {
@@ -1774,12 +1775,12 @@
 		function layRows() {
 			layer.classList.remove("isLong");
 			layer.scrollTop = 0;
-			if (inner.scrollHeight <= viewHeight + 1) {
+			if (inner.offsetHeight <= viewHeight + 1) {
 				return;
 			}
 			layer.classList.add("isLong");
 			var here = list.querySelector(".isHere").getBoundingClientRect();
-			layer.scrollTop = here.top + here.height / 2 - viewHeight * 0.6;
+			layer.scrollTop = Math.min(here.top + here.height / 2 - viewHeight * 0.6, inner.offsetHeight - viewHeight);
 		}
 
 		function readRest() {
@@ -2268,7 +2269,7 @@
 			var nearest = items.reduce(function (best, item) {
 				return far(item) < far(best) ? item : best;
 			}, items[0]);
-			var isYours = nearest.li.classList.contains("isHere");
+			var isYours = nearest.row.hasAttribute("aria-current");
 			pinch.target = isYours ? null : targetFor(nearest.at);
 			unfoldTo(isYours ? origin : pinch.target, isYours ? null : nearest.at);
 		}

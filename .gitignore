@@ -20,3 +20,4 @@ map-test/ipad.html
 node_modules/
 test-results/
 .corpus/
+map-test/phone*.html

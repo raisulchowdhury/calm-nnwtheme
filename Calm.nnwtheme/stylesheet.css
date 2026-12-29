@@ -1826,6 +1826,14 @@ sub {
 	padding: calc(28px + env(safe-area-inset-top, 0px)) 20px calc(26px + env(safe-area-inset-bottom, 0px));
 }
 
+/* NetNewsWire's buttons float over the bottom 76 pixels of an iPhone, and it
+   doesn't tell the page. */
+@media (any-pointer: coarse) {
+	.calmFoldInner {
+		padding-bottom: max(96px, calc(26px + env(safe-area-inset-bottom, 0px)));
+	}
+}
+
 /* Copies of the words. They lie exactly over the page, and fade. */
 .calmStage {
 	position: absolute;
@@ -1834,6 +1842,11 @@ sub {
 	left: 0;
 	color: var(--reader-text);
 	pointer-events: none;
+}
+
+/* Out of the way at rest, or a long list could scroll on into nothing. */
+.isResting .calmStage {
+	display: none;
 }
 
 .calmStage > div {
@@ -1955,7 +1968,10 @@ sub {
 	transform-origin: 0 0;
 }
 
+/* No height either, or its larger letters would stretch a long list. */
 .isResting .calmRowWas {
+	overflow: hidden;
+	height: 0;
 	visibility: hidden;
 }
 

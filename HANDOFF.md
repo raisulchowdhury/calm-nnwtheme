@@ -14,6 +14,10 @@ tested the combined copy and says so.
   pictures and `checks.html`, which git ignores.
 - **Checked:** in a desktop Chromium with NetNewsWire's scripts and made-up
   touches, and the repo's Node checks. The commit says what ran.
+- **Dec 29:** Raisul tried it on his iPhone: "The end screen feels off". The list
+  ran under NetNewsWire's bottom buttons and no heading was marked at the start of
+  an article. Both fixed; `map-test` has sheets with the buttons drawn in
+  (`phone-dark`, `phone`, `phone-one`). Waiting for him to try it again.
 - **Not run:** the Playwright suite (updated, with four tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it:** match the rail's names to the list's face if he
