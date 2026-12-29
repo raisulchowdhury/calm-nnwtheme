@@ -79,12 +79,40 @@ waited for fingers that had no room left. Now:
   them again without lifting and it comes back.
 - That spring keeps the speed it had, goes a few points past the end and comes
   back once: about a third of a second (`RESPONSE` 0.34, `DAMPING` 0.66). A tap
-  uses the same one. The test copy has a livelier one (0.52) to compare.
+  uses the same one. Raisul compared it with a livelier one (0.52) and kept it.
 - A new pinch can take over at any moment, also on the way to a heading.
 
 A little slack keeps the page still when fingers tremble. Pinching past the end
 changes nothing. The list is laid out as the fingers land, so the first move
 doesn't wait for it.
+
+**What an iPhone does that a desktop browser doesn't** (Raisul, 2026-12-29: "I
+have to wait until i can pinch back again", "the animation stutters"). Both come
+from WebKit's source, not from a test on a phone:
+
+- *It ignores fingers while the page glides.* Touches that land during a glide are
+  never sent to the page. Two fingers used to scroll the article as they pinched,
+  and it glided on behind the list, so the next pinch was lost until it stopped.
+  Now two fingers are only ever a pinch in articles that fold (one finger is never
+  held up), and if the page still moves behind the list it's put back at once,
+  which also ends the glide. A pinch right after an ordinary flick is still lost
+  until the page slows down; a theme can't change that.
+- *It misses pictures whenever a script draws them.* From the moment the spring
+  takes over, the whole rest of the way is worked out at once and handed over as
+  plain animations of `transform` and `opacity`, 60 steps a second with even
+  timing, the kind WebKit can run apart from the page. A new pinch reads where they
+  are, and how fast, and goes on from there. While fingers move, only layers that
+  are already drawn get moved.
+- *Hiding a long article draws it all again*, at the start and at the end. It's
+  covered now, by a layer with the page's own background (`.calmGround`), and never
+  touched. The copies reach 0.6 screens past each edge, down from 1.5.
+- *NetNewsWire's page sits a point to the side* of anything fixed to the screen
+  (`contentInset.left` is -1), so the copies jumped sideways by a point as they came
+  and went. The offset is measured and taken out.
+
+A third finger or a palm no longer ends a pinch. A row lights up after 50 ms, so
+the first finger of a pinch doesn't flash one. From halfway back, one finger can
+already scroll the article.
 
 **Clear of NetNewsWire's buttons.** On an iPhone the article runs under the
 floating buttons to the bottom of the screen, and the page is told nothing about
@@ -108,10 +136,9 @@ the lit one. Sliding off the list opens nothing, and neither does a flick. On a
 list that scrolls, the light waits 90 ms so a scroll doesn't flash. VoiceOver,
 the keyboard and a mouse still use plain clicks.
 
-In the last moment of the way back in, a new touch finishes it at once and scrolls
-the page. The article is measured once as the fingers land and never laid out
+On the way back in, one finger that moves finishes it at once and scrolls the page. The article is measured once as the fingers land and never laid out
 again, so its scroll height and NetNewsWire's saved place are untouched. The
-article's touch listeners are passive; only the open list stops a touch. Nothing
+article never holds up one finger; two are kept for the pinch. Nothing
 runs while you read. Reduced Motion gets a short fade.
 
 **No border round a heading you open** ("Don't like the blue border"). The script

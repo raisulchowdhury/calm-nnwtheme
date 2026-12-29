@@ -1461,7 +1461,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
 		var TOUCH = 0.13;       // the same, for a page that keeps up with fingers and never passes them
 		var HALFWAY = 0.5;      // past this the spring takes over, fingers down or not
-		var REACH = 1.5;        // screens of real words each way: all a fade can show
+		var REACH = 0.6;        // screens of real words each way: all a fade can show
 		var SLACK = 0.022;      // fingers tremble even when they hold still: about two points
 		var SHEET_END = 0.92;   // how small the page gets, when it isn't set by the title
 		var SOFT = 150;         // the soft edge of the clearing
@@ -1471,7 +1471,10 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var items = [];
 		var blocks = [];
 		var textLines = [];
-		var pageParts = [];
+		var ground = null;      // the page's own background, over the page
+		var fingers = 0;
+		var away = { x: 0, y: 0 }; // where the layer really is: NetNewsWire's page sits a point to the side
+		var plan = null;        // the motion the browser is running by itself
 		var listSize = 17;
 		var viewWidth = 0;
 		var bodyLeft = 0;
@@ -1568,13 +1571,25 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				}, { passive: false });
 			});
 			layer.addEventListener("wheel", function (event) {
-				if (layer.scrollHeight <= layer.clientHeight) {
+				if (!layer.classList.contains("isLong")) {
 					event.preventDefault();
 				}
 			}, { passive: false });
+			// Covering the page is far cheaper than hiding it: a long article would
+			// be drawn again from top to bottom, at the start and at the end.
+			ground = make("div", "calmGround", document.body);
+			ground.setAttribute("aria-hidden", "true");
+			ground.hidden = true;
 			document.body.appendChild(layer);
+			// Fingers can leave the page gliding, out of sight. An iPhone ignores
+			// new fingers until that stops, so it's stopped at once.
+			window.addEventListener("scroll", function () {
+				if (!layer.hidden && !layer.classList.contains("isWaiting") && !fingers && Math.abs(pageTop() - landing) > 1) {
+					jumpTo(landing);
+				}
+			}, { passive: true });
 			window.addEventListener("resize", function () {
-				if (!layer.hidden && progress === 1) {
+				if (!layer.hidden && !pinch && layer.classList.contains("isResting")) {
 					prepare(null);
 					finish();
 				}
@@ -1633,9 +1648,10 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				}
 				press = { item: item, x: event.clientX, y: event.clientY, lastY: event.clientY, at: event.timeStamp, speed: 0, slid: false };
 				// A long list may be about to scroll.
+				// So may a pinch: its first finger isn't a press.
 				waiting = window.setTimeout(function () {
 					light(item);
-				}, layer.classList.contains("isLong") ? 90 : 0);
+				}, layer.classList.contains("isLong") ? 90 : 50);
 			});
 			layer.addEventListener("pointermove", function (event) {
 				if (!press || !event.isPrimary) {
@@ -1725,10 +1741,12 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			viewWidth = document.documentElement.clientWidth;
 			viewHeight = window.innerHeight;
 			var box = body.getBoundingClientRect();
+			var frameBox = layer.getBoundingClientRect();
+			away = { x: frameBox.left, y: frameBox.top };
 			bodyLeft = box.left;
 			// The outline keeps the article's own two edges.
-			inner.style.paddingLeft = box.left.toFixed(2) + "px";
-			inner.style.paddingRight = Math.max(0, viewWidth - box.right).toFixed(2) + "px";
+			inner.style.paddingLeft = (box.left - away.x).toFixed(2) + "px";
+			inner.style.paddingRight = Math.max(0, viewWidth + away.x - box.right).toFixed(2) + "px";
 			var looks = {};
 			items.forEach(function (item) {
 				var rect = item.source.getBoundingClientRect();
@@ -1785,7 +1803,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			textLines = [];
 			var visit = function (parent, context) {
 				Array.prototype.forEach.call(parent.children, function (element) {
-					if (element === layer || element === toc || /^(SCRIPT|STYLE|BR)$/.test(element.tagName)) {
+					if (element === layer || element === ground || element === toc || /^(SCRIPT|STYLE|BR)$/.test(element.tagName)) {
 						return;
 					}
 					var rect = element.getBoundingClientRect();
@@ -1972,61 +1990,77 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				Array.prototype.forEach.call(copy.querySelectorAll("iframe, video, audio, object, embed"), function (element) {
 					element.parentNode.replaceChild(make("div", "calmStand"), element);
 				});
-				copy.style.cssText += ";position:absolute;margin:0;box-sizing:border-box;max-width:none;top:" + (block.top - scroll).toFixed(2) + "px;left:" + block.left.toFixed(2) + "px;width:" + block.width.toFixed(2) + "px;height:" + (block.bottom - block.top).toFixed(2) + "px";
+				// Drawn with the rest, not a moment later.
+				Array.prototype.forEach.call(copy.tagName === "IMG" ? [copy] : copy.querySelectorAll("img"), function (image) {
+					image.loading = "eager";
+					image.decoding = "sync";
+				});
+				copy.style.cssText += ";position:absolute;margin:0;box-sizing:border-box;max-width:none;top:" + (block.top - scroll - away.y).toFixed(2) + "px;left:" + (block.left - away.x).toFixed(2) + "px;width:" + block.width.toFixed(2) + "px;height:" + (block.bottom - block.top).toFixed(2) + "px";
 				// The title gets its lettering from the box around it.
 				(block.element === title ? make("div", "articleTitle", wrap) : wrap).appendChild(copy);
 			});
+			sheet.style.transformOrigin = (bodyLeft - away.x).toFixed(2) + "px " + ((anchor ? anchor.top - scroll : meet) - away.y).toFixed(2) + "px";
 			// The clearing: one half below the name and one above, each let out
 			// from behind its own edge.
 			veils = [make("div", "calmVeil", pieces), make("div", "calmVeil isAbove", pieces)].map(function (element) {
-				return { element: element, inner: make("i", "", element) };
+				var edge = make("i", "", element);
+				make("b", "", edge);
+				return { element: element, inner: edge };
 			});
 		}
 
 		// ---- One frame.
 
-		function render() {
+		// Everything that moves, and where it is this far along. Only places,
+		// sizes and fades of layers that are already drawn, so nothing is drawn
+		// again on the way.
+		function pose(at) {
+			var share = clamp(at);
+			var marks = toc ? [{ element: toc, opacity: 1 - clamp(share * 4) }] : [];
 			if (prefersStill()) {
-				pageParts.forEach(function (part) {
-					part.style.opacity = 1 - progress;
-				});
-				list.style.opacity = progress;
-				return;
+				return marks.concat({ element: ground, opacity: share }, { element: list, opacity: share });
 			}
 			// Places follow the spring, which goes a little past either end. Fades
 			// only go as far as the ends.
-			var share = clamp(progress);
-			var scroll = landing;
-			var from = anchor ? anchor.top - scroll : meet;
+			var from = anchor ? anchor.top - landing : meet;
 			var to = anchor ? anchor.restY : meet;
 			// A long way there would go a long way past, so that part is kept short.
-			var moved = share + (progress - share) * Math.min(1, 160 / Math.max(1, Math.abs(to - from)));
+			var moved = share + (at - share) * Math.min(1, 160 / Math.max(1, Math.abs(to - from)));
 			var y = mix(from, to, moved);
 			var size = mix(1, anchor && !anchor.was ? anchor.small : SHEET_END, moved);
 			var opened = mix(-SOFT, viewHeight * 0.95, Math.pow(share, 1.15));
-			var words = 1 - smooth((share - 0.05) / 0.5);
-			pageParts.forEach(function (part) {
-				part.style.opacity = part === toc ? 1 - clamp(share * 4) : 0;
-			});
-			// The last of the way in, the page is yours again.
-			layer.classList.toggle("isLeaving", goal === 0 && frame !== null && pinch === null && Math.abs(progress) < 0.06);
-			pieces.style.visibility = words > 0 ? "" : "hidden";
-			if (words > 0) {
-				sheet.style.opacity = words.toFixed(3);
-				sheet.style.transformOrigin = bodyLeft.toFixed(2) + "px " + from.toFixed(2) + "px";
-				sheet.style.transform = "translate3d(0," + (y - from).toFixed(2) + "px,0) scale(" + size.toFixed(4) + ")";
-				var foot = y + (anchor ? nameHeight(moved) : 0);
-				veils[0].element.style.transform = "translate3d(0," + foot.toFixed(2) + "px,0)";
-				veils[0].inner.style.transform = "translate3d(0," + opened.toFixed(2) + "px,0)";
-				veils[1].element.style.transform = "translate3d(0," + y.toFixed(2) + "px,0)";
-				veils[1].inner.style.transform = "translate3d(0," + (-opened).toFixed(2) + "px,0)";
-			}
-			list.style.transform = "translate3d(0," + (y - to).toFixed(2) + "px,0)";
+			var foot = y + (anchor ? nameHeight(moved) : 0);
+			// The clearing is out of the way once the words are gone.
+			var clearing = 1 - smooth((share - 0.55) / 0.2);
+			var all = [
+				{ element: list, transform: down(y - to) },
+				{ element: sheet, transform: down(y - from) + " scale(" + size.toFixed(4) + ")", opacity: 1 - smooth((share - 0.05) / 0.5) },
+				{ element: veils[0].element, transform: down(foot - away.y), opacity: clearing },
+				{ element: veils[0].inner, transform: down(opened) },
+				{ element: veils[1].element, transform: down(y - away.y), opacity: clearing },
+				{ element: veils[1].inner, transform: down(-opened) }
+			].concat(marks);
 			items.forEach(function (item) {
 				if (item === anchor) {
-					drawName(item, moved);
-				} else {
-					drawRow(item, opened, to);
+					poseName(all, item, moved, share);
+				} else if (item.isNear) {
+					all.push({ element: item.row, opacity: rowShown(item, opened, to) });
+				}
+			});
+			return all;
+		}
+
+		function down(by) {
+			return "translate3d(0px," + by.toFixed(2) + "px,0px)";
+		}
+
+		function render() {
+			pose(progress).forEach(function (part) {
+				if (part.transform !== undefined) {
+					part.element.style.transform = part.transform;
+				}
+				if (part.opacity !== undefined) {
+					part.element.style.opacity = part.opacity.toFixed(3);
 				}
 			});
 		}
@@ -2036,43 +2070,36 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		}
 
 		// A row is there once the clearing has reached it, all of it when it's tall.
-		function drawRow(item, opened, from) {
+		function rowShown(item, opened, from) {
 			var below = item.restY + item.restHead - from - (anchor ? anchor.restHead : 0);
 			var far = Math.max(below, from - item.restY) - listSize * 1.3;
-			var shown = smooth((opened - Math.max(0, far)) / 110).toFixed(2);
-			if (item.shown !== shown) {
-				item.shown = shown;
-				item.row.style.opacity = shown;
-			}
+			return smooth((opened - Math.max(0, far)) / 110);
 		}
 
 		// The name in both places: the one thing that goes from one to the other.
-		function drawName(item, moved) {
-			var shift = "translate3d(" + ((item.left - item.restLeft) * (1 - moved)).toFixed(2) + "px,0,0) scale(";
+		function poseName(all, item, moved, share) {
+			var shift = "translate3d(" + ((item.left - item.restLeft) * (1 - moved)).toFixed(2) + "px,0px,0px) scale(";
 			if (!item.was) {
-				item.label.style.transform = shift + mix(1 / item.small, 1, moved).toFixed(4) + ")";
-				item.label.style.opacity = item.isNew ? clamp((progress - 0.6) / 0.4) : 1;
+				all.push({ element: item.label, transform: shift + mix(1 / item.small, 1, moved).toFixed(4) + ")", opacity: item.isNew ? clamp((share - 0.6) / 0.4) : 1 });
 				return;
 			}
 			var size = mix(1, item.fit, moved);
-			item.was.style.transform = shift + size.toFixed(4) + ")";
-			item.was.style.opacity = (1 - smooth((progress - 0.38) / 0.1)).toFixed(3);
-			item.label.style.transform = shift + (size / item.fit).toFixed(4) + ")";
-			item.label.style.opacity = smooth((progress - 0.35) / 0.1).toFixed(3);
-			placeWords(item.wasWords, item, size, moved);
-			placeWords(item.labelWords, item, size / item.fit, moved);
+			all.push({ element: item.was, transform: shift + size.toFixed(4) + ")", opacity: 1 - smooth((share - 0.38) / 0.1) });
+			all.push({ element: item.label, transform: shift + (size / item.fit).toFixed(4) + ")", opacity: smooth((share - 0.35) / 0.1) });
+			poseWords(all, item.wasWords, item, size, moved);
+			poseWords(all, item.labelWords, item, size / item.fit, moved);
 		}
 
 		// Both faces share one place and width for every word, so a name changes
 		// where it stands instead of showing double.
-		function placeWords(words, item, size, travel) {
+		function poseWords(all, words, item, size, travel) {
 			words.forEach(function (word, index) {
 				var from = item.wasWords[index];
 				var to = item.labelWords[index];
 				var width = mix(from.width, to.width, travel) / size;
 				var x = mix(from.left, to.left, travel) / size - word.left;
 				var y = mix(from.base, to.base, travel) / size - word.base;
-				word.element.style.transform = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scaleX(" + (width / word.width).toFixed(4) + ")";
+				all.push({ element: word.element, transform: "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px,0px) scale(" + (width / word.width).toFixed(4) + ",1)" });
 			});
 		}
 
@@ -2086,6 +2113,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			clearRows();
 			origin = landing = pageTop();
 			measure();
+			coverPage();
 			// With no fingers to go by, a line a third of the way down, or the
 			// one the rail goes by.
 			var want = atY !== null ? atY : shouldDisableRail() ? viewHeight * 0.36 : markerOffset() + 14;
@@ -2114,7 +2142,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			meet = mine.restY + mine.restHead / 2;
 			items.forEach(function (one) {
 				one.li.classList.toggle("isAnchor", one === anchor);
-				one.shown = null;
+				one.isNear = one.restY < viewHeight + 60 && one.restY + one.restHead > -60;
 				one.row.style.opacity = "";
 			});
 		}
@@ -2130,9 +2158,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		function cutPieces() {
 			pieces.textContent = "";
 			pieces.style.top = layer.scrollTop + "px";
-			pageParts = Array.prototype.filter.call(document.body.children, function (element) {
-				return element !== layer && element.tagName !== "SCRIPT" && !element.hidden;
-			});
 			if (!prefersStill()) {
 				cutSheet();
 			}
@@ -2142,7 +2167,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			list.style.transform = "";
 			items.forEach(function (item) {
 				item.row.style.opacity = "";
-				item.shown = null;
 				item.label.style.transform = "";
 				item.label.style.opacity = "";
 				item.li.classList.remove("isChosen");
@@ -2156,30 +2180,48 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			});
 		}
 
+		// The page's own background, wherever the page is. In dark mode on an
+		// iPhone it fades to black at the article's two ends.
+		function coverPage() {
+			var look = getComputedStyle(document.documentElement);
+			ground.style.backgroundImage = look.backgroundImage;
+			ground.style.backgroundSize = look.backgroundSize;
+			ground.style.backgroundRepeat = "no-repeat";
+			ground.style.backgroundPosition = "0 " + (200 - landing) + "px, 0 " + (200 + document.documentElement.scrollHeight - landing - 96) + "px";
+			ground.style.opacity = "";
+			ground.hidden = false;
+			if (toc) {
+				toc.style.zIndex = 21;
+			}
+		}
+
 		function finish() {
+			letPlanGo();
 			frame = null;
 			progress = goal;
 			speed = 0;
 			list.style.opacity = "";
 			last = null;
+			var wasWaiting = layer.classList.contains("isWaiting");
 			layer.classList.remove("isWaiting");
 			if (goal === 0) {
-				// Two fingers can set the page itself moving, out of sight.
-				if (Math.abs(pageTop() - landing) > 1) {
+				// Never shown, so the page was free to go on.
+				if (!wasWaiting && Math.abs(pageTop() - landing) > 1) {
 					jumpTo(landing);
 				}
 				layer.hidden = true;
-				pageParts.forEach(function (part) {
-					part.style.opacity = "";
-				});
-				pieces.textContent = "";
+				ground.hidden = true;
+				if (toc) {
+					toc.style.opacity = toc.style.zIndex = "";
+				}
 			} else {
-				pageParts.forEach(function (part) {
-					part.style.opacity = 0;
-				});
+				if (toc) {
+					toc.style.opacity = 0;
+				}
+				ground.style.opacity = "";
 				layer.classList.add("isResting");
-				pieces.textContent = "";
 			}
+			pieces.textContent = "";
 			clearRows();
 			layer.classList.remove("isChoosing", "isLeaving");
 			setInert(goal === 1);
@@ -2189,16 +2231,14 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				then();
 			}
 			// Fingers that landed on the last of the way, and haven't moved yet.
-			if (pinch && goal === 0) {
+			if (pinch) {
 				begin(pinch.midY);
-			} else if (pinch) {
-				pinch.base = pinch.want = pinch.last = 1;
 			}
 		}
 
 		function setInert(isInert) {
 			Array.prototype.forEach.call(document.body.children, function (element) {
-				if (element !== layer && element.tagName !== "SCRIPT") {
+				if (element !== layer && element !== ground && element.tagName !== "SCRIPT") {
 					element.inert = isInert;
 				}
 			});
@@ -2208,21 +2248,92 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		// somewhere else to go, so fingers, letting go, a tap and a change of mind
 		// run into each other without a jump or a stop.
 		function settle(to, then) {
+			var isFollowing = frame !== null;
+			stop();
 			goal = to;
 			settled = then || null;
 			speed = Math.max(-8, Math.min(8, speed));
-			var offset = progress - to;
-			var began = null;
-			run(prefersStill() ? function (now) {
-				// Reduced Motion: a short fade and nothing else.
-				began = began === null ? now : began;
-				var t = (now - began) / 1000;
-				progress = to + offset * (1 - clamp(t / 0.14));
-				return t >= 0.14;
-			} : function (now) {
-				advance(to, RESPONSE, DAMPING, now);
-				return Math.abs(progress - to) < 0.0015 && Math.abs(speed) < 0.04;
+			if (prefersStill()) {
+				var offset = progress - to;
+				var began = null;
+				run(function (now) {
+					// Reduced Motion: a short fade and nothing else.
+					began = began === null ? now : began;
+					var t = (now - began) / 1000;
+					progress = to + offset * (1 - clamp(t / 0.14));
+					return t >= 0.14;
+				});
+				return;
+			}
+			handOver(to, isFollowing);
+		}
+
+		// The whole rest of the way is worked out now and handed to the browser,
+		// which runs it apart from the page. Moving it by script, a picture was
+		// missed whenever the page was busy, and that was the stutter.
+		function handOver(to, isFollowing) {
+			var path = [{ progress: progress, speed: speed }];
+			while (path.length < 90 && (path.length < 3 || Math.abs(progress - to) >= 0.0015 || Math.abs(speed) >= 0.04)) {
+				advance(to, RESPONSE, DAMPING, 1 / 60);
+				path.push({ progress: progress, speed: speed });
+			}
+			path.push({ progress: to, speed: 0 });
+			progress = path[0].progress;
+			speed = path[0].speed;
+			var poses = path.map(function (step) { return pose(step.progress); });
+			var options = { duration: (path.length - 1) * 1000 / 60, fill: "both" };
+			var runs = [];
+			poses[0].forEach(function (part, index) {
+				["transform", "opacity"].forEach(function (name) {
+					if (part[name] === undefined) {
+						return;
+					}
+					var values = poses.map(function (one) { return name === "opacity" ? +one[index].opacity.toFixed(3) : one[index].transform; });
+					part.element.style[name] = values[values.length - 1];
+					if (values.some(function (value) { return value !== values[0]; })) {
+						var frames = {};
+						frames[name] = values;
+						runs.push(part.element.animate(frames, options));
+					}
+				});
 			});
+			// Straight on from the last picture the fingers made.
+			var began = isFollowing && document.timeline ? document.timeline.currentTime : null;
+			if (began !== null) {
+				runs.forEach(function (one) { one.startTime = began; });
+			}
+			var mine = plan = { path: path, runs: runs, timers: [] };
+			var end = function () {
+				if (plan === mine) {
+					finish();
+				}
+			};
+			if (runs.length) {
+				runs[0].onfinish = end;
+			}
+			// In case it's never told, as when the app was left halfway.
+			mine.timers.push(window.setTimeout(end, options.duration + 120));
+			if (to === 0) {
+				// From halfway back, the page is yours again.
+				var half = path.findIndex(function (step) { return step.progress < 0.5; });
+				mine.timers.push(window.setTimeout(function () {
+					if (plan === mine && !pinch) {
+						layer.classList.add("isLeaving");
+					}
+				}, Math.max(0, half) * 1000 / 60));
+			}
+		}
+
+		function letPlanGo() {
+			var was = plan;
+			plan = null;
+			if (was) {
+				was.timers.forEach(window.clearTimeout);
+				was.runs.forEach(function (one) {
+					one.onfinish = null;
+					one.cancel();
+				});
+			}
 		}
 
 		function run(move) {
@@ -2240,23 +2351,42 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			frame = window.requestAnimationFrame(step);
 		}
 
-		// A late frame counts as two at most: better a little behind than a jump.
-		function advance(to, response, damping, now) {
+		function sinceLast(now) {
+			// A late frame counts as two at most: better a little behind than a jump.
 			var time = last === null ? 1 / 60 : Math.min(1 / 30, Math.max(0, (now - last) / 1000));
-			var pull = 2 * Math.PI / response;
 			last = now;
+			return time;
+		}
+
+		function advance(to, response, damping, time) {
+			var pull = 2 * Math.PI / response;
 			for (var part = 0; part < 8; part++) {
 				speed += (pull * pull * (to - progress) - 2 * damping * pull * speed) * time / 8;
 				progress += speed * time / 8;
 			}
 		}
 
+		// Stops where it is, with the speed it had.
 		function stop() {
 			if (frame !== null) {
 				window.cancelAnimationFrame(frame);
 				frame = null;
 			}
 			settled = null;
+			if (plan) {
+				var time = plan.runs.length && plan.runs[0].currentTime || 0;
+				var at = Math.max(0, Math.min(plan.path.length - 1, time * 60 / 1000));
+				var before = plan.path[Math.floor(at)];
+				var after = plan.path[Math.ceil(at)];
+				progress = mix(before.progress, after.progress, at % 1);
+				speed = mix(before.speed, after.speed, at % 1);
+				render();
+				letPlanGo();
+				last = null;
+			}
+			if (layer) {
+				layer.classList.remove("isLeaving");
+			}
 		}
 
 		// Where VoiceOver and the keyboard go on from. iPhones draw a blue border round
@@ -2319,7 +2449,6 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 
 		// Cuts the page again for where the article will open.
 		function unfoldTo(top, at) {
-			setInert(false);
 			if (layer.classList.contains("isResting")) {
 				layer.classList.remove("isResting");
 				readRest();
@@ -2330,10 +2459,11 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				item.li.classList.toggle("isChosen", isName && item.at === at);
 			});
 			if (Math.abs(top - pageTop()) > 1) {
-				jumpTo(top);
+				jumpTo(Math.round(top));
 			}
 			landing = pageTop();
 			measure();
+			coverPage();
 			pin(isName ? items[at] : place ? items[place.at] : nameNear(viewHeight * 0.36));
 			cutPieces();
 		}
@@ -2349,16 +2479,21 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			if (!unfolding && (isZoomed() || !hasOutline())) {
 				return;
 			}
+			var isMoving = frame !== null || plan !== null;
 			if (!isOpen) {
 				// As the fingers land, and laid out from then on, so the first move
 				// doesn't wait for any of it.
 				prepare(midY);
-				progress = 0;
-				speed = 0;
-				goal = 0;
+				progress = speed = goal = 0;
 				layer.classList.add("isWaiting");
+				ground.style.opacity = 0;
+				render();
+			} else if (unfolding && !isMoving) {
+				// The same for the way back.
+				unfoldTo(origin, null);
+				render();
 			}
-			pinch = { unfolding: unfolding, isNew: !isOpen, midY: midY, base: clamp(progress), moved: false, last: clamp(progress), want: clamp(progress), at: 0, speed: 0 };
+			pinch = { unfolding: unfolding, midY: midY, base: 0, moved: false, last: 0, want: 0, at: 0, speed: 0 };
 		}
 
 		function track(ratio, now) {
@@ -2368,17 +2503,21 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 					return;
 				}
 				pinch.moved = true;
+				if (layer.classList.contains("isWaiting") && Math.abs(pageTop() - landing) > 1) {
+					// The page went on while the fingers rested on it.
+					prepare(pinch.midY);
+				}
 				stop();
+				pinch.base = pinch.last = pinch.want = clamp(progress);
 				layer.classList.remove("isWaiting");
-				if (pinch.unfolding) {
-					// Spreading is the pinch undone: back to the line you left. A tap
-					// is what chooses, because the rows are too close for two fingers.
-					unfoldTo(origin, null);
-				} else {
+				if (!prefersStill()) {
+					ground.style.opacity = "";
+				}
+				if (!pinch.unfolding) {
 					origin = landing;
 				}
 				run(function (now) {
-					advance(pinch.want, TOUCH, 1, now);
+					advance(pinch.want, TOUCH, 1, sinceLast(now));
 					return false;
 				});
 			}
@@ -2418,12 +2557,11 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				return;
 			}
 			if (!pinch.moved) {
-				if (pinch.isNew) {
-					pinch = null;
-					goal = 0;
+				pinch = null;
+				// Got ready for nothing: back to how it was.
+				if (frame === null && plan === null) {
 					finish();
 				}
-				pinch = null;
 				return;
 			}
 			// A quick pinch counts even when it was short.
@@ -2473,14 +2611,24 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			return (touches[0].clientY + touches[1].clientY) / 2;
 		}
 
-		var span = 0;
-		document.addEventListener("touchstart", function (event) {
+		// Already reading on: the rest of the way back is skipped.
+		function readOn() {
 			if (layer && layer.classList.contains("isLeaving")) {
 				stop();
 				goal = 0;
+				landing = pageTop();
 				finish();
 			}
-			if (event.touches.length !== 2) {
+		}
+
+		var span = 0;
+		document.addEventListener("touchstart", function (event) {
+			fingers = event.touches.length;
+			// A third finger, or a palm, doesn't end a pinch.
+			if (fingers > 2 && (pinch || held)) {
+				return;
+			}
+			if (fingers !== 2) {
 				release();
 				return;
 			}
@@ -2489,14 +2637,29 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			if (apart > 70 || (layer && !layer.hidden)) {
 				land(apart, middleOf(event.touches));
 			}
-		}, { passive: true });
+			// Two fingers are a pinch and nothing else. Otherwise an iPhone scrolls
+			// the page along with them, and it glides on when they lift.
+			if (pinch && event.cancelable) {
+				event.preventDefault();
+			}
+		}, { passive: !mayHaveOutline() });
 		document.addEventListener("touchmove", function (event) {
-			if (event.touches.length === 2) {
+			if (event.touches.length > 1) {
 				move(spanOf(event.touches), middleOf(event.touches), event.timeStamp);
+			} else {
+				readOn();
 			}
 		}, { passive: true });
-		document.addEventListener("touchend", release, { passive: true });
-		document.addEventListener("touchcancel", release, { passive: true });
+		document.addEventListener("wheel", readOn, { passive: true });
+		["touchend", "touchcancel"].forEach(function (type) {
+			document.addEventListener(type, function (event) {
+				fingers = event.touches.length;
+				release();
+				if (fingers === 2) {
+					land(spanOf(event.touches), middleOf(event.touches));
+				}
+			}, { passive: true });
+		});
 
 		// A trackpad pinch on the Mac. NetNewsWire doesn't zoom articles there.
 		if ("ongesturestart" in window && !("ontouchstart" in window)) {

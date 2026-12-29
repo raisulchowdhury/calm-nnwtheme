@@ -1622,7 +1622,6 @@ sub {
 	position: fixed;
 	z-index: 20;
 	inset: 0;
-	overflow: hidden;
 	overscroll-behavior: contain;
 	outline: 0;
 	color: var(--reader-heading);
@@ -1633,7 +1632,7 @@ sub {
 }
 
 .calmFold.isLong {
-	overflow-y: auto;
+	overflow: hidden auto;
 	touch-action: pan-y;
 }
 
@@ -1649,8 +1648,25 @@ sub {
 	pointer-events: none;
 }
 
-.calmFold[hidden] {
+.calmFold[hidden],
+.calmGround[hidden] {
 	display: none;
+}
+
+/* The page's own background, over the page. It goes on behind NetNewsWire's bars. */
+.calmGround {
+	position: fixed;
+	z-index: 19;
+	inset: -200px -4px;
+	background-color: var(--reader-bg);
+	pointer-events: none;
+}
+
+/* Drawn once and then only moved. */
+.calmFold:not(.isResting) ol,
+.calmFold:not(.isResting) .calmRow,
+.calmFold:not(.isResting) .isAnchor .calmRow span {
+	will-change: transform, opacity;
 }
 
 .calmFoldInner {
@@ -1732,7 +1748,7 @@ sub {
 	top: 0;
 	height: 200vh;
 	overflow: hidden;
-	will-change: transform;
+	will-change: transform, opacity;
 }
 
 .calmStage .calmVeil.isAbove {
@@ -1744,9 +1760,20 @@ sub {
 	right: 0;
 	bottom: 100%;
 	left: 0;
-	height: 200vh;
+	height: 150px;
 	margin-bottom: -150px;
-	background: linear-gradient(var(--reader-bg) calc(100% - 150px), transparent);
+	background: linear-gradient(var(--reader-bg), transparent);
+	will-change: transform;
+}
+
+/* One flat colour, on its own, takes no memory however large it is. */
+.calmVeil b {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% - 1px);
+	left: 0;
+	height: 200vh;
+	background: var(--reader-bg);
 	will-change: transform;
 }
 
@@ -1754,7 +1781,12 @@ sub {
 	top: 100%;
 	bottom: auto;
 	margin: -150px 0 0;
-	background: linear-gradient(transparent, var(--reader-bg) 150px);
+	background: linear-gradient(transparent, var(--reader-bg));
+}
+
+.calmVeil.isAbove b {
+	top: calc(100% - 1px);
+	bottom: auto;
 }
 
 /* A title and a list, in the middle of the screen, and nothing else. */

@@ -26,37 +26,6 @@ const themes = {};
 themes.try = join(work, "CalmFold.nnwtheme");
 cpSync(live, themes.try, { recursive: true });
 writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmfold<").replace("<string>Calm</string>", "<string>Calm Pinch (test)</string>"));
-// Only in the test copy: two springs to compare, switched in the list itself.
-{
-	const file = join(themes.try, "template7.3.html");
-	const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error(`Not there once: ${from}`); return text.replace(from, () => to); };
-	let html = readFileSync(file, "utf8");
-	html = swap(html, /var DAMPING = [\d.]+;/.exec(html)[0], /var DAMPING = [\d.]+;/.exec(html)[0] + ` var LIGHT = DAMPING, LIVELY = 0.52;
-		try { DAMPING = localStorage.getItem("calmSpring") === "lively" ? LIVELY : LIGHT; } catch (error) {}
-		function addSpringPicker() {
-			var box = make("div", "calmTry", layer);
-			var show = function () {
-				Array.prototype.forEach.call(box.children, function (button, index) { button.setAttribute("aria-pressed", String((DAMPING === LIVELY) === (index === 1))); });
-			};
-			[["Light spring", LIGHT], ["Livelier spring", LIVELY]].forEach(function (one) {
-				makeButton(one[0], box, function () {
-					DAMPING = one[1];
-					try { localStorage.setItem("calmSpring", DAMPING === LIVELY ? "lively" : "light"); } catch (error) {}
-					show();
-				});
-			});
-			["pointerdown", "pointerup"].forEach(function (type) { box.addEventListener(type, function (event) { event.stopPropagation(); }); });
-			show();
-		}`);
-	html = swap(html, "			document.body.appendChild(layer);\n", "			document.body.appendChild(layer);\n			addSpringPicker();\n");
-	writeFileSync(file, html);
-	writeFileSync(join(themes.try, "stylesheet.css"), read(themes.try, "stylesheet.css") + `
-.calmTry { position: fixed; right: 0; bottom: 92px; left: 0; display: none; justify-content: center; gap: 4px; }
-.isResting .calmTry { display: flex; }
-.calmTry button { min-height: 44px; margin: 0; padding: 0 14px; border: 0; background: transparent; color: var(--reader-muted); font: 500 0.8125rem/1.3 var(--reader-sans); }
-.calmTry button[aria-pressed="true"] { color: var(--reader-heading); text-decoration: underline; text-underline-offset: 0.35em; }
-`);
-}
 execFileSync("zip", ["-qrXFS", join(out, "CalmFold.nnwtheme.zip"), "CalmFold.nnwtheme"], { cwd: work });
 
 // An article page as NetNewsWire builds it. `sim` rewrites the iOS and touch

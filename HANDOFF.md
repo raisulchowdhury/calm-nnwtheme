@@ -32,9 +32,13 @@ tested the combined copy and says so.
 - **On his iPhone, that evening:** "Better, but not there": a blue border on the
   opened heading, "Seems sluggish", "Would prefer some springy maybe", "slight
   weight to the sans". The motion is one spring now, and the page can't zoom in
-  articles that fold. The test copy (not `Calm.nnwtheme`) has two springs to
-  switch between under the list; `scripts/map-test.mjs` adds them. His pick goes
-  into `DAMPING`.
+  articles that fold.
+- **Dec 29, morning:** he picked the light spring (`DAMPING` 0.66, now the only
+  one), but: "still very buggy", "I have to wait until i can pinch back again",
+  "the animation stutters". The page no longer glides behind the list, the motion
+  is handed to the browser as ready-made animations, and the article is covered
+  instead of hidden. Waiting for him to try it. The spec says why, under "What an
+  iPhone does that a desktop browser doesn't".
 - **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it on his iPhone:** a combined test copy on a new branch
