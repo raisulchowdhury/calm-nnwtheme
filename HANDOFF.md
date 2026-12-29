@@ -37,8 +37,18 @@ tested the combined copy and says so.
   one), but: "still very buggy", "I have to wait until i can pinch back again",
   "the animation stutters". The page no longer glides behind the list, the motion
   is handed to the browser as ready-made animations, and the article is covered
-  instead of hidden. Waiting for him to try it. The spec says why, under "What an
-  iPhone does that a desktop browser doesn't".
+  instead of hidden. The spec says why, under "What an iPhone does that a desktop
+  browser doesn't".
+- **The same morning:** "Still buggy", "Pinch out stutters", a minute after that
+  copy went out. He may have been on the old one: NetNewsWire's iOS app rereads a
+  theme that's in use only when told of the change, and nothing in its import code
+  tells it. So each test copy now has its own name (`Calm Pinch 3 (test)`). The way
+  back is kept ready while the list is open, and the test copy measures itself on
+  the phone: `Out 12 | 17/34/2 of 14 | 17/18/0 of 20 | 0` is how long the page was
+  held up as the fingers landed (ms), then the usual gap between pictures, the
+  longest, and how many were late, with fingers down and after, then page scrolls.
+  It also has a second way to pinch, "Plays by itself" (`FOLLOWS` false): the whole
+  spring as soon as it's a pinch. Waiting for his pick and a screenshot.
 - **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it on his iPhone:** a combined test copy on a new branch

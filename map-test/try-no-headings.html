@@ -2710,7 +2710,10 @@ sub {
 /* Drawn once and then only moved. */
 .calmFold:not(.isResting) ol,
 .calmFold:not(.isResting) .calmRow,
-.calmFold:not(.isResting) .isAnchor .calmRow span {
+.calmFold:not(.isResting) .isAnchor .calmRow span,
+.calmFold.isKept ol,
+.calmFold.isKept .calmRow,
+.calmFold.isKept .isAnchor .calmRow span {
 	will-change: transform, opacity;
 }
 
@@ -2748,7 +2751,7 @@ sub {
 }
 
 /* Out of the way at rest, or a long list could scroll on into nothing. */
-.isResting .calmStage {
+.isResting:not(.isKept) .calmStage {
 	display: none;
 }
 
@@ -2918,7 +2921,7 @@ sub {
 }
 
 /* No height either, or its larger letters would stretch a long list. */
-.isResting .calmRowWas {
+.isResting:not(.isKept) .calmRowWas {
 	overflow: hidden;
 	height: 0;
 	visibility: hidden;
@@ -3809,6 +3812,12 @@ sub {
 .calmUpdate a:hover {
 	text-decoration-color: currentColor;
 }
+
+.calmTry { position: fixed; right: 0; bottom: 88px; left: 0; z-index: 2; visibility: hidden; text-align: center; }
+.isResting .calmTry { visibility: visible; }
+.calmTry p { margin: 0 12px 2px; white-space: pre-line; color: var(--reader-muted); font: 500 11px/1.4 var(--reader-sans); font-variant-numeric: tabular-nums; }
+.calmTry button { min-height: 40px; margin: 0; padding: 0 12px; border: 0; background: transparent; color: var(--reader-muted); font: 500 0.8125rem/1.3 var(--reader-sans); }
+.calmTry button[aria-pressed="true"] { color: var(--reader-heading); text-decoration: underline; text-underline-offset: 0.35em; }
 </style><style>
 /* Room for the slider, so it never covers the title. */
 html::before { content: ""; display: block; height: 60px; }
@@ -5277,6 +5286,53 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var RESPONSE = 0.34;    // the spring's own time, in seconds: there in about a quarter of one
 		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
 		var TOUCH = 0.13;       // the same, for a page that keeps up with fingers and never passes them
+		var FOLLOWS = true;
+		try { FOLLOWS = localStorage.getItem("calmPinch") !== "itself"; } catch (error) {}
+		function addTry() {
+			var box = make("div", "calmTry", layer);
+			var said = make("p", "", box);
+			var last = { In: "", Out: "" };
+			var show = function () {
+				Array.prototype.forEach.call(box.querySelectorAll("button"), function (button, index) { button.setAttribute("aria-pressed", String(FOLLOWS === (index === 0))); });
+				said.textContent = [last.In, last.Out].filter(Boolean).join("\n");
+			};
+			[["Follows your fingers", true], ["Plays by itself", false]].forEach(function (one) {
+				makeButton(one[0], box, function () {
+					FOLLOWS = one[1];
+					try { localStorage.setItem("calmPinch", FOLLOWS ? "fingers" : "itself"); } catch (error) {}
+					show();
+				});
+			});
+			["pointerdown", "pointerup", "click"].forEach(function (type) { box.addEventListener(type, function (event) { event.stopPropagation(); }); });
+			show();
+			// Every pinch: how long the page was held up as the fingers landed, then
+			// the time between pictures, with the fingers down and after.
+			var note = null;
+			var middle = function (all) { return all.slice().sort(function (a, b) { return a - b; })[all.length >> 1] || 0; };
+			var sum = function (all) {
+				var usual = middle(all);
+				return Math.round(usual) + "/" + Math.round(Math.max.apply(null, all.concat(0))) + "/" + all.filter(function (one) { return one > usual * 1.6 + 2; }).length + " of " + all.length;
+			};
+			document.addEventListener("touchstart", function (event) {
+				if (event.touches.length !== 2 || note) { return; }
+				var mine = note = { way: layer.hidden ? "In" : "Out", at: performance.now(), landed: 0, down: [], after: [], moves: 0, scrolls: 0, seen: 0, last: 0 };
+				window.setTimeout(function () { mine.landed = performance.now() - mine.at; }, 0);
+				var tick = function (now) {
+					if (mine.last) { (fingers ? mine.down : mine.after).push(now - mine.last); }
+					mine.last = now;
+					mine.seen++;
+					if ((fingers || plan || frame !== null) && mine.seen < 600) { window.requestAnimationFrame(tick); return; }
+					note = null;
+					if (mine.moves > 1) {
+						last[mine.way] = mine.way + " " + Math.round(mine.landed) + " | " + sum(mine.down) + " | " + sum(mine.after) + " | " + mine.scrolls;
+						show();
+					}
+				};
+				window.requestAnimationFrame(tick);
+			}, { capture: true, passive: true });
+			document.addEventListener("touchmove", function () { if (note) { note.moves++; } }, { capture: true, passive: true });
+			window.addEventListener("scroll", function () { if (note) { note.scrolls++; } }, { passive: true });
+		}     // or goes all the way by itself, as soon as it's clearly a pinch
 		var HALFWAY = 0.5;      // past this the spring takes over, fingers down or not
 		var REACH = 0.6;        // screens of real words each way: all a fade can show
 		var SLACK = 0.022;      // fingers tremble even when they hold still: about two points
@@ -5289,6 +5345,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		var blocks = [];
 		var textLines = [];
 		var ground = null;      // the page's own background, over the page
+		var kept = null;        // the size of the screen the list was laid out for, while the way back is ready
 		var fingers = 0;
 		var away = { x: 0, y: 0 }; // where the layer really is: NetNewsWire's page sits a point to the side
 		var plan = null;        // the motion the browser is running by itself
@@ -5398,6 +5455,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			ground.setAttribute("aria-hidden", "true");
 			ground.hidden = true;
 			document.body.appendChild(layer);
+			addTry();
 			// Fingers can leave the page gliding, out of sight. An iPhone ignores
 			// new fingers until that stops, so it's stopped at once.
 			window.addEventListener("scroll", function () {
@@ -5925,6 +5983,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		// Reads the page, then folds it around a height on the screen.
 		function prepare(atY) {
 			build();
+			letGoOfKept();
 			layer.classList.remove("isResting");
 			layer.hidden = false;
 			clearRows();
@@ -5940,6 +5999,24 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 			readRest();
 			pin(items[place ? place.at : nameNear(want).at]);
 			cutPieces();
+		}
+
+		// The way back is the way there, so everything stays as it was drawn, unseen,
+		// while the list is open. Fingers that spread have nothing to wait for.
+		function keep() {
+			kept = window.innerWidth + "x" + window.innerHeight;
+			layer.classList.add("isKept");
+			progress = 1;
+			render();
+		}
+
+		function letGoOfKept() {
+			if (kept) {
+				kept = null;
+				layer.classList.remove("isKept");
+				pieces.textContent = "";
+				clearRows();
+			}
 		}
 
 		// The title if you can see it, or else your own heading if you can see
@@ -6038,8 +6115,14 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				ground.style.opacity = "";
 				layer.classList.add("isResting");
 			}
-			pieces.textContent = "";
-			clearRows();
+			if (goal === 1 && sheet && sheet.isConnected && !prefersStill() && Math.abs(origin - landing) < 1 && Math.abs(pageTop() - landing) < 1 && !/isLong|isChoosing/.test(layer.className)) {
+				keep();
+			} else {
+				kept = null;
+				layer.classList.remove("isKept");
+				pieces.textContent = "";
+				clearRows();
+			}
 			layer.classList.remove("isChoosing", "isLeaving");
 			setInert(goal === 1);
 			if (settled) {
@@ -6056,7 +6139,16 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 		function setInert(isInert) {
 			Array.prototype.forEach.call(document.body.children, function (element) {
 				if (element !== layer && element !== ground && element.tagName !== "SCRIPT") {
-					element.inert = isInert;
+					// With fingers there's nothing to tab to, and leaving the article as it
+					// is spares an iPhone from going over all of it.
+					if (!isInert) {
+						element.inert = false;
+						element.removeAttribute("aria-hidden");
+					} else if (byKeys || !window.matchMedia("(any-pointer: coarse)").matches) {
+						element.inert = true;
+					} else {
+						element.setAttribute("aria-hidden", "true");
+					}
 				}
 			});
 		}
@@ -6266,6 +6358,14 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 
 		// Cuts the page again for where the article will open.
 		function unfoldTo(top, at) {
+			if (kept) {
+				if ((at === null || at === undefined) && Math.abs(top - landing) < 1 && Math.abs(pageTop() - landing) < 1 && kept === window.innerWidth + "x" + window.innerHeight) {
+					kept = null;
+					layer.classList.remove("isResting", "isKept");
+					return;
+				}
+				letGoOfKept();
+			}
 			if (layer.classList.contains("isResting")) {
 				layer.classList.remove("isResting");
 				readRest();
@@ -6408,7 +6508,7 @@ Keep the new media tags out of this comment: NetNewsWire matches them anywhere.
 				return;
 			}
 			track(ratioOf(apart), now);
-			if (pinch.moved && (pinch.unfolding ? pinch.want < HALFWAY : pinch.want > HALFWAY)) {
+			if (pinch.moved && (!FOLLOWS || (pinch.unfolding ? pinch.want < HALFWAY : pinch.want > HALFWAY))) {
 				held = { toOutline: !pinch.unfolding, edge: apart };
 				letGo(held.toOutline);
 			}

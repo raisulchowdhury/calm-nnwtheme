@@ -1454,6 +1454,7 @@ body: The body of the article.
 		var RESPONSE = 0.34;    // the spring's own time, in seconds: there in about a quarter of one
 		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
 		var TOUCH = 0.13;       // the same, for a page that keeps up with fingers and never passes them
+		var FOLLOWS = true;     // or goes all the way by itself, as soon as it's clearly a pinch
 		var HALFWAY = 0.5;      // past this the spring takes over, fingers down or not
 		var REACH = 0.6;        // screens of real words each way: all a fade can show
 		var SLACK = 0.022;      // fingers tremble even when they hold still: about two points
@@ -1466,6 +1467,7 @@ body: The body of the article.
 		var blocks = [];
 		var textLines = [];
 		var ground = null;      // the page's own background, over the page
+		var kept = null;        // the size of the screen the list was laid out for, while the way back is ready
 		var fingers = 0;
 		var away = { x: 0, y: 0 }; // where the layer really is: NetNewsWire's page sits a point to the side
 		var plan = null;        // the motion the browser is running by itself
@@ -2102,6 +2104,7 @@ body: The body of the article.
 		// Reads the page, then folds it around a height on the screen.
 		function prepare(atY) {
 			build();
+			letGoOfKept();
 			layer.classList.remove("isResting");
 			layer.hidden = false;
 			clearRows();
@@ -2117,6 +2120,24 @@ body: The body of the article.
 			readRest();
 			pin(items[place ? place.at : nameNear(want).at]);
 			cutPieces();
+		}
+
+		// The way back is the way there, so everything stays as it was drawn, unseen,
+		// while the list is open. Fingers that spread have nothing to wait for.
+		function keep() {
+			kept = window.innerWidth + "x" + window.innerHeight;
+			layer.classList.add("isKept");
+			progress = 1;
+			render();
+		}
+
+		function letGoOfKept() {
+			if (kept) {
+				kept = null;
+				layer.classList.remove("isKept");
+				pieces.textContent = "";
+				clearRows();
+			}
 		}
 
 		// The title if you can see it, or else your own heading if you can see
@@ -2215,8 +2236,14 @@ body: The body of the article.
 				ground.style.opacity = "";
 				layer.classList.add("isResting");
 			}
-			pieces.textContent = "";
-			clearRows();
+			if (goal === 1 && sheet && sheet.isConnected && !prefersStill() && Math.abs(origin - landing) < 1 && Math.abs(pageTop() - landing) < 1 && !/isLong|isChoosing/.test(layer.className)) {
+				keep();
+			} else {
+				kept = null;
+				layer.classList.remove("isKept");
+				pieces.textContent = "";
+				clearRows();
+			}
 			layer.classList.remove("isChoosing", "isLeaving");
 			setInert(goal === 1);
 			if (settled) {
@@ -2233,7 +2260,16 @@ body: The body of the article.
 		function setInert(isInert) {
 			Array.prototype.forEach.call(document.body.children, function (element) {
 				if (element !== layer && element !== ground && element.tagName !== "SCRIPT") {
-					element.inert = isInert;
+					// With fingers there's nothing to tab to, and leaving the article as it
+					// is spares an iPhone from going over all of it.
+					if (!isInert) {
+						element.inert = false;
+						element.removeAttribute("aria-hidden");
+					} else if (byKeys || !window.matchMedia("(any-pointer: coarse)").matches) {
+						element.inert = true;
+					} else {
+						element.setAttribute("aria-hidden", "true");
+					}
 				}
 			});
 		}
@@ -2443,6 +2479,14 @@ body: The body of the article.
 
 		// Cuts the page again for where the article will open.
 		function unfoldTo(top, at) {
+			if (kept) {
+				if ((at === null || at === undefined) && Math.abs(top - landing) < 1 && Math.abs(pageTop() - landing) < 1 && kept === window.innerWidth + "x" + window.innerHeight) {
+					kept = null;
+					layer.classList.remove("isResting", "isKept");
+					return;
+				}
+				letGoOfKept();
+			}
 			if (layer.classList.contains("isResting")) {
 				layer.classList.remove("isResting");
 				readRest();
@@ -2585,7 +2629,7 @@ body: The body of the article.
 				return;
 			}
 			track(ratioOf(apart), now);
-			if (pinch.moved && (pinch.unfolding ? pinch.want < HALFWAY : pinch.want > HALFWAY)) {
+			if (pinch.moved && (!FOLLOWS || (pinch.unfolding ? pinch.want < HALFWAY : pinch.want > HALFWAY))) {
 				held = { toOutline: !pinch.unfolding, edge: apart };
 				letGo(held.toOutline);
 			}

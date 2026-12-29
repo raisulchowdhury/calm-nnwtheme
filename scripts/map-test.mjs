@@ -23,10 +23,77 @@ const live = join(root, "Calm.nnwtheme");
 
 const work = mkdtempSync(join(tmpdir(), "calm-map-"));
 const themes = {};
-themes.try = join(work, "CalmFold.nnwtheme");
+// NetNewsWire keeps drawing with the old files when a theme in use is overwritten,
+// so every round has a name of its own.
+const name = "CalmPinch3";
+themes.try = join(work, name + ".nnwtheme");
 cpSync(live, themes.try, { recursive: true });
-writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmfold<").replace("<string>Calm</string>", "<string>Calm Pinch (test)</string>"));
-execFileSync("zip", ["-qrXFS", join(out, "CalmFold.nnwtheme.zip"), "CalmFold.nnwtheme"], { cwd: work });
+writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch3<").replace("<string>Calm</string>", "<string>Calm Pinch 3 (test)</string>"));
+// Only in the test copy: two ways to pinch, and what the phone itself measured.
+{
+	const file = join(themes.try, "template7.3.html");
+	const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error(`Not there once: ${from}`); return text.replace(from, () => to); };
+	let html = readFileSync(file, "utf8");
+	html = swap(html, "var FOLLOWS = true;", `var FOLLOWS = true;
+		try { FOLLOWS = localStorage.getItem("calmPinch") !== "itself"; } catch (error) {}
+		function addTry() {
+			var box = make("div", "calmTry", layer);
+			var said = make("p", "", box);
+			var last = { In: "", Out: "" };
+			var show = function () {
+				Array.prototype.forEach.call(box.querySelectorAll("button"), function (button, index) { button.setAttribute("aria-pressed", String(FOLLOWS === (index === 0))); });
+				said.textContent = [last.In, last.Out].filter(Boolean).join("\\n");
+			};
+			[["Follows your fingers", true], ["Plays by itself", false]].forEach(function (one) {
+				makeButton(one[0], box, function () {
+					FOLLOWS = one[1];
+					try { localStorage.setItem("calmPinch", FOLLOWS ? "fingers" : "itself"); } catch (error) {}
+					show();
+				});
+			});
+			["pointerdown", "pointerup", "click"].forEach(function (type) { box.addEventListener(type, function (event) { event.stopPropagation(); }); });
+			show();
+			// Every pinch: how long the page was held up as the fingers landed, then
+			// the time between pictures, with the fingers down and after.
+			var note = null;
+			var middle = function (all) { return all.slice().sort(function (a, b) { return a - b; })[all.length >> 1] || 0; };
+			var sum = function (all) {
+				var usual = middle(all);
+				return Math.round(usual) + "/" + Math.round(Math.max.apply(null, all.concat(0))) + "/" + all.filter(function (one) { return one > usual * 1.6 + 2; }).length + " of " + all.length;
+			};
+			document.addEventListener("touchstart", function (event) {
+				if (event.touches.length !== 2 || note) { return; }
+				var mine = note = { way: layer.hidden ? "In" : "Out", at: performance.now(), landed: 0, down: [], after: [], moves: 0, scrolls: 0, seen: 0, last: 0 };
+				window.setTimeout(function () { mine.landed = performance.now() - mine.at; }, 0);
+				var tick = function (now) {
+					if (mine.last) { (fingers ? mine.down : mine.after).push(now - mine.last); }
+					mine.last = now;
+					mine.seen++;
+					if ((fingers || plan || frame !== null) && mine.seen < 600) { window.requestAnimationFrame(tick); return; }
+					note = null;
+					if (mine.moves > 1) {
+						last[mine.way] = mine.way + " " + Math.round(mine.landed) + " | " + sum(mine.down) + " | " + sum(mine.after) + " | " + mine.scrolls;
+						show();
+					}
+				};
+				window.requestAnimationFrame(tick);
+			}, { capture: true, passive: true });
+			document.addEventListener("touchmove", function () { if (note) { note.moves++; } }, { capture: true, passive: true });
+			window.addEventListener("scroll", function () { if (note) { note.scrolls++; } }, { passive: true });
+		}`);
+	// Made with the list, so the first pinch of all isn't measured.
+	html = swap(html, "			document.body.appendChild(layer);\n", "			document.body.appendChild(layer);\n			addTry();\n");
+	writeFileSync(file, html);
+	writeFileSync(join(themes.try, "stylesheet.css"), read(themes.try, "stylesheet.css") + `
+.calmTry { position: fixed; right: 0; bottom: 88px; left: 0; z-index: 2; visibility: hidden; text-align: center; }
+.isResting .calmTry { visibility: visible; }
+.calmTry p { margin: 0 12px 2px; white-space: pre-line; color: var(--reader-muted); font: 500 11px/1.4 var(--reader-sans); font-variant-numeric: tabular-nums; }
+.calmTry button { min-height: 40px; margin: 0; padding: 0 12px; border: 0; background: transparent; color: var(--reader-muted); font: 500 0.8125rem/1.3 var(--reader-sans); }
+.calmTry button[aria-pressed="true"] { color: var(--reader-heading); text-decoration: underline; text-underline-offset: 0.35em; }
+`);
+}
+execFileSync("zip", ["-qrX", join(work, "out.zip"), name + ".nnwtheme"], { cwd: work });
+cpSync(join(work, "out.zip"), join(out, "CalmFold.nnwtheme.zip"));
 
 // An article page as NetNewsWire builds it. `sim` rewrites the iOS and touch
 // conditions so a desktop browser draws what a device would.

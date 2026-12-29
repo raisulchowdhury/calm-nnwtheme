@@ -106,6 +106,10 @@ from WebKit's source, not from a test on a phone:
 - *Hiding a long article draws it all again*, at the start and at the end. It's
   covered now, by a layer with the page's own background (`.calmGround`), and never
   touched. The copies reach 0.6 screens past each edge, down from 1.5.
+- *Fingers that land on the list have nothing to wait for.* The copies, and every
+  place on the way, stay as they were drawn while the list is open, unseen. Pinching
+  out used to measure and copy the page again just as the fingers began to move. A
+  long list, a turned phone or a heading you choose still does that first.
 - *NetNewsWire's page sits a point to the side* of anything fixed to the screen
   (`contentInset.left` is -1), so the copies jumped sideways by a point as they came
   and went. The offset is measured and taken out.

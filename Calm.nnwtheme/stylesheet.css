@@ -1665,7 +1665,10 @@ sub {
 /* Drawn once and then only moved. */
 .calmFold:not(.isResting) ol,
 .calmFold:not(.isResting) .calmRow,
-.calmFold:not(.isResting) .isAnchor .calmRow span {
+.calmFold:not(.isResting) .isAnchor .calmRow span,
+.calmFold.isKept ol,
+.calmFold.isKept .calmRow,
+.calmFold.isKept .isAnchor .calmRow span {
 	will-change: transform, opacity;
 }
 
@@ -1703,7 +1706,7 @@ sub {
 }
 
 /* Out of the way at rest, or a long list could scroll on into nothing. */
-.isResting .calmStage {
+.isResting:not(.isKept) .calmStage {
 	display: none;
 }
 
@@ -1873,7 +1876,7 @@ sub {
 }
 
 /* No height either, or its larger letters would stretch a long list. */
-.isResting .calmRowWas {
+.isResting:not(.isKept) .calmRowWas {
 	overflow: hidden;
 	height: 0;
 	visibility: hidden;
