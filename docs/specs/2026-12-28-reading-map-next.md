@@ -106,6 +106,10 @@ from WebKit's source, not from a test on a phone:
 - *Hiding a long article draws it all again*, at the start and at the end. It's
   covered now, by a layer with the page's own background (`.calmGround`), and never
   touched. The copies reach 0.6 screens past each edge, down from 1.5.
+- *It cuts off anything fixed to the screen* where NetNewsWire's top buttons begin,
+  while the article itself goes on behind them. So the cover and the list are placed
+  on the page (`position: absolute` at the place it's scrolled to), and the cover
+  goes on 200 points up. Found on Raisul's iPhone, Dec 29.
 - *Fingers that land on the list have nothing to wait for.* The copies, and every
   place on the way, stay as they were drawn while the list is open, unseen. Pinching
   out used to measure and copy the page again just as the fingers began to move. A

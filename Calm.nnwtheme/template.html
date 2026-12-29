@@ -1454,6 +1454,7 @@ body: The body of the article.
 		var RESPONSE = 0.34;    // the spring's own time, in seconds: there in about a quarter of one
 		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
 		var TOUCH = 0.13;       // the same, for a page that keeps up with fingers and never passes them
+		var STYLE = 0;          // 0 everything, 1 without the clearing, 2 only a fade
 		var FOLLOWS = true;     // or goes all the way by itself, as soon as it's clearly a pinch
 		var HALFWAY = 0.5;      // past this the spring takes over, fingers down or not
 		var REACH = 0.6;        // screens of real words each way: all a fade can show
@@ -1536,8 +1537,14 @@ body: The body of the article.
 			layer.setAttribute("aria-label", "Article outline");
 			layer.setAttribute("tabindex", "-1");
 			inner = make("div", "calmFoldInner", layer);
-			stage = make("div", "calmStage", inner);
-			stage.setAttribute("aria-hidden", "true");
+			// Covering the page is far cheaper than hiding it: a long article would
+			// be drawn again from top to bottom, at the start and at the end. Both
+			// this and the list are placed on the page, not fixed to the screen: an
+			// iPhone cuts anything fixed off below NetNewsWire's top buttons.
+			ground = make("div", "calmGround", document.body);
+			ground.setAttribute("aria-hidden", "true");
+			ground.hidden = true;
+			stage = make("div", "calmStage", ground);
 			pieces = make("div", "", stage);
 			list = make("ol", "", inner);
 			// For VoiceOver and the keyboard. Everyone else taps the empty page.
@@ -1571,11 +1578,6 @@ body: The body of the article.
 					event.preventDefault();
 				}
 			}, { passive: false });
-			// Covering the page is far cheaper than hiding it: a long article would
-			// be drawn again from top to bottom, at the start and at the end.
-			ground = make("div", "calmGround", document.body);
-			ground.setAttribute("aria-hidden", "true");
-			ground.hidden = true;
 			document.body.appendChild(layer);
 			// Fingers can leave the page gliding, out of sight. An iPhone ignores
 			// new fingers until that stops, so it's stopped at once.
@@ -1738,11 +1740,12 @@ body: The body of the article.
 			viewHeight = window.innerHeight;
 			var box = body.getBoundingClientRect();
 			var frameBox = layer.getBoundingClientRect();
-			away = { x: frameBox.left, y: frameBox.top };
+			var stageBox = pieces.getBoundingClientRect();
+			away = { x: stageBox.left, y: stageBox.top };
 			bodyLeft = box.left;
 			// The outline keeps the article's own two edges.
-			inner.style.paddingLeft = (box.left - away.x).toFixed(2) + "px";
-			inner.style.paddingRight = Math.max(0, viewWidth + away.x - box.right).toFixed(2) + "px";
+			inner.style.paddingLeft = (box.left - frameBox.left).toFixed(2) + "px";
+			inner.style.paddingRight = Math.max(0, frameBox.right - box.right).toFixed(2) + "px";
 			var looks = {};
 			items.forEach(function (item) {
 				var rect = item.source.getBoundingClientRect();
@@ -1996,6 +1999,9 @@ body: The body of the article.
 				(block.element === title ? make("div", "articleTitle", wrap) : wrap).appendChild(copy);
 			});
 			sheet.style.transformOrigin = (bodyLeft - away.x).toFixed(2) + "px " + ((anchor ? anchor.top - scroll : meet) - away.y).toFixed(2) + "px";
+			if (STYLE) {
+				return;
+			}
 			// The clearing: one half below the name and one above, each let out
 			// from behind its own edge.
 			veils = [make("div", "calmVeil", pieces), make("div", "calmVeil isAbove", pieces)].map(function (element) {
@@ -2024,6 +2030,26 @@ body: The body of the article.
 			var moved = share + (at - share) * Math.min(1, 160 / Math.max(1, Math.abs(to - from)));
 			var y = mix(from, to, moved);
 			var size = mix(1, anchor && !anchor.was ? anchor.small : SHEET_END, moved);
+			if (STYLE === 2) {
+				return marks.concat(
+					{ element: list, transform: "translate3d(0px,0px,0px) scale(" + mix(0.97, 1, at).toFixed(4) + ")", opacity: smooth((share - 0.3) / 0.45) },
+					{ element: sheet, transform: "translate3d(0px,0px,0px) scale(" + mix(1, 0.985, at).toFixed(4) + ")", opacity: 1 - smooth(share / 0.45) }
+				);
+			}
+			if (STYLE === 1) {
+				var few = marks.concat(
+					{ element: list, transform: down(y - to) },
+					{ element: sheet, transform: down(y - from) + " scale(" + size.toFixed(4) + ")", opacity: 1 - smooth(share / 0.42) }
+				);
+				items.forEach(function (item) {
+					if (item === anchor) {
+						poseName(few, item, moved, share);
+					} else if (item.isNear) {
+						few.push({ element: item.row, opacity: smooth((share - 0.35) / 0.45) });
+					}
+				});
+				return few;
+			}
 			var opened = mix(-SOFT, viewHeight * 0.95, Math.pow(share, 1.15));
 			var foot = y + (anchor ? nameHeight(moved) : 0);
 			// The clearing is out of the way once the words are gone.
@@ -2109,8 +2135,8 @@ body: The body of the article.
 			layer.hidden = false;
 			clearRows();
 			origin = landing = pageTop();
-			measure();
 			coverPage();
+			measure();
 			// With no fingers to go by, a line a third of the way down, or the
 			// one the rail goes by.
 			var want = atY !== null ? atY : shouldDisableRail() ? viewHeight * 0.36 : markerOffset() + 14;
@@ -2152,6 +2178,7 @@ body: The body of the article.
 				return !one.isNew && one.isHeading && one.small <= 1 && top > -4 && top + one.head < viewHeight - 90;
 			};
 			anchor = isSeen(items[0]) && !layer.classList.contains("isChoosing") ? items[0] : isSeen(item) ? item : null;
+			anchor = STYLE === 2 ? null : anchor;
 			var here = list.querySelector(".isHere");
 			var mine = items.filter(function (one) { return one.li === here; })[0] || item;
 			meet = mine.restY + mine.restHead / 2;
@@ -2172,7 +2199,6 @@ body: The body of the article.
 
 		function cutPieces() {
 			pieces.textContent = "";
-			pieces.style.top = layer.scrollTop + "px";
 			if (!prefersStill()) {
 				cutSheet();
 			}
@@ -2203,6 +2229,10 @@ body: The body of the article.
 			ground.style.backgroundSize = look.backgroundSize;
 			ground.style.backgroundRepeat = "no-repeat";
 			ground.style.backgroundPosition = "0 " + (200 - landing) + "px, 0 " + (200 + document.documentElement.scrollHeight - landing - 96) + "px";
+			ground.style.top = landing - 200 + "px";
+			ground.style.height = window.innerHeight + 200 + "px";
+			layer.style.top = landing + "px";
+			layer.style.height = window.innerHeight + "px";
 			ground.style.opacity = "";
 			ground.hidden = false;
 			if (toc) {
@@ -2500,8 +2530,8 @@ body: The body of the article.
 				jumpTo(Math.round(top));
 			}
 			landing = pageTop();
-			measure();
 			coverPage();
+			measure();
 			pin(isName ? items[at] : place ? items[place.at] : nameNear(viewHeight * 0.36));
 			cutPieces();
 		}
@@ -2579,6 +2609,8 @@ body: The body of the article.
 			settle(toOutline ? 1 : 0, toOutline && function () {
 				if (ended.unfolding && Math.abs(pageTop() - origin) > 1) {
 					jumpTo(origin);
+					landing = pageTop();
+					coverPage();
 				}
 				if (wasChoosing) {
 					// Turned back on the way to another heading: that's your place now.

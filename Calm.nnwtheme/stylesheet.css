@@ -1619,9 +1619,11 @@ sub {
 }
 
 .calmFold {
-	position: fixed;
+	position: absolute;
 	z-index: 20;
-	inset: 0;
+	right: 0;
+	left: 0;
+	overflow: hidden;
 	overscroll-behavior: contain;
 	outline: 0;
 	color: var(--reader-heading);
@@ -1653,11 +1655,14 @@ sub {
 	display: none;
 }
 
-/* The page's own background, over the page. It goes on behind NetNewsWire's bars. */
+/* The page's own background, over the page, and the copies of its words. It goes
+   on 200 points up, behind NetNewsWire's bars. */
 .calmGround {
-	position: fixed;
+	position: absolute;
 	z-index: 19;
-	inset: -200px -4px;
+	right: 0;
+	left: -4px;
+	overflow: hidden;
 	background-color: var(--reader-bg);
 	pointer-events: none;
 }
@@ -1698,16 +1703,13 @@ sub {
 /* Copies of the words. They lie exactly over the page, and fade. */
 .calmStage {
 	position: absolute;
-	top: 0;
+	top: 200px;
 	right: 0;
 	left: 0;
+	-webkit-user-select: none;
+	user-select: none;
 	color: var(--reader-text);
 	pointer-events: none;
-}
-
-/* Out of the way at rest, or a long list could scroll on into nothing. */
-.isResting:not(.isKept) .calmStage {
-	display: none;
 }
 
 .calmStage > div {

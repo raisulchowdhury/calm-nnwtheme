@@ -25,29 +25,32 @@ const work = mkdtempSync(join(tmpdir(), "calm-map-"));
 const themes = {};
 // NetNewsWire keeps drawing with the old files when a theme in use is overwritten,
 // so every round has a name of its own.
-const name = "CalmPinch3";
+const name = "CalmPinch4";
 themes.try = join(work, name + ".nnwtheme");
 cpSync(live, themes.try, { recursive: true });
-writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch3<").replace("<string>Calm</string>", "<string>Calm Pinch 3 (test)</string>"));
-// Only in the test copy: two ways to pinch, and what the phone itself measured.
+writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch4<").replace("<string>Calm</string>", "<string>Calm Pinch 4 (test)</string>"));
+// Only in the test copy: three amounts of motion, and what the phone itself measured.
 {
 	const file = join(themes.try, "template7.3.html");
 	const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error(`Not there once: ${from}`); return text.replace(from, () => to); };
 	let html = readFileSync(file, "utf8");
-	html = swap(html, "var FOLLOWS = true;", `var FOLLOWS = true;
-		try { FOLLOWS = localStorage.getItem("calmPinch") !== "itself"; } catch (error) {}
+	html = swap(html, "var STYLE = 0;", `var STYLE = 0;
+		try { STYLE = +localStorage.getItem("calmStyle") || 0; } catch (error) {}
 		function addTry() {
 			var box = make("div", "calmTry", layer);
 			var said = make("p", "", box);
 			var last = { In: "", Out: "" };
 			var show = function () {
-				Array.prototype.forEach.call(box.querySelectorAll("button"), function (button, index) { button.setAttribute("aria-pressed", String(FOLLOWS === (index === 0))); });
+				Array.prototype.forEach.call(box.querySelectorAll("button"), function (button, index) { button.setAttribute("aria-pressed", String(STYLE === index)); });
 				said.textContent = [last.In, last.Out].filter(Boolean).join("\\n");
 			};
-			[["Follows your fingers", true], ["Plays by itself", false]].forEach(function (one) {
-				makeButton(one[0], box, function () {
-					FOLLOWS = one[1];
-					try { localStorage.setItem("calmPinch", FOLLOWS ? "fingers" : "itself"); } catch (error) {}
+			["1 All of it", "2 Lighter", "3 Only a fade"].forEach(function (name, index) {
+				makeButton(name, box, function () {
+					STYLE = index;
+					last = { In: "", Out: "" };
+					try { localStorage.setItem("calmStyle", String(index)); } catch (error) {}
+					prepare(null);
+					finish();
 					show();
 				});
 			});

@@ -47,8 +47,14 @@ tested the combined copy and says so.
   the phone: `Out 12 | 17/34/2 of 14 | 17/18/0 of 20 | 0` is how long the page was
   held up as the fingers landed (ms), then the usual gap between pictures, the
   longest, and how many were late, with fingers down and after, then page scrolls.
-  It also has a second way to pinch, "Plays by itself" (`FOLLOWS` false): the whole
-  spring as soon as it's a pinch. Waiting for his pick and a screenshot.
+  It also had a second way to pinch, "Plays by itself" (`FOLLOWS` false).
+- **"Both still stutter",** with a picture of the numbers: pinching out, the script
+  was on time for every frame (longest gap 28 ms), so following the fingers isn't the
+  cause and the drawing is suspect. The picture also showed article text above the
+  list: iOS cuts anything `position: fixed` off below NetNewsWire's top buttons, so
+  the cover ended there. The list and the cover are placed on the page now. Copy 4
+  offers three amounts of motion (`STYLE`) to find what costs too much: all of it,
+  without the clearing, and only a fade. Waiting for which is the first smooth one.
 - **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it on his iPhone:** a combined test copy on a new branch
