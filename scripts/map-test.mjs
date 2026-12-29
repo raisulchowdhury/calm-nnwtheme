@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { essay, news, long, plain, links, levels, depth, three, wordy, year, short } from "../map-test/articles.mjs";
+import { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures } from "../map-test/articles.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = join(root, "map-test");
@@ -25,76 +25,10 @@ const work = mkdtempSync(join(tmpdir(), "calm-map-"));
 const themes = {};
 // NetNewsWire keeps drawing with the old files when a theme in use is overwritten,
 // so every round has a name of its own.
-const name = "CalmPinch4";
+const name = "CalmPinch5";
 themes.try = join(work, name + ".nnwtheme");
 cpSync(live, themes.try, { recursive: true });
-writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch4<").replace("<string>Calm</string>", "<string>Calm Pinch 4 (test)</string>"));
-// Only in the test copy: three amounts of motion, and what the phone itself measured.
-{
-	const file = join(themes.try, "template7.3.html");
-	const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error(`Not there once: ${from}`); return text.replace(from, () => to); };
-	let html = readFileSync(file, "utf8");
-	html = swap(html, "var STYLE = 0;", `var STYLE = 0;
-		try { STYLE = +localStorage.getItem("calmStyle") || 0; } catch (error) {}
-		function addTry() {
-			var box = make("div", "calmTry", layer);
-			var said = make("p", "", box);
-			var last = { In: "", Out: "" };
-			var show = function () {
-				Array.prototype.forEach.call(box.querySelectorAll("button"), function (button, index) { button.setAttribute("aria-pressed", String(STYLE === index)); });
-				said.textContent = [last.In, last.Out].filter(Boolean).join("\\n");
-			};
-			["1 All of it", "2 Lighter", "3 Only a fade"].forEach(function (name, index) {
-				makeButton(name, box, function () {
-					STYLE = index;
-					last = { In: "", Out: "" };
-					try { localStorage.setItem("calmStyle", String(index)); } catch (error) {}
-					prepare(null);
-					finish();
-					show();
-				});
-			});
-			["pointerdown", "pointerup", "click"].forEach(function (type) { box.addEventListener(type, function (event) { event.stopPropagation(); }); });
-			show();
-			// Every pinch: how long the page was held up as the fingers landed, then
-			// the time between pictures, with the fingers down and after.
-			var note = null;
-			var middle = function (all) { return all.slice().sort(function (a, b) { return a - b; })[all.length >> 1] || 0; };
-			var sum = function (all) {
-				var usual = middle(all);
-				return Math.round(usual) + "/" + Math.round(Math.max.apply(null, all.concat(0))) + "/" + all.filter(function (one) { return one > usual * 1.6 + 2; }).length + " of " + all.length;
-			};
-			document.addEventListener("touchstart", function (event) {
-				if (event.touches.length !== 2 || note) { return; }
-				var mine = note = { way: layer.hidden ? "In" : "Out", at: performance.now(), landed: 0, down: [], after: [], moves: 0, scrolls: 0, seen: 0, last: 0 };
-				window.setTimeout(function () { mine.landed = performance.now() - mine.at; }, 0);
-				var tick = function (now) {
-					if (mine.last) { (fingers ? mine.down : mine.after).push(now - mine.last); }
-					mine.last = now;
-					mine.seen++;
-					if ((fingers || plan || frame !== null) && mine.seen < 600) { window.requestAnimationFrame(tick); return; }
-					note = null;
-					if (mine.moves > 1) {
-						last[mine.way] = mine.way + " " + Math.round(mine.landed) + " | " + sum(mine.down) + " | " + sum(mine.after) + " | " + mine.scrolls;
-						show();
-					}
-				};
-				window.requestAnimationFrame(tick);
-			}, { capture: true, passive: true });
-			document.addEventListener("touchmove", function () { if (note) { note.moves++; } }, { capture: true, passive: true });
-			window.addEventListener("scroll", function () { if (note) { note.scrolls++; } }, { passive: true });
-		}`);
-	// Made with the list, so the first pinch of all isn't measured.
-	html = swap(html, "			document.body.appendChild(layer);\n", "			document.body.appendChild(layer);\n			addTry();\n");
-	writeFileSync(file, html);
-	writeFileSync(join(themes.try, "stylesheet.css"), read(themes.try, "stylesheet.css") + `
-.calmTry { position: fixed; right: 0; bottom: 88px; left: 0; z-index: 2; visibility: hidden; text-align: center; }
-.isResting .calmTry { visibility: visible; }
-.calmTry p { margin: 0 12px 2px; white-space: pre-line; color: var(--reader-muted); font: 500 11px/1.4 var(--reader-sans); font-variant-numeric: tabular-nums; }
-.calmTry button { min-height: 40px; margin: 0; padding: 0 12px; border: 0; background: transparent; color: var(--reader-muted); font: 500 0.8125rem/1.3 var(--reader-sans); }
-.calmTry button[aria-pressed="true"] { color: var(--reader-heading); text-decoration: underline; text-underline-offset: 0.35em; }
-`);
-}
+writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch5<").replace("<string>Calm</string>", "<string>Calm Pinch 5 (test)</string>"));
 execFileSync("zip", ["-qrX", join(work, "out.zip"), name + ".nnwtheme"], { cwd: work });
 cpSync(join(work, "out.zip"), join(out, "CalmFold.nnwtheme.zip"));
 
@@ -137,7 +71,7 @@ const { sheets, checks } = await import("../map-test/checks.mjs");
 const base = process.env.BASE;
 const js = (value) => JSON.stringify(value).replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
 const at = (which) => ({ base, released: process.env.RELEASED, live, ...themes })[which];
-const articles = { essay, news, long, plain, links, levels, depth, three, wordy, year, short };
+const articles = { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures };
 const make = (p) => page(at(p.theme || "live"), articles[p.article || "essay"], { ios: p.sim.dev !== "mac", sim: p.sim });
 // NetNewsWire's floating buttons, measured from a screenshot of an iPhone 402 wide.
 const buttons = (dark) => {
@@ -157,5 +91,5 @@ for (const theme of ["live"]) for (const dark of [false, true]) writeFileSync(jo
 const docs = checks.map((c) => ({ name: c.name, js: c.js, w: c.w || 390, h: c.h || 760, html: make({ ...c, sim: { dev: "iphone", ...c.sim } }), then: c.same && make({ ...c, theme: "released" }) }));
 // Pages repeat, so store each once.
 const pool = [...new Set(docs.flatMap((d) => [d.html, d.then].filter(Boolean)))];
-writeFileSync(join(out, "checks.html"), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>running</title><body style="font:14px/1.5 system-ui"><ol id="r"></ol><script src="kit.js"></script><script>const P=${js(pool)},C=${js(docs.map((d) => ({ ...d, html: pool.indexOf(d.html), then: d.then ? pool.indexOf(d.then) : undefined })))};(async()=>{await new Promise(r=>setTimeout(r,2500));let bad=0;const only=location.hash.slice(1);const list=C.filter(c=>!only||c.name.includes(decodeURIComponent(only)));const out=list.map(()=>{const li=document.createElement("li");document.getElementById("r").append(li);return li});const draw=async(c,html,k)=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;right:"+k*40+"px;top:0;border:1px solid #ccc;width:"+c.w+"px;height:"+c.h+"px";f.srcdoc=P[html];document.body.append(f);await new Promise(r=>f.onload=r);await new Promise(r=>setTimeout(r,250));let v;try{f.contentWindow.eval(KIT);v=await f.contentWindow.eval("(async()=>{"+c.js+"})()")}catch(e){v="ERR "+e}document.body.removeChild(f);return v};const run=async(c,li,k)=>{let v=await draw(c,c.html,k);if(c.then!==undefined){const w=await draw(c,c.then,k);if(Array.isArray(v)&&Array.isArray(w)&&v.length>20){const d=v.map((l,i)=>[l,w[i]]).filter(([a,b])=>{if(a===b)return false;if(!b)return true;const n=/-?\\d+(?:\\.\\d+)?/g,x=a.match(n)||[],y=b.match(n)||[];return a.replace(n,"")!==b.replace(n,"")||x.length!==y.length||x.some((t,i)=>Math.abs(t-y[i])>(a[0]==="~"?1.5:.25))});v=!d.length&&v.length===w.length||{lines:v.length,released:w.length,differ:d.length,first:d.slice(0,3)}}else v={v,w}}const info=v&&v.info!==undefined;if(v!==true&&!info)bad++;li.textContent=(v===true?"PASS ":info?"INFO ":"FAIL ")+c.name+(v===true?"":" -> "+JSON.stringify(info?v.info:v))};const timed=c=>/cost|focus|border|line you/.test(c.name);for(let i=0;i<list.length;i++)if(timed(list[i]))await run(list[i],out[i],0);let next=0;await Promise.all([0,1,2,3].map(async k=>{while(next<list.length){const i=next++;if(!timed(list[i]))await run(list[i],out[i],k)}}));document.title="done, "+bad+" failed"})()</script>`);
+writeFileSync(join(out, "checks.html"), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>running</title><body style="font:14px/1.5 system-ui"><ol id="r"></ol><script src="kit.js"></script><script>const P=${js(pool)},C=${js(docs.map((d) => ({ ...d, html: pool.indexOf(d.html), then: d.then ? pool.indexOf(d.then) : undefined })))};(async()=>{await new Promise(r=>setTimeout(r,2500));let bad=0;const only=location.hash.slice(1);const list=C.filter(c=>!only||c.name.includes(decodeURIComponent(only)));const out=list.map(()=>{const li=document.createElement("li");document.getElementById("r").append(li);return li});const draw=async(c,html,k)=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;right:"+k*40+"px;top:0;border:1px solid #ccc;width:"+c.w+"px;height:"+c.h+"px";f.srcdoc=P[html];document.body.append(f);await new Promise(r=>f.onload=r);await new Promise(r=>setTimeout(r,250));let v;try{f.contentWindow.eval(KIT);v=await f.contentWindow.eval("(async()=>{"+c.js+"})()")}catch(e){v="ERR "+e}document.body.removeChild(f);return v};const run=async(c,li,k)=>{let v=await draw(c,c.html,k);if(c.then!==undefined){const w=await draw(c,c.then,k);if(Array.isArray(v)&&Array.isArray(w)&&v.length>20){const d=v.map((l,i)=>[l,w[i]]).filter(([a,b])=>{if(a===b)return false;if(!b)return true;const n=/-?\\d+(?:\\.\\d+)?/g,x=a.match(n)||[],y=b.match(n)||[];return a.replace(n,"")!==b.replace(n,"")||x.length!==y.length||x.some((t,i)=>Math.abs(t-y[i])>(a[0]==="~"?1.5:.25))});v=!d.length&&v.length===w.length||{lines:v.length,released:w.length,differ:d.length,first:d.slice(0,3)}}else v={v,w}}const info=v&&v.info!==undefined;if(v!==true&&!info)bad++;li.textContent=(v===true?"PASS ":info?"INFO ":"FAIL ")+c.name+(v===true?"":" -> "+JSON.stringify(info?v.info:v))};const timed=c=>/cost|focus|border|line you|one spring|by itself|every picture on the way/.test(c.name);for(let i=0;i<list.length;i++)if(timed(list[i]))await run(list[i],out[i],0);let next=0;await Promise.all([0,1,2,3].map(async k=>{while(next<list.length){const i=next++;if(!timed(list[i]))await run(list[i],out[i],k)}}));document.title="done, "+bad+" failed"})()</script>`);
 console.log(sheets.length, "sheets", checks.length, "checks");

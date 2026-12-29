@@ -78,7 +78,7 @@ waited for fingers that had no room left. Now:
 - Past halfway it goes the rest of the way by itself, fingers down or not. Spread
   them again without lifting and it comes back.
 - That spring keeps the speed it had, goes a few points past the end and comes
-  back once: about a third of a second (`RESPONSE` 0.34, `DAMPING` 0.66). A tap
+  back once: about a third of a second (`RESPONSE` 0.4, `DAMPING` 0.66). A tap
   uses the same one. Raisul compared it with a livelier one (0.52) and kept it.
 - A new pinch can take over at any moment, also on the way to a heading.
 
@@ -97,12 +97,19 @@ from WebKit's source, not from a test on a phone:
   held up), and if the page still moves behind the list it's put back at once,
   which also ends the glide. A pinch right after an ordinary flick is still lost
   until the page slows down; a theme can't change that.
-- *It misses pictures whenever a script draws them.* From the moment the spring
-  takes over, the whole rest of the way is worked out at once and handed over as
-  plain animations of `transform` and `opacity`, 60 steps a second with even
-  timing, the kind WebKit can run apart from the page. A new pinch reads where they
-  are, and how fast, and goes on from there. While fingers move, only layers that
-  are already drawn get moved.
+- *It loses a frame when a motion is handed over.* The rest of the way used to go to
+  the browser as ready-made animations once the spring took over. His recording of
+  Dec 29 shows one frozen frame at each hand-over and a leap after it, and the page
+  on time in every other frame. So one script draws all of it, fingers or not, and
+  only layers that are already drawn get moved.
+- *A copy lies exactly where the page has it*, to the last picture. A block's first
+  things often have their space above taken over by the block (a figure in a
+  newsletter's boxes, a quote, a list). A copy stood on its own and put that space
+  back, so pictures dropped about 30 points as a pinch began and rose again after it
+  ended. The copy leaves it out now (`flushWithTop`).
+- *Fingers always have something to show.* The words fade from 0.05 to 0.95 of the
+  way instead of by halfway. Spreading used to move only the list until the spring
+  took over, and then show the whole article in about seven frames.
 - *Hiding a long article draws it all again*, at the start and at the end. It's
   covered now, by a layer with the page's own background (`.calmGround`), and never
   touched. The copies reach 0.6 screens past each edge, down from 1.5.

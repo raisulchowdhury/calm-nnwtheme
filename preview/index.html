@@ -1447,7 +1447,7 @@
 	//   progress 0      reading; a copy of the page lies exactly over it
 	//   0 to 1          the page moves as one sheet, shrinking a little, until its
 	//                   title (or your heading) is where the list has it
-	//   0.05 to 0.55    the words fade
+	//   0.05 to 0.95    the words fade, so fingers have something to show either way
 	//   0 to 0.9        a clearing opens in them, outwards from that name, and the
 	//                   list appears in the clearing, nearest rows first
 	//   progress 1      the title and the list, and nothing else
@@ -1468,12 +1468,10 @@
 		var CLOSE_FROM = 0.97;  // finger distance, as a share of where it began
 		var CLOSE_TO = 0.56;
 		var OPEN_FROM = 1.04;
-		var OPEN_TO = 1.7;
-		var RESPONSE = 0.34;    // the spring's own time, in seconds: there in about a quarter of one
+		var OPEN_TO = 1.55;
+		var RESPONSE = 0.4;     // the spring's own time, in seconds: there in about a quarter of one
 		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
 		var TOUCH = 0.13;       // the same, for a page that keeps up with fingers and never passes them
-		var STYLE = 0;          // 0 everything, 1 without the clearing, 2 only a fade
-		var FOLLOWS = true;     // or goes all the way by itself, as soon as it's clearly a pinch
 		var HALFWAY = 0.5;      // past this the spring takes over, fingers down or not
 		var REACH = 0.6;        // screens of real words each way: all a fade can show
 		var SLACK = 0.022;      // fingers tremble even when they hold still: about two points
@@ -1489,7 +1487,6 @@
 		var kept = null;        // the size of the screen the list was laid out for, while the way back is ready
 		var fingers = 0;
 		var away = { x: 0, y: 0 }; // where the layer really is: NetNewsWire's page sits a point to the side
-		var plan = null;        // the motion the browser is running by itself
 		var listSize = 17;
 		var viewWidth = 0;
 		var bodyLeft = 0;
@@ -1837,12 +1834,27 @@
 						visit(element, next);
 						return;
 					}
-					blocks.push({ element: element, top: rect.top + scroll, bottom: rect.bottom + scroll, left: rect.left, width: rect.width, context: next });
+					blocks.push({ element: element, top: rect.top + scroll, bottom: rect.bottom + scroll, left: rect.left, width: rect.width, context: next, flush: flushWithTop(element, rect.top) });
 					readTextLines(element, scroll, lineHeights);
 				});
 			};
 			visit(document.body, "page");
 			blocks.sort(function (a, b) { return a.top - b.top; });
+		}
+
+		// The first things inside a block that start right at its top. Space above
+		// them has gone to the block, on the page. A copy stands on its own and
+		// would put it back inside: every picture jumped down by that much.
+		function flushWithTop(element, top) {
+			var path = [];
+			for (;;) {
+				var at = Array.prototype.findIndex.call(element.children, function (child) { return child.getBoundingClientRect().height > 0; });
+				if (at < 0 || Math.abs(element.children[at].getBoundingClientRect().top - top) > 0.5) {
+					return path;
+				}
+				path.push(at);
+				element = element.children[at];
+			}
 		}
 
 		// Where lines begin, to find the one you were reading.
@@ -2000,6 +2012,10 @@
 					copy = make("div", "calmStand");
 				}
 				copy.removeAttribute("id");
+				block.flush.reduce(function (parent, at) {
+					parent.children[at].style.marginTop = 0;
+					return parent.children[at];
+				}, copy);
 				Array.prototype.forEach.call(copy.querySelectorAll("[id]"), function (element) {
 					element.removeAttribute("id");
 				});
@@ -2017,9 +2033,6 @@
 				(block.element === title ? make("div", "articleTitle", wrap) : wrap).appendChild(copy);
 			});
 			sheet.style.transformOrigin = (bodyLeft - away.x).toFixed(2) + "px " + ((anchor ? anchor.top - scroll : meet) - away.y).toFixed(2) + "px";
-			if (STYLE) {
-				return;
-			}
 			// The clearing: one half below the name and one above, each let out
 			// from behind its own edge.
 			veils = [make("div", "calmVeil", pieces), make("div", "calmVeil isAbove", pieces)].map(function (element) {
@@ -2048,33 +2061,16 @@
 			var moved = share + (at - share) * Math.min(1, 160 / Math.max(1, Math.abs(to - from)));
 			var y = mix(from, to, moved);
 			var size = mix(1, anchor && !anchor.was ? anchor.small : SHEET_END, moved);
-			if (STYLE === 2) {
-				return marks.concat(
-					{ element: list, transform: "translate3d(0px,0px,0px) scale(" + mix(0.97, 1, at).toFixed(4) + ")", opacity: smooth((share - 0.3) / 0.45) },
-					{ element: sheet, transform: "translate3d(0px,0px,0px) scale(" + mix(1, 0.985, at).toFixed(4) + ")", opacity: 1 - smooth(share / 0.45) }
-				);
-			}
-			if (STYLE === 1) {
-				var few = marks.concat(
-					{ element: list, transform: down(y - to) },
-					{ element: sheet, transform: down(y - from) + " scale(" + size.toFixed(4) + ")", opacity: 1 - smooth(share / 0.42) }
-				);
-				items.forEach(function (item) {
-					if (item === anchor) {
-						poseName(few, item, moved, share);
-					} else if (item.isNear) {
-						few.push({ element: item.row, opacity: smooth((share - 0.35) / 0.45) });
-					}
-				});
-				return few;
-			}
-			var opened = mix(-SOFT, viewHeight * 0.95, Math.pow(share, 1.15));
+			// It reaches the far end of the screen just as it's all the way open, so the
+			// words come in from the edges as soon as fingers spread.
+			var far = Math.max(viewHeight - to - (anchor ? anchor.restHead : 0), to);
+			var opened = mix(-SOFT, far + SOFT, Math.pow(share, 1.15));
 			var foot = y + (anchor ? nameHeight(moved) : 0);
 			// The clearing is out of the way once the words are gone.
-			var clearing = 1 - smooth((share - 0.55) / 0.2);
+			var clearing = 1 - smooth((share - 0.95) / 0.05);
 			var all = [
 				{ element: list, transform: down(y - to) },
-				{ element: sheet, transform: down(y - from) + " scale(" + size.toFixed(4) + ")", opacity: 1 - smooth((share - 0.05) / 0.5) },
+				{ element: sheet, transform: down(y - from) + " scale(" + size.toFixed(4) + ")", opacity: 1 - clamp((share - 0.05) / 0.9) },
 				{ element: veils[0].element, transform: down(foot - away.y), opacity: clearing },
 				{ element: veils[0].inner, transform: down(opened) },
 				{ element: veils[1].element, transform: down(y - away.y), opacity: clearing },
@@ -2196,7 +2192,6 @@
 				return !one.isNew && one.isHeading && one.small <= 1 && top > -4 && top + one.head < viewHeight - 90;
 			};
 			anchor = isSeen(items[0]) && !layer.classList.contains("isChoosing") ? items[0] : isSeen(item) ? item : null;
-			anchor = STYLE === 2 ? null : anchor;
 			var here = list.querySelector(".isHere");
 			var mine = items.filter(function (one) { return one.li === here; })[0] || item;
 			meet = mine.restY + mine.restHead / 2;
@@ -2259,7 +2254,6 @@
 		}
 
 		function finish() {
-			letPlanGo();
 			frame = null;
 			progress = goal;
 			speed = 0;
@@ -2330,6 +2324,7 @@
 			stop();
 			goal = to;
 			settled = then || null;
+			last = isFollowing ? last : null;
 			speed = Math.max(-8, Math.min(8, speed));
 			if (prefersStill()) {
 				var offset = progress - to;
@@ -2343,75 +2338,16 @@
 				});
 				return;
 			}
-			handOver(to, isFollowing);
-		}
-
-		// The whole rest of the way is worked out now and handed to the browser,
-		// which runs it apart from the page. Moving it by script, a picture was
-		// missed whenever the page was busy, and that was the stutter.
-		function handOver(to, isFollowing) {
-			var path = [{ progress: progress, speed: speed }];
-			while (path.length < 90 && (path.length < 3 || Math.abs(progress - to) >= 0.0015 || Math.abs(speed) >= 0.04)) {
-				advance(to, RESPONSE, DAMPING, 1 / 60);
-				path.push({ progress: progress, speed: speed });
-			}
-			path.push({ progress: to, speed: 0 });
-			progress = path[0].progress;
-			speed = path[0].speed;
-			var poses = path.map(function (step) { return pose(step.progress); });
-			var options = { duration: (path.length - 1) * 1000 / 60, fill: "both" };
-			var runs = [];
-			poses[0].forEach(function (part, index) {
-				["transform", "opacity"].forEach(function (name) {
-					if (part[name] === undefined) {
-						return;
-					}
-					var values = poses.map(function (one) { return name === "opacity" ? +one[index].opacity.toFixed(3) : one[index].transform; });
-					part.element.style[name] = values[values.length - 1];
-					if (values.some(function (value) { return value !== values[0]; })) {
-						var frames = {};
-						frames[name] = values;
-						runs.push(part.element.animate(frames, options));
-					}
-				});
-			});
-			// Straight on from the last picture the fingers made.
-			var began = isFollowing && document.timeline ? document.timeline.currentTime : null;
-			if (began !== null) {
-				runs.forEach(function (one) { one.startTime = began; });
-			}
-			var mine = plan = { path: path, runs: runs, timers: [] };
-			var end = function () {
-				if (plan === mine) {
-					finish();
+			// Drawn by the page, like the fingers' part. Handing the rest to the
+			// browser lost a picture at every hand-over, and leapt to catch up.
+			run(function (now) {
+				advance(to, RESPONSE, DAMPING, sinceLast(now));
+				if (to === 0 && progress < 0.5 && !pinch) {
+					// From halfway back, the page is yours again.
+					layer.classList.add("isLeaving");
 				}
-			};
-			if (runs.length) {
-				runs[0].onfinish = end;
-			}
-			// In case it's never told, as when the app was left halfway.
-			mine.timers.push(window.setTimeout(end, options.duration + 120));
-			if (to === 0) {
-				// From halfway back, the page is yours again.
-				var half = path.findIndex(function (step) { return step.progress < 0.5; });
-				mine.timers.push(window.setTimeout(function () {
-					if (plan === mine && !pinch) {
-						layer.classList.add("isLeaving");
-					}
-				}, Math.max(0, half) * 1000 / 60));
-			}
-		}
-
-		function letPlanGo() {
-			var was = plan;
-			plan = null;
-			if (was) {
-				was.timers.forEach(window.clearTimeout);
-				was.runs.forEach(function (one) {
-					one.onfinish = null;
-					one.cancel();
-				});
-			}
+				return Math.abs(progress - to) < 0.0015 && Math.abs(speed) < 0.04;
+			});
 		}
 
 		function run(move) {
@@ -2451,17 +2387,6 @@
 				frame = null;
 			}
 			settled = null;
-			if (plan) {
-				var time = plan.runs.length && plan.runs[0].currentTime || 0;
-				var at = Math.max(0, Math.min(plan.path.length - 1, time * 60 / 1000));
-				var before = plan.path[Math.floor(at)];
-				var after = plan.path[Math.ceil(at)];
-				progress = mix(before.progress, after.progress, at % 1);
-				speed = mix(before.speed, after.speed, at % 1);
-				render();
-				letPlanGo();
-				last = null;
-			}
 			if (layer) {
 				layer.classList.remove("isLeaving");
 			}
@@ -2565,7 +2490,7 @@
 			if (!unfolding && (isZoomed() || !hasOutline())) {
 				return;
 			}
-			var isMoving = frame !== null || plan !== null;
+			var isMoving = frame !== null;
 			if (!isOpen) {
 				// As the fingers land, and laid out from then on, so the first move
 				// doesn't wait for any of it.
@@ -2647,7 +2572,7 @@
 			if (!pinch.moved) {
 				pinch = null;
 				// Got ready for nothing: back to how it was.
-				if (frame === null && plan === null) {
+				if (frame === null) {
 					finish();
 				}
 				return;
@@ -2679,7 +2604,7 @@
 				return;
 			}
 			track(ratioOf(apart), now);
-			if (pinch.moved && (!FOLLOWS || (pinch.unfolding ? pinch.want < HALFWAY : pinch.want > HALFWAY))) {
+			if (pinch.moved && (pinch.unfolding ? pinch.want < HALFWAY : pinch.want > HALFWAY)) {
 				held = { toOutline: !pinch.unfolding, edge: apart };
 				letGo(held.toOutline);
 			}

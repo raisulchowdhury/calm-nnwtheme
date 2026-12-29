@@ -53,8 +53,15 @@ tested the combined copy and says so.
   cause and the drawing is suspect. The picture also showed article text above the
   list: iOS cuts anything `position: fixed` off below NetNewsWire's top buttons, so
   the cover ended there. The list and the cover are placed on the page now. Copy 4
-  offers three amounts of motion (`STYLE`) to find what costs too much: all of it,
-  without the clearing, and only a fade. Waiting for which is the first smooth one.
+  offered three amounts of motion (`STYLE`) to find what costs too much.
+- **Dec 29, afternoon: his recording of copy 4 shows the causes.** The drawing isn't
+  one of them. A copied block with a margin deep inside it (a newsletter's picture,
+  a quote, a list) put that margin back, so pictures dropped about 30 points on the
+  first frame of a pinch and rose again after it ended. Handing the motion to the
+  browser froze one frame and leapt the next. And spreading showed nothing of the
+  article until halfway, then all of it in about seven frames. Copy 5 fixes all
+  three, and `STYLE`, `FOLLOWS` and the numbers are gone. No test article had a
+  picture before; `pictures` in `articles.mjs` does now. Waiting for him to try it.
 - **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it on his iPhone:** a combined test copy on a new branch
