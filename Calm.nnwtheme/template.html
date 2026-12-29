@@ -1267,13 +1267,15 @@ body: The body of the article.
 		var clean = function (text) {
 			return text.replace(/\s+/g, " ").trim();
 		};
+		var hasLetters = /[\p{L}\p{N}]/u;
 		var titleKey = title ? headingKey(title.textContent) : "";
 		var seen = {};
 		var found = Array.prototype.filter.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"), function (heading) {
 			var text = clean(heading.textContent);
 			var key = headingKey(text);
-			// A Ghost toggle card's heading is a question in an FAQ, not a section.
-			if (!key || key === titleKey || text.length > 100 || noisy.test(text) || seen[key] || (heading.closest && heading.closest(".kg-toggle-card"))) {
+			// A Ghost toggle card's heading is a question in an FAQ, not a section,
+			// and "***" only divides the text.
+			if (!key || !hasLetters.test(text) || key === titleKey || text.length > 100 || noisy.test(text) || seen[key] || (heading.closest && heading.closest(".kg-toggle-card"))) {
 				return false;
 			}
 			seen[key] = true;
@@ -1286,7 +1288,7 @@ body: The body of the article.
 				var mark = line.querySelector("strong, b");
 				var text = mark ? clean(line.textContent) : "";
 				var key = headingKey(text);
-				if (!key || text.length > 64 || /[.,;:]$/.test(text) || clean(mark.textContent).length < text.length * 0.6 || seen[key] || key === titleKey || noisy.test(text) || line.closest("li, blockquote, figure, table, aside, details") || line.querySelector("img")) {
+				if (!key || !hasLetters.test(text) || text.length > 64 || /[.,;:]$/.test(text) || clean(mark.textContent).length < text.length * 0.6 || seen[key] || key === titleKey || noisy.test(text) || line.closest("li, blockquote, figure, table, aside, details") || line.querySelector("img")) {
 					return false;
 				}
 				var isAllBold = !Array.prototype.some.call(line.childNodes, function (node) {
@@ -1446,14 +1448,15 @@ body: The body of the article.
 	// scrolling only (touch-action). No script can allow one direction of a pinch.
 	function enableFold() {
 		var CLOSE_FROM = 0.97;  // finger distance, as a share of where it began
-		var CLOSE_TO = 0.5;
+		var CLOSE_TO = 0.56;
 		var OPEN_FROM = 1.04;
-		var OPEN_TO = 1.9;
-		var SPRING = 13;        // stiffness: settles in about 440 ms
-		var SPRING_TAP = 10;    // a tap has no fingers to follow, so it takes its time
+		var OPEN_TO = 1.7;
+		var RESPONSE = 0.34;    // the spring's own time, in seconds: there in about a quarter of one
+		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
+		var TOUCH = 0.13;       // the same, for a page that keeps up with fingers and never passes them
+		var HALFWAY = 0.5;      // past this the spring takes over, fingers down or not
 		var REACH = 1.5;        // screens of real words each way: all a fade can show
-		var FASTEST = 0.085;    // how much of the way one sixtieth of a second may show
-		var SLACK = 0.02;       // fingers tremble even when they hold still: about two points
+		var SLACK = 0.022;      // fingers tremble even when they hold still: about two points
 		var SHEET_END = 0.92;   // how small the page gets, when it isn't set by the title
 		var SOFT = 150;         // the soft edge of the clearing
 
@@ -1476,7 +1479,10 @@ body: The body of the article.
 		var place = null;       // the line you were reading, in page coordinates
 		var meet = 0;           // the height it all opens from, with no name to go by
 		var pinch = null;
+		var held = null;        // fingers still down after the spring took over
+		var last = null;        // when the spring last moved
 		var origin = 0;
+		var landing = 0;        // where the page is, or will be, under all this
 		var opener = null;
 		var settled = null;
 
@@ -1543,6 +1549,17 @@ body: The body of the article.
 					event.preventDefault();
 					close();
 				}
+			});
+			// The page underneath must not scroll along with two fingers on the list:
+			// it kept going after the article was back, and an iPhone doesn't tell a
+			// moving page about new fingers, so the next pinch was missed.
+			["touchstart", "touchmove"].forEach(function (type) {
+				layer.addEventListener(type, function (event) {
+					var isOneFinger = event.touches.length < 2;
+					if (event.cancelable && !(isOneFinger && (type === "touchstart" || layer.classList.contains("isLong")))) {
+						event.preventDefault();
+					}
+				}, { passive: false });
 			});
 			layer.addEventListener("wheel", function (event) {
 				if (layer.scrollHeight <= layer.clientHeight) {
@@ -1709,10 +1726,17 @@ body: The body of the article.
 			var looks = {};
 			items.forEach(function (item) {
 				var rect = item.source.getBoundingClientRect();
-				var key = item.source.tagName + item.isHeading;
+				// The letters are set by whatever is wrapped round all of them: one
+				// bold line can be italic and the next one not.
+				var holder = item.source;
+				var key = holder.tagName + item.isHeading;
+				while (item.isHeading && holder.children.length === 1 && holder.firstElementChild.textContent.trim() === holder.textContent.trim()) {
+					holder = holder.firstElementChild;
+					key += holder.tagName;
+				}
 				var look = looks[key];
 				if (!look) {
-					var from = getComputedStyle(item.isHeading && item.source.querySelector("strong, b") || item.source);
+					var from = getComputedStyle(holder);
 					var size = parseFloat(from.fontSize);
 					look = looks[key] = {
 						size: size,
@@ -1963,20 +1987,23 @@ body: The body of the article.
 				list.style.opacity = progress;
 				return;
 			}
-			// Moves with your fingers from the first touch, and lands gently.
-			var moved = 1 - Math.pow(1 - progress, 1.6);
-			var scroll = pageTop();
+			// Places follow the spring, which goes a little past either end. Fades
+			// only go as far as the ends.
+			var share = clamp(progress);
+			var scroll = landing;
 			var from = anchor ? anchor.top - scroll : meet;
 			var to = anchor ? anchor.restY : meet;
+			// A long way there would go a long way past, so that part is kept short.
+			var moved = share + (progress - share) * Math.min(1, 160 / Math.max(1, Math.abs(to - from)));
 			var y = mix(from, to, moved);
 			var size = mix(1, anchor && !anchor.was ? anchor.small : SHEET_END, moved);
-			var opened = mix(-SOFT, viewHeight * 0.95, Math.pow(progress, 1.15));
-			var words = 1 - smooth((progress - 0.05) / 0.5);
+			var opened = mix(-SOFT, viewHeight * 0.95, Math.pow(share, 1.15));
+			var words = 1 - smooth((share - 0.05) / 0.5);
 			pageParts.forEach(function (part) {
-				part.style.opacity = part === toc ? 1 - clamp(progress * 4) : 0;
+				part.style.opacity = part === toc ? 1 - clamp(share * 4) : 0;
 			});
 			// The last of the way in, the page is yours again.
-			layer.classList.toggle("isLeaving", goal === 0 && frame !== null && pinch === null && progress < 0.12);
+			layer.classList.toggle("isLeaving", goal === 0 && frame !== null && pinch === null && Math.abs(progress) < 0.06);
 			pieces.style.visibility = words > 0 ? "" : "hidden";
 			if (words > 0) {
 				sheet.style.opacity = words.toFixed(3);
@@ -2051,7 +2078,7 @@ body: The body of the article.
 			layer.classList.remove("isResting");
 			layer.hidden = false;
 			clearRows();
-			origin = pageTop();
+			origin = landing = pageTop();
 			measure();
 			// With no fingers to go by, a line a third of the way down, or the
 			// one the rail goes by.
@@ -2128,7 +2155,13 @@ body: The body of the article.
 			progress = goal;
 			speed = 0;
 			list.style.opacity = "";
+			last = null;
+			layer.classList.remove("isWaiting");
 			if (goal === 0) {
+				// Two fingers can set the page itself moving, out of sight.
+				if (Math.abs(pageTop() - landing) > 1) {
+					jumpTo(landing);
+				}
 				layer.hidden = true;
 				pageParts.forEach(function (part) {
 					part.style.opacity = "";
@@ -2149,6 +2182,12 @@ body: The body of the article.
 				settled = null;
 				then();
 			}
+			// Fingers that landed on the last of the way, and haven't moved yet.
+			if (pinch && goal === 0) {
+				begin(pinch.midY);
+			} else if (pinch) {
+				pinch.base = pinch.want = pinch.last = 1;
+			}
 		}
 
 		function setInert(isInert) {
@@ -2159,32 +2198,33 @@ body: The body of the article.
 			});
 		}
 
-		function settle(to, then, isTap) {
-			var firm = isTap ? SPRING_TAP : SPRING;
+		// One spring does all the moving. It keeps its speed when it's given
+		// somewhere else to go, so fingers, letting go, a tap and a change of mind
+		// run into each other without a jump or a stop.
+		function settle(to, then) {
 			goal = to;
 			settled = then || null;
+			speed = Math.max(-8, Math.min(8, speed));
+			var offset = progress - to;
+			var began = null;
+			run(prefersStill() ? function (now) {
+				// Reduced Motion: a short fade and nothing else.
+				began = began === null ? now : began;
+				var t = (now - began) / 1000;
+				progress = to + offset * (1 - clamp(t / 0.14));
+				return t >= 0.14;
+			} : function (now) {
+				advance(to, RESPONSE, DAMPING, now);
+				return Math.abs(progress - to) < 0.0015 && Math.abs(speed) < 0.04;
+			});
+		}
+
+		function run(move) {
 			if (frame !== null) {
 				window.cancelAnimationFrame(frame);
 			}
-			var began = null;
-			var offset = progress - to;
-			var push = speed + firm * offset;
-			var isStill = prefersStill();
 			var step = function (now) {
-				began = began === null ? now : began;
-				var t = (now - began) / 1000;
-				var isDone;
-				if (isStill) {
-					// Reduced Motion: a short fade and nothing else.
-					progress = to + offset * (1 - clamp(t / 0.14));
-					isDone = t >= 0.14;
-				} else {
-					var fall = Math.exp(-firm * t);
-					progress = clamp(to + (offset + push * t) * fall);
-					speed = (push - firm * (offset + push * t)) * fall;
-					isDone = Math.abs(progress - to) < (to ? 0.005 : 0.0025) && t > 0.05;
-				}
-				if (isDone) {
+				if (move(now)) {
 					finish();
 					return;
 				}
@@ -2192,6 +2232,17 @@ body: The body of the article.
 				frame = window.requestAnimationFrame(step);
 			};
 			frame = window.requestAnimationFrame(step);
+		}
+
+		// A late frame counts as two at most: better a little behind than a jump.
+		function advance(to, response, damping, now) {
+			var time = last === null ? 1 / 60 : Math.min(1 / 30, Math.max(0, (now - last) / 1000));
+			var pull = 2 * Math.PI / response;
+			last = now;
+			for (var part = 0; part < 8; part++) {
+				speed += (pull * pull * (to - progress) - 2 * damping * pull * speed) * time / 8;
+				progress += speed * time / 8;
+			}
 		}
 
 		function stop() {
@@ -2202,16 +2253,41 @@ body: The body of the article.
 			settled = null;
 		}
 
+		// Where VoiceOver and the keyboard go on from. iPhones draw a blue border round
+		// anything a script focuses, so it's kept for people using a keyboard, and
+		// never drawn round a heading, which isn't a control.
+		var byKeys = false;
+		document.addEventListener("keydown", function () { byKeys = true; }, true);
+		document.addEventListener("pointerdown", function () { byKeys = false; }, true);
+		function goOnFrom(element, isText) {
+			element.classList.toggle("calmQuiet", Boolean(isText) || !byKeys);
+			if (isText) {
+				element.setAttribute("tabindex", "-1");
+			}
+			element.focus({ preventScroll: true });
+			element.addEventListener("blur", function moved() {
+				// Leaving the app blurs it too, but it's still the place to go on from.
+				if (document.activeElement === element) {
+					return;
+				}
+				element.removeEventListener("blur", moved);
+				element.classList.remove("calmQuiet");
+				if (isText) {
+					element.removeAttribute("tabindex");
+				}
+			});
+		}
+
 		function foldFrom(button) {
 			opener = button || null;
 			stop();
 			prepare(null);
-			progress = 0.001;
+			progress = 0;
 			speed = 0;
 			render();
 			settle(1, function () {
-				(list.querySelector("[aria-current]") || layer).focus({ preventScroll: true });
-			}, true);
+				goOnFrom(list.querySelector("[aria-current]") || layer);
+			});
 		}
 
 		// The article can't be seen here, so it can be moved under the outline.
@@ -2221,18 +2297,18 @@ body: The body of the article.
 			}
 			stop();
 			var from = pageTop();
+			// Asked now: some browsers drop the focus as soon as the list is hidden.
+			var isInside = layer.contains(document.activeElement);
 			unfoldTo(top, at);
-			progress = Math.min(progress, 0.9999);
 			settle(0, function () {
 				var element = at ? items[at].source : null;
-				if (element && layer.contains(document.activeElement)) {
-					element.setAttribute("tabindex", "-1");
-					element.focus({ preventScroll: true });
+				if (element && isInside) {
+					goOnFrom(element, true);
 				} else if (opener && opener.isConnected && Math.abs(pageTop() - from) < 2) {
-					opener.focus({ preventScroll: true });
+					goOnFrom(opener);
 				}
 				opener = null;
-			}, true);
+			});
 		}
 
 		// Cuts the page again for where the article will open.
@@ -2250,6 +2326,7 @@ body: The body of the article.
 			if (Math.abs(top - pageTop()) > 1) {
 				jumpTo(top);
 			}
+			landing = pageTop();
 			measure();
 			pin(isName ? items[at] : place ? items[place.at] : nameNear(viewHeight * 0.36));
 			cutPieces();
@@ -2260,23 +2337,25 @@ body: The body of the article.
 		}
 
 		function begin(midY) {
-			var unfolding = layer !== null && !layer.hidden && progress > 0.5;
+			var isOpen = layer !== null && !layer.hidden;
+			// On its way somewhere counts as being there, so a pinch can turn it back.
+			var unfolding = isOpen && goal === 1;
 			if (!unfolding && (isZoomed() || !hasOutline())) {
 				return;
 			}
-			var isNew = !layer || layer.hidden;
-			if (isNew) {
-				// As the fingers land, so the first move doesn't wait for it.
+			if (!isOpen) {
+				// As the fingers land, and laid out from then on, so the first move
+				// doesn't wait for any of it.
 				prepare(midY);
-				layer.hidden = true;
+				progress = 0;
+				speed = 0;
+				goal = 0;
+				layer.classList.add("isWaiting");
 			}
-			pinch = { unfolding: unfolding, isNew: isNew, base: progress, moved: false, last: progress, want: progress, drawn: null, at: 0, speed: 0 };
+			pinch = { unfolding: unfolding, isNew: !isOpen, midY: midY, base: clamp(progress), moved: false, last: clamp(progress), want: clamp(progress), at: 0, speed: 0 };
 		}
 
-		function track(ratio, midY, now) {
-			if (!pinch) {
-				return;
-			}
+		function track(ratio, now) {
 			var share = pinch.unfolding ? -clamp((ratio - OPEN_FROM) / (OPEN_TO - OPEN_FROM)) : clamp((CLOSE_FROM - ratio) / (CLOSE_FROM - CLOSE_TO));
 			if (!pinch.moved) {
 				if (share === 0) {
@@ -2284,12 +2363,18 @@ body: The body of the article.
 				}
 				pinch.moved = true;
 				stop();
+				layer.classList.remove("isWaiting");
 				if (pinch.unfolding) {
 					// Spreading is the pinch undone: back to the line you left. A tap
 					// is what chooses, because the rows are too close for two fingers.
 					unfoldTo(origin, null);
+				} else {
+					origin = landing;
 				}
-				layer.hidden = false;
+				run(function (now) {
+					advance(pinch.want, TOUCH, 1, now);
+					return false;
+				});
 			}
 			// Touches can arrive in a bunch; that isn't speed.
 			var elapsed = Math.max(8, now - pinch.at);
@@ -2300,53 +2385,72 @@ body: The body of the article.
 			pinch.speed = pinch.at ? pinch.speed * 0.6 + (pinch.want - pinch.last) / elapsed * 1000 * 0.4 : 0;
 			pinch.last = pinch.want;
 			pinch.at = now;
-			if (frame === null) {
-				pinch.drawn = null;
-				frame = window.requestAnimationFrame(follow);
-			}
 		}
 
-		// The page keeps up with the fingers, a frame or so behind, and never
-		// takes less than a fifth of a second for the whole way: a quick pinch
-		// would show five pictures of it and look like a jump.
-		function follow(now) {
-			frame = null;
-			if (!pinch) {
-				return;
-			}
-			var frames = pinch.drawn === null ? 1 : Math.min(3, (now - pinch.drawn) / (1000 / 60));
-			var gap = pinch.want - progress;
-			var most = FASTEST * frames;
-			pinch.drawn = now;
-			progress += Math.abs(gap) < 0.002 ? gap : Math.max(-most, Math.min(most, gap * (1 - Math.pow(0.45, frames))));
-			render();
-			if (progress !== pinch.want) {
-				frame = window.requestAnimationFrame(follow);
-			}
-		}
-
-		function release() {
+		// Halfway there, it goes the rest of the way by itself: the last of a
+		// pinch is the hardest part to make, and waiting for it felt slow.
+		function letGo(toOutline) {
 			var ended = pinch;
+			var wasChoosing = layer.classList.contains("isChoosing");
 			pinch = null;
-			if (!ended) {
-				return;
-			}
-			if (!ended.moved) {
-				if (ended.isNew) {
-					goal = 0;
-					finish();
-				}
-				return;
-			}
-			speed = Math.max(-6, Math.min(6, ended.speed));
-			// A quick pinch counts even when it was short.
-			var toOutline = ended.want + speed * 0.12 > (ended.unfolding ? 0.62 : 0.3);
 			settle(toOutline ? 1 : 0, toOutline && function () {
 				if (ended.unfolding && Math.abs(pageTop() - origin) > 1) {
 					jumpTo(origin);
 				}
+				if (wasChoosing) {
+					// Turned back on the way to another heading: that's your place now.
+					place = lineAt(viewHeight * 0.36);
+					markPlace();
+				}
 				layer.focus({ preventScroll: true });
 			});
+		}
+
+		function release() {
+			held = null;
+			if (!pinch) {
+				return;
+			}
+			if (!pinch.moved) {
+				if (pinch.isNew) {
+					pinch = null;
+					goal = 0;
+					finish();
+				}
+				pinch = null;
+				return;
+			}
+			// A quick pinch counts even when it was short.
+			var speedNow = Math.max(-6, Math.min(6, pinch.speed));
+			letGo(pinch.want + speedNow * 0.12 > (pinch.unfolding ? 0.62 : 0.3));
+		}
+
+		// Fingers, or a trackpad: how far apart they are, in points.
+		function land(apart, midY) {
+			held = null;
+			span = apart;
+			begin(midY);
+		}
+
+		function move(apart, midY, now) {
+			if (held) {
+				// Still down after the spring took over. Going back the other way
+				// is a new pinch, counted from where they turned.
+				held.edge = held.toOutline ? Math.min(held.edge, apart) : Math.max(held.edge, apart);
+				var turned = 1 + (apart - held.edge) / Math.max(held.edge, 220);
+				if (held.toOutline ? turned > 1.1 : turned < 0.92) {
+					land(apart, midY);
+				}
+				return;
+			}
+			if (!pinch) {
+				return;
+			}
+			track(ratioOf(apart), now);
+			if (pinch.moved && (pinch.unfolding ? pinch.want < HALFWAY : pinch.want > HALFWAY)) {
+				held = { toOutline: !pinch.unfolding, edge: apart };
+				letGo(held.toOutline);
+			}
 		}
 
 		function spanOf(touches) {
@@ -2374,15 +2478,15 @@ body: The body of the article.
 				release();
 				return;
 			}
-			span = spanOf(event.touches);
+			var apart = spanOf(event.touches);
 			// Two fingers this close together are resting, not pinching.
-			if (span > 70 || (layer && !layer.hidden)) {
-				begin(middleOf(event.touches));
+			if (apart > 70 || (layer && !layer.hidden)) {
+				land(apart, middleOf(event.touches));
 			}
 		}, { passive: true });
 		document.addEventListener("touchmove", function (event) {
-			if (pinch && event.touches.length === 2) {
-				track(ratioOf(spanOf(event.touches)), middleOf(event.touches), event.timeStamp);
+			if (event.touches.length === 2) {
+				move(spanOf(event.touches), middleOf(event.touches), event.timeStamp);
 			}
 		}, { passive: true });
 		document.addEventListener("touchend", release, { passive: true });
@@ -2392,11 +2496,11 @@ body: The body of the article.
 		if ("ongesturestart" in window && !("ontouchstart" in window)) {
 			window.addEventListener("gesturestart", function (event) {
 				event.preventDefault();
-				begin(event.clientY);
+				land(400, event.clientY);
 			});
 			window.addEventListener("gesturechange", function (event) {
 				event.preventDefault();
-				track(event.scale, event.clientY, event.timeStamp);
+				move(400 * event.scale, event.clientY, event.timeStamp);
 			});
 			window.addEventListener("gestureend", release);
 		}
@@ -2411,6 +2515,12 @@ body: The body of the article.
 		var fold = enableFold();
 		if (mayHaveOutline()) {
 			document.documentElement.style.touchAction = "pan-x pan-y";
+			// An iPhone doesn't tell the page about fingers that land while it's
+			// still gliding, so that pinch shrank the whole page instead.
+			var viewport = window.matchMedia("(any-pointer: coarse)").matches && document.querySelector("meta[name=viewport]");
+			if (viewport) {
+				viewport.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no";
+			}
 			if (shouldDisableRail() && window.matchMedia("(any-pointer: coarse)").matches) {
 				makeReadingTimeOpen(fold);
 			}

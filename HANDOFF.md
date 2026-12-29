@@ -28,7 +28,13 @@ tested the combined copy and says so.
   "First 3 row current better. Pinch add." The Mac and iPad have the released rail,
   names, reading time and 665px column again, and only the pinch is new.
   `checks.html#released` compares the two; it needs `RELEASED=` pointing at the
-  1.5.1 theme when you build. The iPhone's pinch didn't change.
+  1.5.1 theme when you build.
+- **On his iPhone, that evening:** "Better, but not there": a blue border on the
+  opened heading, "Seems sluggish", "Would prefer some springy maybe", "slight
+  weight to the sans". The motion is one spring now, and the page can't zoom in
+  articles that fold. The test copy (not `Calm.nnwtheme`) has two springs to
+  switch between under the list; `scripts/map-test.mjs` adds them. His pick goes
+  into `DAMPING`.
 - **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it on his iPhone:** a combined test copy on a new branch

@@ -13,7 +13,7 @@ var squeeze=async(a,b)=>{const send=(type,scale)=>{const e=new Event(type,{bubbl
 // Its events carry their own clock, so a busy machine can't turn a flick into a slide.
 var press=async(points,o)=>{o=o||{};const at=(q)=>document.elementFromPoint(q[0],q[1])||$(".calmFold");const el=at(points[0]);let T=performance.now();const go=(e)=>{Object.defineProperty(e,"timeStamp",{value:T});el.dispatchEvent(e);};const rest=async(ms)=>{T+=ms;await wait(ms);};const send=(type,q)=>go(new PointerEvent(type,{pointerId:9,isPrimary:true,clientX:q[0],clientY:q[1],bubbles:true,cancelable:true,pointerType:"touch"}));send("pointerdown",points[0]);await rest(o.hold||40);for(const q of points.slice(1)){send("pointermove",q);await rest(o.step||30);}const lit=$$(".isPressed").length&&$$(".calmFold li").indexOf($(".isPressed"));const last=points[points.length-1];if(!o.flick)await rest(80);send("pointerup",last);if(points.length<2||o.click)go(new MouseEvent("click",{bubbles:true,cancelable:true,clientX:last[0],clientY:last[1]}));return lit;};
 var rowAt=(n)=>{const r=$$(".calmRow")[n].getBoundingClientRect();return [r.left+60,r.top+r.height/2,r.height];};
-var isOpen=()=>{const l=$(".calmFold");return !!l&&!l.hidden;};
+var isOpen=()=>{const l=$(".calmFold");return !!l&&!l.hidden&&!l.classList.contains("isWaiting");};
 var seen=(e)=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"&&r.top<innerHeight&&r.bottom>0;};
 var point=(type,el,x,y,id)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id||7,isPrimary:true,clientX:x,clientY:y,bubbles:true,cancelable:true,button:0,pointerType:"touch"}));
 // Draws the rail as if the pointer were on it: a page can't fake :hover.

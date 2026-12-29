@@ -26,6 +26,37 @@ const themes = {};
 themes.try = join(work, "CalmFold.nnwtheme");
 cpSync(live, themes.try, { recursive: true });
 writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmfold<").replace("<string>Calm</string>", "<string>Calm Pinch (test)</string>"));
+// Only in the test copy: two springs to compare, switched in the list itself.
+{
+	const file = join(themes.try, "template7.3.html");
+	const swap = (text, from, to) => { if (text.split(from).length !== 2) throw new Error(`Not there once: ${from}`); return text.replace(from, () => to); };
+	let html = readFileSync(file, "utf8");
+	html = swap(html, /var DAMPING = [\d.]+;/.exec(html)[0], /var DAMPING = [\d.]+;/.exec(html)[0] + ` var LIGHT = DAMPING, LIVELY = 0.52;
+		try { DAMPING = localStorage.getItem("calmSpring") === "lively" ? LIVELY : LIGHT; } catch (error) {}
+		function addSpringPicker() {
+			var box = make("div", "calmTry", layer);
+			var show = function () {
+				Array.prototype.forEach.call(box.children, function (button, index) { button.setAttribute("aria-pressed", String((DAMPING === LIVELY) === (index === 1))); });
+			};
+			[["Light spring", LIGHT], ["Livelier spring", LIVELY]].forEach(function (one) {
+				makeButton(one[0], box, function () {
+					DAMPING = one[1];
+					try { localStorage.setItem("calmSpring", DAMPING === LIVELY ? "lively" : "light"); } catch (error) {}
+					show();
+				});
+			});
+			["pointerdown", "pointerup"].forEach(function (type) { box.addEventListener(type, function (event) { event.stopPropagation(); }); });
+			show();
+		}`);
+	html = swap(html, "			document.body.appendChild(layer);\n", "			document.body.appendChild(layer);\n			addSpringPicker();\n");
+	writeFileSync(file, html);
+	writeFileSync(join(themes.try, "stylesheet.css"), read(themes.try, "stylesheet.css") + `
+.calmTry { position: fixed; right: 0; bottom: 92px; left: 0; display: none; justify-content: center; gap: 4px; }
+.isResting .calmTry { display: flex; }
+.calmTry button { min-height: 44px; margin: 0; padding: 0 14px; border: 0; background: transparent; color: var(--reader-muted); font: 500 0.8125rem/1.3 var(--reader-sans); }
+.calmTry button[aria-pressed="true"] { color: var(--reader-heading); text-decoration: underline; text-underline-offset: 0.35em; }
+`);
+}
 execFileSync("zip", ["-qrXFS", join(out, "CalmFold.nnwtheme.zip"), "CalmFold.nnwtheme"], { cwd: work });
 
 // An article page as NetNewsWire builds it. `sim` rewrites the iOS and touch
@@ -87,5 +118,5 @@ for (const theme of ["live"]) for (const dark of [false, true]) writeFileSync(jo
 const docs = checks.map((c) => ({ name: c.name, js: c.js, w: c.w || 390, h: c.h || 760, html: make({ ...c, sim: { dev: "iphone", ...c.sim } }), then: c.same && make({ ...c, theme: "released" }) }));
 // Pages repeat, so store each once.
 const pool = [...new Set(docs.flatMap((d) => [d.html, d.then].filter(Boolean)))];
-writeFileSync(join(out, "checks.html"), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>running</title><body style="font:14px/1.5 system-ui"><ol id="r"></ol><script src="kit.js"></script><script>const P=${js(pool)},C=${js(docs.map((d) => ({ ...d, html: pool.indexOf(d.html), then: d.then ? pool.indexOf(d.then) : undefined })))};(async()=>{await new Promise(r=>setTimeout(r,2500));let bad=0;const only=location.hash.slice(1);const list=C.filter(c=>!only||c.name.includes(decodeURIComponent(only)));const out=list.map(()=>{const li=document.createElement("li");document.getElementById("r").append(li);return li});const draw=async(c,html,k)=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;right:"+k*40+"px;top:0;border:1px solid #ccc;width:"+c.w+"px;height:"+c.h+"px";f.srcdoc=P[html];document.body.append(f);await new Promise(r=>f.onload=r);await new Promise(r=>setTimeout(r,250));let v;try{f.contentWindow.eval(KIT);v=await f.contentWindow.eval("(async()=>{"+c.js+"})()")}catch(e){v="ERR "+e}document.body.removeChild(f);return v};const run=async(c,li,k)=>{let v=await draw(c,c.html,k);if(c.then!==undefined){const w=await draw(c,c.then,k);if(Array.isArray(v)&&Array.isArray(w)&&v.length>20){const d=v.map((l,i)=>[l,w[i]]).filter(([a,b])=>{if(a===b)return false;if(!b)return true;const n=/-?\\d+(?:\\.\\d+)?/g,x=a.match(n)||[],y=b.match(n)||[];return a.replace(n,"")!==b.replace(n,"")||x.length!==y.length||x.some((t,i)=>Math.abs(t-y[i])>(a[0]==="~"?1.5:.25))});v=!d.length&&v.length===w.length||{lines:v.length,released:w.length,differ:d.length,first:d.slice(0,3)}}else v={v,w}}const info=v&&v.info!==undefined;if(v!==true&&!info)bad++;li.textContent=(v===true?"PASS ":info?"INFO ":"FAIL ")+c.name+(v===true?"":" -> "+JSON.stringify(info?v.info:v))};const timed=c=>/cost|focus|line you/.test(c.name);for(let i=0;i<list.length;i++)if(timed(list[i]))await run(list[i],out[i],0);let next=0;await Promise.all([0,1,2,3].map(async k=>{while(next<list.length){const i=next++;if(!timed(list[i]))await run(list[i],out[i],k)}}));document.title="done, "+bad+" failed"})()</script>`);
+writeFileSync(join(out, "checks.html"), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>running</title><body style="font:14px/1.5 system-ui"><ol id="r"></ol><script src="kit.js"></script><script>const P=${js(pool)},C=${js(docs.map((d) => ({ ...d, html: pool.indexOf(d.html), then: d.then ? pool.indexOf(d.then) : undefined })))};(async()=>{await new Promise(r=>setTimeout(r,2500));let bad=0;const only=location.hash.slice(1);const list=C.filter(c=>!only||c.name.includes(decodeURIComponent(only)));const out=list.map(()=>{const li=document.createElement("li");document.getElementById("r").append(li);return li});const draw=async(c,html,k)=>{const f=document.createElement("iframe");f.style.cssText="position:fixed;right:"+k*40+"px;top:0;border:1px solid #ccc;width:"+c.w+"px;height:"+c.h+"px";f.srcdoc=P[html];document.body.append(f);await new Promise(r=>f.onload=r);await new Promise(r=>setTimeout(r,250));let v;try{f.contentWindow.eval(KIT);v=await f.contentWindow.eval("(async()=>{"+c.js+"})()")}catch(e){v="ERR "+e}document.body.removeChild(f);return v};const run=async(c,li,k)=>{let v=await draw(c,c.html,k);if(c.then!==undefined){const w=await draw(c,c.then,k);if(Array.isArray(v)&&Array.isArray(w)&&v.length>20){const d=v.map((l,i)=>[l,w[i]]).filter(([a,b])=>{if(a===b)return false;if(!b)return true;const n=/-?\\d+(?:\\.\\d+)?/g,x=a.match(n)||[],y=b.match(n)||[];return a.replace(n,"")!==b.replace(n,"")||x.length!==y.length||x.some((t,i)=>Math.abs(t-y[i])>(a[0]==="~"?1.5:.25))});v=!d.length&&v.length===w.length||{lines:v.length,released:w.length,differ:d.length,first:d.slice(0,3)}}else v={v,w}}const info=v&&v.info!==undefined;if(v!==true&&!info)bad++;li.textContent=(v===true?"PASS ":info?"INFO ":"FAIL ")+c.name+(v===true?"":" -> "+JSON.stringify(info?v.info:v))};const timed=c=>/cost|focus|border|line you/.test(c.name);for(let i=0;i<list.length;i++)if(timed(list[i]))await run(list[i],out[i],0);let next=0;await Promise.all([0,1,2,3].map(async k=>{while(next<list.length){const i=next++;if(!timed(list[i]))await run(list[i],out[i],k)}}));document.title="done, "+bad+" failed"})()</script>`);
 console.log(sheets.length, "sheets", checks.length, "checks");

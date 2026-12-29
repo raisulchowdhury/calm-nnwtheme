@@ -294,7 +294,7 @@ test.describe("the outline, on a phone", () => {
 		await page.setViewportSize({ width: 390, height: 760 });
 		await openPerfPage(page, perfPage(outlineArticle, themeScript));
 		await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
-		expect(await pinchTo(page, 150, 400), "a spread is the page's own zoom").toBe(false);
+		expect(await pinchTo(page, 150, 400), "a spread is left alone").toBe(false);
 		await page.waitForTimeout(500);
 		await expect(page.locator(".calmFold:not([hidden])")).toHaveCount(0);
 		expect(await pinchTo(page, 400, 150)).toBe(false);

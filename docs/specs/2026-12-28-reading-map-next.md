@@ -61,10 +61,30 @@ scrolling only (`touch-action: pan-x pan-y`) when an article can be folded. The
 price: no two-finger zoom into the words of those articles. iOS offers no way to
 allow one direction only. Pictures still open in NetNewsWire's own viewer.
 
-**Fingers.** The page keeps up with them, a frame or so behind, and never takes
-less than about a fifth of a second for the whole way, because a quick pinch would
-be five pictures and look like a jump. Two hundredths of slack, about two points,
-keeps the page still when fingers tremble. Pinching past the end changes nothing.
+That wasn't enough: in his second recording one pinch still shrank the whole page.
+It came while the page was gliding, and WebKit has a rule for touches that land
+then (`isInterruptingMomentumScrollingWithEvent`), so the page most likely never
+heard of them. So the smallest and largest zoom are now both 1 as well, in the
+same articles. The page glided because two fingers on the list had scrolled it
+from behind, so the list now keeps its touches to itself.
+
+**One spring does all the moving** (Raisul, 2026-12-28: "Seems sluggish", "Would
+prefer some springy maybe"). His recording showed why: the first third of the way
+went by in one frame, then the last of it crept for up to 0.8 seconds, because it
+waited for fingers that had no room left. Now:
+
+- The page keeps up with the fingers through a tight spring, so touches that
+  arrive late are caught up with over a few frames instead of in one.
+- Past halfway it goes the rest of the way by itself, fingers down or not. Spread
+  them again without lifting and it comes back.
+- That spring keeps the speed it had, goes a few points past the end and comes
+  back once: about a third of a second (`RESPONSE` 0.34, `DAMPING` 0.66). A tap
+  uses the same one. The test copy has a livelier one (0.52) to compare.
+- A new pinch can take over at any moment, also on the way to a heading.
+
+A little slack keeps the page still when fingers tremble. Pinching past the end
+changes nothing. The list is laid out as the fingers land, so the first move
+doesn't wait for it.
 
 **Clear of NetNewsWire's buttons.** On an iPhone the article runs under the
 floating buttons to the bottom of the screen, and the page is told nothing about
@@ -74,7 +94,8 @@ A list too long for the screen scrolls, and fades out before the buttons.
 
 **One heading is always marked.** Above the first heading, that's the one you're
 about to reach. Before, only the title was marked there, and it always is light,
-so nothing showed.
+so nothing showed. Names are one step heavier than plain text (500) and yours is
+one more (600): "Maybe add some slight weight to the sans?"
 
 Tap a heading to open the article there. Spread your fingers, or tap the empty
 page, to go back to the exact line you left. Spreading never chooses a heading:
@@ -87,12 +108,18 @@ the lit one. Sliding off the list opens nothing, and neither does a flick. On a
 list that scrolls, the light waits 90 ms so a scroll doesn't flash. VoiceOver,
 the keyboard and a mouse still use plain clicks.
 
-It follows the fingers both ways. When they lift, a spring with no bounce finishes it, a little slower
-after a tap, because the eye has to follow it alone. In the last moment of the way
-back in, a new touch finishes it at once and scrolls the page. The article is measured once as the fingers land and never laid out
-again, so its scroll height and NetNewsWire's saved place are untouched. Touch
-listeners are passive. Nothing runs while you read. Reduced Motion gets a short
-fade.
+In the last moment of the way back in, a new touch finishes it at once and scrolls
+the page. The article is measured once as the fingers land and never laid out
+again, so its scroll height and NetNewsWire's saved place are untouched. The
+article's touch listeners are passive; only the open list stops a touch. Nothing
+runs while you read. Reduced Motion gets a short fade.
+
+**No border round a heading you open** ("Don't like the blue border"). The script
+moves VoiceOver to the heading, and iOS draws a focus border round that. It's kept
+only for a keyboard, on things you can press.
+
+**A heading keeps its own lettering on the way.** Bold lines used to share the
+first one's, so upright headings travelled in italics and changed as they landed.
 
 An article without headings is listed by the first words of a paragraph every
 so often. They are the writer's words, so Calm still never invents a section.
@@ -101,7 +128,8 @@ VoiceOver hears the name, how long each section takes, and where you are.
 Many newsletters set their section names as short bold paragraphs, with no heading
 tags. When an article has fewer than three real headings, those lines count: a
 paragraph that is all bold, up to 64 letters, not ending like a sentence, and not
-in a list, quote or caption. The rail goes by real headings only, as before.
+in a list, quote or caption. The rail goes by real headings only, as before. A
+line with no letters or numbers, like "***", is a divider and isn't listed.
 
 ### How it was chosen (2026-12-28, Raisul's words)
 
@@ -123,6 +151,9 @@ in a list, quote or caption. The rail goes by real headings only, as before.
 - On his iPhone again, with a recording: "Not smooth at all". So: one movement
   instead of several, and iOS's own zoom turned off. Of a new clip, with fast,
   slow, stopped and reversed pinches: "Yes, build it".
+- On his iPhone, that evening: "Better, but not there", "Don't like the blue
+  border", "Seems sluggish", "Would prefer some springy maybe", "Maybe add some
+  slight weight to the sans?". So: the spring above, and the rest of this version.
 
 Earlier phone maps, taken out (code in 8b7c3f2): dashes beside the scroll bar,
 and a bar on the way back up.
@@ -146,7 +177,6 @@ and a bar on the way back up.
 - The trackpad pinch hasn't run on a real Mac. The checks send the events WebKit
   sends (`gesturestart`, `gesturechange`), in a desktop Chromium.
 - This motion hasn't run on an iPhone, iPad or Mac, or in WebKit. Whether
-  `touch-action` really stops iOS's zoom inside NetNewsWire is the first thing to
-  see there.
+  the fixed zoom really holds inside NetNewsWire is the first thing to see there.
 - The Playwright suite is updated, with five tests for the pinch, but hasn't run.
 - `map-test/` and `scripts/map-test.mjs` go before a release.

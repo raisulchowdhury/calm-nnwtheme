@@ -1613,6 +1613,11 @@ sub {
 	outline-offset: 2px;
 }
 
+/* Placed by the script after a touch, not chosen with a keyboard. */
+.calmQuiet.calmQuiet {
+	outline: 0;
+}
+
 .calmFold {
 	position: fixed;
 	z-index: 20;
@@ -1636,6 +1641,12 @@ sub {
 .calmFold.isLong.isResting {
 	-webkit-mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent);
 	mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+
+/* Laid out while two fingers rest on the page, and not shown until they move. */
+.calmFold.isWaiting {
+	opacity: 0;
+	pointer-events: none;
 }
 
 .calmFold[hidden] {
@@ -1788,7 +1799,7 @@ sub {
 	width: fit-content;
 	max-width: 100%;
 	overflow-wrap: anywhere;
-	font: 400 var(--calm-name)/1.28 var(--reader-sans);
+	font: 500 var(--calm-name)/1.28 var(--reader-sans);
 	letter-spacing: -0.005em;
 	transform-origin: 0 0;
 }
@@ -1811,7 +1822,7 @@ sub {
 }
 
 .isHere:not(.isTitle) .calmRowName {
-	font-weight: 500;
+	font-weight: 600;
 }
 
 /* The heading in the article's own face. Only seen on the way. */
