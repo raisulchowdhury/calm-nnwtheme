@@ -1866,22 +1866,9 @@ sub {
 	left: 0;
 }
 
-.calmSlice {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-	color: var(--reader-text);
-}
-
-/* Each fades on its own, without being drawn again. */
-.calmSlice > div > *,
-.calmSlice .articleBody > * {
-	will-change: opacity;
-}
-
-.calmSlice article,
-.calmSlice .articleBody,
-.calmSlice .articleHeader {
+.calmSheet article,
+.calmSheet .articleBody,
+.calmSheet .articleHeader {
 	position: static;
 	display: block;
 	width: auto;
@@ -1895,27 +1882,48 @@ sub {
 	background: color-mix(in srgb, var(--reader-text) 8%, transparent);
 }
 
-.calmText {
+.calmSheet,
+.calmVeil {
 	position: absolute;
-	top: 0;
 	right: 0;
 	left: 0;
-	transform-origin: 0 0;
+}
+
+.calmStage .calmSheet {
+	top: 0;
+	height: 100vh;
+	will-change: transform, opacity;
+}
+
+/* The clearing in the words. Only a softly edged sheet of the page's own colour,
+   let out from behind a straight edge. */
+.calmStage .calmVeil {
+	top: 0;
+	height: 200vh;
+	overflow: hidden;
 	will-change: transform;
 }
 
-.calmStage .calmEdge {
-	position: absolute;
-	top: 0;
-	right: 0;
-	left: 0;
-	height: 42px;
-	background: linear-gradient(var(--reader-bg) 12px, transparent);
-	opacity: 0;
+.calmStage .calmVeil.isAbove {
+	top: -200vh;
 }
 
-.calmStage .calmEdge.isBelow {
-	background: linear-gradient(transparent, var(--reader-bg) 30px);
+.calmVeil i {
+	position: absolute;
+	right: 0;
+	bottom: 100%;
+	left: 0;
+	height: 200vh;
+	margin-bottom: -150px;
+	background: linear-gradient(var(--reader-bg) calc(100% - 150px), transparent);
+	will-change: transform;
+}
+
+.calmVeil.isAbove i {
+	top: 100%;
+	bottom: auto;
+	margin: -150px 0 0;
+	background: linear-gradient(transparent, var(--reader-bg) 150px);
 }
 
 /* A title and a list, in the middle of the screen, and nothing else. */
@@ -1995,6 +2003,10 @@ sub {
 	overflow-wrap: anywhere;
 	color: var(--reader-heading);
 	transform-origin: 0 0;
+}
+
+.calmFold li:not(.isAnchor) .calmRowWas {
+	visibility: hidden;
 }
 
 /* No height either, or its larger letters would stretch a long list. */

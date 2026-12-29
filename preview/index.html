@@ -1272,6 +1272,9 @@
 	// list, so they always agree. One heading level is used, plus the next one
 	// when the first has too few to be useful.
 	var sectionHeadings = null;
+	function headingLevel(heading) {
+		return heading.tagName === "P" ? 6 : Number(heading.tagName.slice(1));
+	}
 
 	// Where you were before a jump, from the rail or from the outline.
 	var placeBefore = null;
@@ -1295,9 +1298,25 @@
 			seen[key] = true;
 			return true;
 		});
-		var levelOf = function (heading) {
-			return Number(heading.tagName.slice(1));
-		};
+		// Some newsletters set their headings as short bold lines. They count
+		// where there are no real ones.
+		if (found.length < 3) {
+			var bold = Array.prototype.filter.call(body.querySelectorAll("p"), function (line) {
+				var mark = line.querySelector("strong, b");
+				var text = mark ? clean(line.textContent) : "";
+				var key = headingKey(text);
+				if (!key || text.length > 64 || /[.,;:]$/.test(text) || clean(mark.textContent).length < text.length * 0.6 || seen[key] || key === titleKey || noisy.test(text) || line.closest("li, blockquote, figure, table, aside, details") || line.querySelector("img")) {
+					return false;
+				}
+				var isAllBold = !Array.prototype.some.call(line.childNodes, function (node) {
+					return node.nodeType === 3 && node.data.trim().length > 3;
+				});
+				seen[key] = isAllBold;
+				return isAllBold;
+			});
+			found = bold.length >= 3 ? bold : found;
+		}
+		var levelOf = headingLevel;
 		var primary = found.reduce(function (level, heading) {
 			return Math.min(level, levelOf(heading));
 		}, 6);
@@ -1357,14 +1376,14 @@
 			});
 		}
 		var entries = [{ name: title && title.textContent.trim() || "Beginning", element: null, words: 0, depth: 0 }];
-		var topLevel = byHeading ? Math.min.apply(null, starts.map(function (heading) { return Number(heading.tagName.slice(1)); })) : 0;
+		var topLevel = byHeading ? Math.min.apply(null, starts.map(headingLevel)) : 0;
 		starts.forEach(function (element) {
 			var name = element.textContent.replace(/\s+/g, " ").trim();
 			entries.push({
 				name: byHeading ? name : name.slice(0, 90),
 				element: element,
 				words: 0,
-				depth: byHeading ? Number(element.tagName.slice(1)) - topLevel : 0
+				depth: byHeading ? headingLevel(element) - topLevel : 0
 			});
 		});
 		var index = 0;
@@ -1420,42 +1439,48 @@
 		});
 	}
 
-	// Fold. Pinch in and the article closes up around the line you're reading,
-	// until only its title and headings are left, in the middle of the screen.
-	// Spread your fingers, or tap a heading, and the article opens there.
+	// Fold. Pinch in and the article gives way to its title and headings, in the
+	// middle of the screen. Tap a heading to open the article there, or spread
+	// your fingers to go back to where you were.
 	//
-	//   progress 0      reading; copies of the words lie exactly over the page
-	//   from the first touch the whole page shrinks at the speed of your fingers
-	//   0.06 to 0.62    the words fade, the far ones first and your own line last
-	//   0.35 to 0.48    each heading changes to the list's face, while it's moving
-	//   0 to 1          every gap closes by the same share, so all arrive together
+	//   progress 0      reading; a copy of the page lies exactly over it
+	//   0 to 1          the page moves as one sheet, shrinking a little, until its
+	//                   title (or your heading) is where the list has it
+	//   0.05 to 0.55    the words fade
+	//   0 to 0.9        a clearing opens in them, outwards from that name, and the
+	//                   list appears in the clearing, nearest rows first
 	//   progress 1      the title and the list, and nothing else
+	//
+	// Nothing changes places with anything, so nothing can cross. The list is
+	// drawn at its own size from the start: only the name you're at changes.
 	//
 	// Fingers drive the progress directly. A spring takes over when they lift,
 	// from wherever they left it. The article is measured once and never laid
 	// out again, so NetNewsWire still saves the right place.
 	//
 	// The touch listeners are passive: they watch and can't block scrolling,
-	// zooming, selecting or the swipe between articles. Spreading fingers on the
-	// article still zooms it. Pinching in at normal size did nothing before.
+	// selecting or the swipe between articles. An iPhone answers every pinch by
+	// zooming the page itself, even past its smallest size, where it springs
+	// back. That ran on top of this and made it shake, so the page asks for
+	// scrolling only (touch-action). No script can allow one direction of a pinch.
 	function enableFold() {
 		var CLOSE_FROM = 0.97;  // finger distance, as a share of where it began
-		var CLOSE_TO = 0.46;
+		var CLOSE_TO = 0.5;
 		var OPEN_FROM = 1.04;
 		var OPEN_TO = 1.9;
 		var SPRING = 13;        // stiffness: settles in about 440 ms
 		var SPRING_TAP = 10;    // a tap has no fingers to follow, so it takes its time
-		var PER_FINGER = CLOSE_FROM - CLOSE_TO;
 		var REACH = 1.5;        // screens of real words each way: all a fade can show
-		var WORDS_END = 0.66;
-		var EDGE = 36;
+		var FASTEST = 0.085;    // how much of the way one sixtieth of a second may show
+		var SLACK = 0.02;       // fingers tremble even when they hold still: about two points
+		var SHEET_END = 0.92;   // how small the page gets, when it isn't set by the title
+		var SOFT = 150;         // the soft edge of the clearing
 
 		var layer = null;
-		var stage, pieces, inner, list;
+		var stage, pieces, inner, list, sheet, veils;
 		var items = [];
 		var blocks = [];
 		var textLines = [];
-		var texts = [];
 		var pageParts = [];
 		var listSize = 17;
 		var viewWidth = 0;
@@ -1466,8 +1491,9 @@
 		var speed = 0;
 		var frame = null;
 		var goal = 0;
-		var hold = null;        // what stays put while the rest folds
+		var anchor = null;      // the name that is in both the page and the list
 		var place = null;       // the line you were reading, in page coordinates
+		var meet = 0;           // the height it all opens from, with no name to go by
 		var pinch = null;
 		var origin = 0;
 		var opener = null;
@@ -1706,7 +1732,7 @@
 				var key = item.source.tagName + item.isHeading;
 				var look = looks[key];
 				if (!look) {
-					var from = getComputedStyle(item.source);
+					var from = getComputedStyle(item.isHeading && item.source.querySelector("strong, b") || item.source);
 					var size = parseFloat(from.fontSize);
 					look = looks[key] = {
 						size: size,
@@ -1749,7 +1775,7 @@
 			textLines = [];
 			var visit = function (parent, context) {
 				Array.prototype.forEach.call(parent.children, function (element) {
-					if (element === layer || element === toc || /^(SCRIPT|STYLE|BR)$/.test(element.tagName) || sources.indexOf(element) > -1) {
+					if (element === layer || element === toc || /^(SCRIPT|STYLE|BR)$/.test(element.tagName)) {
 						return;
 					}
 					var rect = element.getBoundingClientRect();
@@ -1762,7 +1788,7 @@
 					var isGroup = /^(DIV|SECTION|ARTICLE|MAIN)$/.test(element.tagName) && element.children.length > 0 && rect.height > 300 && !Array.prototype.some.call(element.childNodes, function (node) {
 						return node.nodeType === 3 && node.data.trim();
 					});
-					if (holdsName || element === body || isGroup) {
+					if (sources.indexOf(element) < 0 && (holdsName || element === body || isGroup)) {
 						visit(element, next);
 						return;
 					}
@@ -1893,13 +1919,6 @@
 					readWords(item.labelWords, item.label);
 				}
 			});
-			items.forEach(function (item, at) {
-				var next = items[at + 1];
-				item.restRoom = (next ? next.restY : item.restY + item.restHead + 80) - item.restY - item.restHead;
-			});
-			if (place) {
-				place.restY = items[place.at].restY + items[place.at].restHead;
-			}
 		}
 
 		function readWords(words, element) {
@@ -1917,17 +1936,19 @@
 
 		// ---- Copies of the page.
 
-		// Everything between two heights, as it looks on the page.
-		function slice(from, to, copies) {
-			var part = make("div", "calmSlice");
+		// Everything around the screen, as it looks on the page. The name that
+		// is also in the list is left out: the list draws it.
+		function cutSheet() {
+			var scroll = pageTop();
 			var wraps = {};
+			sheet = make("div", "calmSheet", pieces);
 			blocks.forEach(function (block) {
-				if (block.bottom <= from + 0.5 || block.top >= to - 0.5) {
+				if (anchor && block.element === anchor.source) {
 					return;
 				}
 				var wrap = wraps[block.context];
 				if (!wrap) {
-					wrap = block.context === "header" ? make("div", header.className, part) : block.context === "body" ? make("div", body.className, make("article", "", part)) : make("div", "", part);
+					wrap = block.context === "header" ? make("div", header.className, sheet) : block.context === "body" ? make("div", body.className, make("article", "", sheet)) : make("div", "", sheet);
 					wraps[block.context] = wrap;
 				}
 				var copy = block.element.cloneNode(true);
@@ -1942,116 +1963,15 @@
 				Array.prototype.forEach.call(copy.querySelectorAll("iframe, video, audio, object, embed"), function (element) {
 					element.parentNode.replaceChild(make("div", "calmStand"), element);
 				});
-				copies.push({ element: copy, top: block.top, bottom: block.bottom });
-				copy.style.cssText += ";position:absolute;margin:0;box-sizing:border-box;max-width:none;top:" + (block.top - from).toFixed(2) + "px;left:" + block.left.toFixed(2) + "px;width:" + block.width.toFixed(2) + "px;height:" + (block.bottom - block.top).toFixed(2) + "px";
-				wrap.appendChild(copy);
+				copy.style.cssText += ";position:absolute;margin:0;box-sizing:border-box;max-width:none;top:" + (block.top - scroll).toFixed(2) + "px;left:" + block.left.toFixed(2) + "px;width:" + block.width.toFixed(2) + "px;height:" + (block.bottom - block.top).toFixed(2) + "px";
+				// The title gets its lettering from the box around it.
+				(block.element === title ? make("div", "articleTitle", wrap) : wrap).appendChild(copy);
 			});
-			return part;
-		}
-
-		function setShown(piece, isShown) {
-			if (piece.isShown !== isShown) {
-				piece.isShown = isShown;
-				piece.element.style.visibility = isShown ? "" : "hidden";
-			}
-		}
-
-		// The words around the screen, one piece for each section. A piece keeps to
-		// the space between its headings, so nothing runs over anything.
-		function cutTexts() {
-			var scroll = pageTop();
-			var near = scroll - REACH * viewHeight;
-			var far = scroll + (REACH + 1) * viewHeight;
-			texts = [];
-			var add = function (item, from, to, isAbove) {
-				from = Math.max(from, near);
-				to = Math.min(to, far);
-				if (to - from < 1) {
-					return;
-				}
-				var text = { item: item, from: from, to: to, isAbove: isAbove, copies: [] };
-				text.element = make("div", "calmText", pieces);
-				text.element.style.transformOrigin = bodyLeft.toFixed(2) + "px 0";
-				text.element.style.height = (to - from).toFixed(2) + "px";
-				text.element.appendChild(slice(from, to, text.copies));
-				// Where a heading closes over the words, they go softly, not in half.
-				text.above = make("div", "calmEdge", pieces);
-				text.below = make("div", "calmEdge isBelow", pieces);
-				texts.push(text);
-			};
-			add(null, 0, items[0].top, true);
-			items.forEach(function (item) {
-				add(item, item.top + item.head, item.end, item.at < hold.item.at);
+			// The clearing: one half below the name and one above, each let out
+			// from behind its own edge.
+			veils = [make("div", "calmVeil", pieces), make("div", "calmVeil isAbove", pieces)].map(function (element) {
+				return { element: element, inner: make("i", "", element) };
 			});
-		}
-
-		function drawEdge(edge, y, hidden, words) {
-			edge.style.opacity = (clamp(hidden / EDGE) * Math.min(1, words * 4)).toFixed(3);
-			if (hidden > 0) {
-				edge.style.transform = "translate3d(0," + y.toFixed(2) + "px,0)";
-			}
-		}
-
-		// How far something has shrunk, from 0 to 1, on its way to a smaller size.
-		// It starts at the speed of the fingers and eases into the size it keeps.
-		function shrunk(fit) {
-			if (fit > 0.96) {
-				return smooth(progress);
-			}
-			var end = Math.min(1, 1.5 * (1 - fit) / PER_FINGER);
-			return 1 - Math.pow(1 - Math.min(1, progress / end), 1.5);
-		}
-
-		function drawText(text, held, size) {
-			var item = text.item;
-			var next = items[item ? item.at + 1 : 0];
-			var least = item ? item.y + item.h : -viewHeight;
-			var most = next ? next.y : viewHeight * 3;
-			// Words follow the line you hold, or else the nearer of their headings.
-			var end = item ? item.end : items[0].top;
-			var top = item === hold.item && hold.isLine ? held - (hold.top - text.from) * size
-				: text.isAbove ? most - (end - text.from) * size
-				: least + (text.from - item.top - item.head) * size;
-			var bottom = top + (text.to - text.from) * size;
-			var isShown = Math.min(bottom, most) > -4 && Math.max(top, least) < viewHeight + 4;
-			setShown(text, isShown);
-			if (isShown) {
-				text.element.style.transform = "translate3d(0," + top.toFixed(2) + "px,0) scale(" + size.toFixed(4) + ")";
-				text.element.style.clipPath = "inset(" + (Math.max(0, least - top) / size).toFixed(1) + "px 0 " + (Math.max(0, bottom - most) / size).toFixed(1) + "px)";
-				text.copies.forEach(drawCopy);
-				drawEdge(text.above, least - 6, least - top, wordsAt(1));
-				drawEdge(text.below, most - EDGE, bottom - most, wordsAt(1));
-			}
-		}
-
-		// Your own line is the last to go, and the first to come back.
-		function wordsAt(near) {
-			return 1 - smooth((progress - 0.06 - 0.2 * near) / 0.36);
-		}
-
-		function drawCopy(copy) {
-			var far = Math.max(0, copy.top - hold.top, hold.top - copy.bottom) / (viewHeight * 0.55);
-			var opacity = wordsAt(1 - clamp(far)).toFixed(2);
-			if (opacity !== copy.opacity) {
-				copy.opacity = copy.element.style.opacity = opacity;
-			}
-		}
-
-		// Every gap closes by the same share at the same time, however long its
-		// section, so far headings and near ones arrive together. At first a gap
-		// only shrinks as the page does.
-		function roomsOf(item) {
-			var open = Math.max(1, item.end - item.top - item.head);
-			var rest = Math.max(1, item.restRoom);
-			var ratio = Math.log(open / rest);
-			var first = ratio > PER_FINGER ? PER_FINGER / ratio : 1;
-			var late = Math.pow(progress, 1.6);
-			var room = open * Math.exp(-ratio * (first * progress + (1 - first) * late));
-			if (hold.isLine && item === hold.item) {
-				var above = room * clamp((hold.top - item.top - item.head) / open) * (1 - late);
-				return [above, room - above];
-			}
-			return [room];
 		}
 
 		// ---- One frame.
@@ -2064,67 +1984,71 @@
 				list.style.opacity = progress;
 				return;
 			}
-			var held = mix(hold.top - pageTop(), hold.restY, smooth((progress - 0.12) / 0.88));
+			// Moves with your fingers from the first touch, and lands gently.
+			var moved = 1 - Math.pow(1 - progress, 1.6);
+			var scroll = pageTop();
+			var from = anchor ? anchor.top - scroll : meet;
+			var to = anchor ? anchor.restY : meet;
+			var y = mix(from, to, moved);
+			var size = mix(1, anchor && !anchor.was ? anchor.small : SHEET_END, moved);
+			var opened = mix(-SOFT, viewHeight * 0.95, Math.pow(progress, 1.15));
+			var words = 1 - smooth((progress - 0.05) / 0.5);
 			pageParts.forEach(function (part) {
 				part.style.opacity = part === toc ? 1 - clamp(progress * 4) : 0;
 			});
-			placeNames(held);
-			items.forEach(function (item) {
-				drawName(item);
-			});
 			// The last of the way in, the page is yours again.
 			layer.classList.toggle("isLeaving", goal === 0 && frame !== null && pinch === null && progress < 0.12);
-			var hasWords = wordsAt(1) > 0;
-			pieces.style.visibility = hasWords ? "" : "hidden";
-			if (hasWords) {
-				var size = mix(1, WORDS_END, shrunk(WORDS_END));
-				texts.forEach(function (text) {
-					drawText(text, held, size);
-				});
+			pieces.style.visibility = words > 0 ? "" : "hidden";
+			if (words > 0) {
+				sheet.style.opacity = words.toFixed(3);
+				sheet.style.transformOrigin = bodyLeft.toFixed(2) + "px " + from.toFixed(2) + "px";
+				sheet.style.transform = "translate3d(0," + (y - from).toFixed(2) + "px,0) scale(" + size.toFixed(4) + ")";
+				var foot = y + (anchor ? nameHeight(moved) : 0);
+				veils[0].element.style.transform = "translate3d(0," + foot.toFixed(2) + "px,0)";
+				veils[0].inner.style.transform = "translate3d(0," + opened.toFixed(2) + "px,0)";
+				veils[1].element.style.transform = "translate3d(0," + y.toFixed(2) + "px,0)";
+				veils[1].inner.style.transform = "translate3d(0," + (-opened).toFixed(2) + "px,0)";
 			}
-		}
-
-		// Stacks names and sections outwards from the held place, so nothing can
-		// cross or overlap.
-		function placeNames(held) {
+			list.style.transform = "translate3d(0," + (y - to).toFixed(2) + "px,0)";
 			items.forEach(function (item) {
-				item.done = shrunk(item.was ? item.fit : item.small);
-				item.h = mix(item.head, item.restHead, item.done);
-				item.rooms = roomsOf(item);
-				item.r = item.rooms.reduce(function (sum, room) { return sum + room; }, 0);
+				if (item === anchor) {
+					drawName(item, moved);
+				} else {
+					drawRow(item, opened, to);
+				}
 			});
-			var at = hold.item.at;
-			items[at].y = hold.isLine ? held - items[at].rooms[0] - items[at].h : held;
-			for (var up = at - 1; up >= 0; up--) {
-				items[up].y = items[up + 1].y - items[up].r - items[up].h;
-			}
-			for (var down = at + 1; down < items.length; down++) {
-				items[down].y = items[down - 1].y + items[down - 1].h + items[down - 1].r;
+		}
+
+		function nameHeight(moved) {
+			return mix(anchor.head, anchor.restHead, moved);
+		}
+
+		// A row is there once the clearing has reached it, all of it when it's tall.
+		function drawRow(item, opened, from) {
+			var below = item.restY + item.restHead - from - (anchor ? anchor.restHead : 0);
+			var far = Math.max(below, from - item.restY) - listSize * 1.3;
+			var shown = smooth((opened - Math.max(0, far)) / 110).toFixed(2);
+			if (item.shown !== shown) {
+				item.shown = shown;
+				item.row.style.opacity = shown;
 			}
 		}
 
-		function drawName(item) {
-			var travel = item.done;
-			var isShown = item.y + item.h > -30 && item.y < viewHeight + 30 || hold.isLine && item === hold.item;
-			setShown(item.view = item.view || { element: item.li }, isShown);
-			if (!isShown) {
-				return;
-			}
-			item.li.style.transform = "translate3d(0," + (item.y - item.restY).toFixed(2) + "px,0)";
-			var shift = "translate3d(" + ((item.left - item.restLeft) * (1 - travel)).toFixed(2) + "px,0,0) scale(";
+		// The name in both places: the one thing that goes from one to the other.
+		function drawName(item, moved) {
+			var shift = "translate3d(" + ((item.left - item.restLeft) * (1 - moved)).toFixed(2) + "px,0,0) scale(";
 			if (!item.was) {
-				item.label.style.transform = shift + mix(1 / item.small, 1, travel).toFixed(4) + ")";
+				item.label.style.transform = shift + mix(1 / item.small, 1, moved).toFixed(4) + ")";
 				item.label.style.opacity = item.isNew ? clamp((progress - 0.6) / 0.4) : 1;
 				return;
 			}
-			var size = mix(1, item.fit, travel);
-			var isDark = item.li.classList.contains(layer.classList.contains("isChoosing") ? "isChosen" : "isHere");
+			var size = mix(1, item.fit, moved);
 			item.was.style.transform = shift + size.toFixed(4) + ")";
-			item.was.style.opacity = ((1 - smooth((progress - 0.38) / 0.1)) * (isDark ? 1 : mix(1, 0.62, smooth(progress / 0.5)))).toFixed(3);
+			item.was.style.opacity = (1 - smooth((progress - 0.38) / 0.1)).toFixed(3);
 			item.label.style.transform = shift + (size / item.fit).toFixed(4) + ")";
 			item.label.style.opacity = smooth((progress - 0.35) / 0.1).toFixed(3);
-			placeWords(item.wasWords, item, size, travel);
-			placeWords(item.labelWords, item, size / item.fit, travel);
+			placeWords(item.wasWords, item, size, moved);
+			placeWords(item.labelWords, item, size / item.fit, moved);
 		}
 
 		// Both faces share one place and width for every word, so a name changes
@@ -2157,14 +2081,30 @@
 			markPlace();
 			layRows();
 			readRest();
-			holdOn(place ? null : nameNear(want));
+			pin(items[place ? place.at : nameNear(want).at]);
 			cutPieces();
 		}
 
-		// Your line, or a name.
-		function holdOn(item) {
-			hold = item ? { isLine: false, item: item, top: item.top, restY: item.restY }
-				: { isLine: true, item: items[place.at], top: place.top, restY: place.restY };
+		// The title if you can see it, or else your own heading if you can see
+		// that. With neither on the screen nothing has to go anywhere: the list
+		// opens where it is, in the words.
+		function pin(item) {
+			var scroll = pageTop();
+			var isSeen = function (one) {
+				var top = one.top - scroll;
+				// In very large type the list's title is the bigger one, and wraps
+				// differently, so it can't start from the one on the page.
+				return !one.isNew && one.isHeading && one.small <= 1 && top > -4 && top + one.head < viewHeight - 90;
+			};
+			anchor = isSeen(items[0]) && !layer.classList.contains("isChoosing") ? items[0] : isSeen(item) ? item : null;
+			var here = list.querySelector(".isHere");
+			var mine = items.filter(function (one) { return one.li === here; })[0] || item;
+			meet = mine.restY + mine.restHead / 2;
+			items.forEach(function (one) {
+				one.li.classList.toggle("isAnchor", one === anchor);
+				one.shown = null;
+				one.row.style.opacity = "";
+			});
 		}
 
 		// The section the rail marks, so the two never disagree.
@@ -2188,16 +2128,17 @@
 				return element !== layer && element.tagName !== "SCRIPT" && !element.hidden;
 			});
 			if (!prefersStill()) {
-				cutTexts();
+				cutSheet();
 			}
 		}
 
 		function clearRows() {
+			list.style.transform = "";
 			items.forEach(function (item) {
+				item.row.style.opacity = "";
+				item.shown = null;
 				item.label.style.transform = "";
 				item.label.style.opacity = "";
-				item.li.style.transform = "";
-				item.li.style.visibility = "";
 				item.li.classList.remove("isChosen");
 				if (item.was) {
 					item.was.style.transform = "";
@@ -2206,7 +2147,6 @@
 						word.element.style.transform = "";
 					});
 				}
-				item.view = null;
 			});
 		}
 
@@ -2338,7 +2278,7 @@
 				jumpTo(top);
 			}
 			measure();
-			holdOn(isName ? items[at] : place && Math.abs(top - origin) < 1 ? null : nameNear(viewHeight * 0.36));
+			pin(isName ? items[at] : place ? items[place.at] : nameNear(viewHeight * 0.36));
 			cutPieces();
 		}
 
@@ -2357,7 +2297,7 @@
 				prepare(midY);
 				layer.hidden = true;
 			}
-			pinch = { unfolding: unfolding, isNew: isNew, base: progress, moved: false, last: progress, at: 0, speed: 0, target: null };
+			pinch = { unfolding: unfolding, isNew: isNew, base: progress, moved: false, last: progress, want: progress, drawn: null, at: 0, speed: 0 };
 		}
 
 		function track(ratio, midY, now) {
@@ -2372,39 +2312,44 @@
 				pinch.moved = true;
 				stop();
 				if (pinch.unfolding) {
-					chooseUnder(midY);
+					// Spreading is the pinch undone: back to the line you left. A tap
+					// is what chooses, because the rows are too close for two fingers.
+					unfoldTo(origin, null);
 				}
 				layer.hidden = false;
 			}
 			// Touches can arrive in a bunch; that isn't speed.
 			var elapsed = Math.max(8, now - pinch.at);
-			progress = clamp(pinch.base + share);
-			pinch.speed = pinch.at ? pinch.speed * 0.6 + (progress - pinch.last) / elapsed * 1000 * 0.4 : 0;
-			pinch.last = progress;
+			var aim = clamp(pinch.base + share);
+			// The page moves once the fingers have taken up the slack, so a held
+			// pinch is still. Both ends are always reached.
+			pinch.want = aim === 0 || aim === 1 ? aim : Math.max(aim - SLACK, Math.min(aim + SLACK, pinch.want));
+			pinch.speed = pinch.at ? pinch.speed * 0.6 + (pinch.want - pinch.last) / elapsed * 1000 * 0.4 : 0;
+			pinch.last = pinch.want;
 			pinch.at = now;
 			if (frame === null) {
-				frame = window.requestAnimationFrame(function () {
-					frame = null;
-					render();
-				});
+				pinch.drawn = null;
+				frame = window.requestAnimationFrame(follow);
 			}
 		}
 
-		// Spread over a section to open there; over your own, to go back to the
-		// exact line you left.
-		function chooseUnder(midY) {
-			if (layer.classList.contains("isResting")) {
-				readRest();
+		// The page keeps up with the fingers, a frame or so behind, and never
+		// takes less than a fifth of a second for the whole way: a quick pinch
+		// would show five pictures of it and look like a jump.
+		function follow(now) {
+			frame = null;
+			if (!pinch) {
+				return;
 			}
-			var far = function (item) {
-				return Math.abs(item.restY + item.restHead / 2 - midY);
-			};
-			var nearest = items.reduce(function (best, item) {
-				return far(item) < far(best) ? item : best;
-			}, items[0]);
-			var isYours = nearest.row.hasAttribute("aria-current");
-			pinch.target = isYours ? null : targetFor(nearest.at);
-			unfoldTo(isYours ? origin : pinch.target, isYours ? null : nearest.at);
+			var frames = pinch.drawn === null ? 1 : Math.min(3, (now - pinch.drawn) / (1000 / 60));
+			var gap = pinch.want - progress;
+			var most = FASTEST * frames;
+			pinch.drawn = now;
+			progress += Math.abs(gap) < 0.002 ? gap : Math.max(-most, Math.min(most, gap * (1 - Math.pow(0.45, frames))));
+			render();
+			if (progress !== pinch.want) {
+				frame = window.requestAnimationFrame(follow);
+			}
 		}
 
 		function release() {
@@ -2422,10 +2367,7 @@
 			}
 			speed = Math.max(-6, Math.min(6, ended.speed));
 			// A quick pinch counts even when it was short.
-			var toOutline = progress + speed * 0.12 > (ended.unfolding ? 0.62 : 0.3);
-			if (!toOutline && ended.target !== null) {
-				placeBefore = origin;
-			}
+			var toOutline = ended.want + speed * 0.12 > (ended.unfolding ? 0.62 : 0.3);
 			settle(toOutline ? 1 : 0, toOutline && function () {
 				if (ended.unfolding && Math.abs(pageTop() - origin) > 1) {
 					jumpTo(origin);
@@ -2436,6 +2378,12 @@
 
 		function spanOf(touches) {
 			return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+		}
+
+		// How far the fingers have gone, as a share of where they began. Fingers
+		// that begin close together count as further apart, or they'd race.
+		function ratioOf(now) {
+			return 1 + (now - span) / Math.max(span, 220);
 		}
 
 		function middleOf(touches) {
@@ -2461,7 +2409,7 @@
 		}, { passive: true });
 		document.addEventListener("touchmove", function (event) {
 			if (pinch && event.touches.length === 2) {
-				track(spanOf(event.touches) / Math.max(1, span), middleOf(event.touches), event.timeStamp);
+				track(ratioOf(spanOf(event.touches)), middleOf(event.touches), event.timeStamp);
 			}
 		}, { passive: true });
 		document.addEventListener("touchend", release, { passive: true });
@@ -2488,6 +2436,7 @@
 	function enableMap() {
 		var fold = enableFold();
 		if (mayHaveOutline()) {
+			document.documentElement.style.touchAction = "pan-x pan-y";
 			makeReadingTimeOpen(fold);
 		}
 	}

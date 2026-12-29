@@ -19,8 +19,11 @@ tested the combined copy and says so.
   an article. Both fixed; `map-test` has sheets with the buttons drawn in
   (`phone-dark`, `phone`, `phone-one`).
 - **Dec 29, later:** centered, tighter rows, new motion, and a press that follows
-  the finger, so close rows are hard to mis-tap. He said "Yes, build it" to a
-  still and a clip. Waiting for him to try it on his iPhone.
+  the finger, so close rows are hard to mis-tap. He tried it: "Not smooth at all".
+- **Dec 29, last:** the motion is rebuilt as one movement, iOS's own page zoom is
+  turned off in articles that fold, and bold lines count as headings when there
+  are no others. He said "Yes, build it" to a clip. Waiting for him to try it on
+  his iPhone. `film-live.html#audit` measures every frame of the clip's pinches.
 - **Not run:** the Playwright suite (updated, with four tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it:** match the rail's names to the list's face if he

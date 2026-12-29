@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { essay, news, long, plain, links, levels, depth, three, wordy } from "../map-test/articles.mjs";
+import { essay, news, long, plain, links, levels, depth, three, wordy, year, short } from "../map-test/articles.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = join(root, "map-test");
@@ -58,7 +58,7 @@ const slider = readFileSync(join(out, "slider.html"), "utf8");
 // NetNewsWire's own script clears styles from the body, so they go in the head.
 const [sliderCSS, sliderJS] = slider.split("</style>");
 const trial = (article) => page(themes.try, article).replace("</head>", `${sliderCSS}</style></head>`).replace("</body>", `${sliderJS}</body>`).replace("shouldDisableRail() ? 24 :", "shouldDisableRail() ? 88 :"); // Below the slider.
-writeFileSync(join(out, "try.html"), trial(essay));
+writeFileSync(join(out, "try.html"), trial(year));
 writeFileSync(join(out, "try-no-headings.html"), trial(plain));
 writeFileSync(join(out, "try-long.html"), trial(long));
 
@@ -66,7 +66,7 @@ const { sheets, checks } = await import("../map-test/checks.mjs");
 const base = process.env.BASE;
 const js = (value) => JSON.stringify(value).replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
 const at = (which) => ({ base, old: process.env.OLD, live, ...themes })[which];
-const articles = { essay, news, long, plain, links, levels, depth, three, wordy };
+const articles = { essay, news, long, plain, links, levels, depth, three, wordy, year, short };
 const make = (p) => page(at(p.theme || "live"), articles[p.article || "essay"], { ios: p.sim.dev !== "mac", sim: p.sim });
 // NetNewsWire's floating buttons, measured from a screenshot of an iPhone 402 wide.
 const buttons = (dark) => {
@@ -82,7 +82,7 @@ for (const s of sheets) {
 	writeFileSync(join(out, `${s.id}.html`), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${s.id}</title><style>html{background:#77756f}body{margin:0;zoom:${z}}main{${s.perRow ? `display:grid;grid-template-columns:repeat(${s.perRow},max-content)` : "display:flex"};gap:${20 / z}px;padding:${14 / z}px ${16 / z}px;width:max-content}figure{margin:0}figcaption{font:600 ${15 / z}px/1.2 system-ui,sans-serif;color:#fff;margin:0 0 ${8 / z}px;height:${20 / z}px}.box{position:relative;overflow:hidden;border-radius:${10 / z}px}iframe{display:block;border:0}</style><main aria-hidden="true">${panes.map((p) => `<figure style="color-scheme:${p.sim.dark ? "dark" : "light"}"><figcaption>${esc(p.label)}</figcaption><div class="box" style="width:${p.w}px;height:${p.bars ? 874 : p.h}px;background:${p.bars ? (p.sim.dark ? (p.top ? "#000" : "#100f0f") : "#fff") : p.sim.dark ? "#000" : "#fff"}"><iframe aria-hidden="true" data-js="${esc(p.js || "")}" style="width:${p.w}px;height:${p.h}px${p.bars ? ";margin-top:106px" : ""}" data-page="${pages.indexOf(make(p))}"></iframe>${p.bars ? buttons(p.sim.dark) : ""}</div></figure>`).join("")}</main><script src="kit.js"></script><script>const P=${js(pages)};addEventListener("load",()=>setTimeout(async()=>{let e=[];for(const f of document.querySelectorAll("iframe"))f.srcdoc=P[f.dataset.page];await new Promise(r=>setTimeout(r,900));for(const f of document.querySelectorAll("iframe")){try{f.contentWindow.eval(KIT);await f.contentWindow.eval("(async()=>{"+f.dataset.js+"})()")}catch(x){e.push(String(x))}}document.title="ready "+e.join("|")},2500))</script>`);
 }
 // The recordings, three frames at a time. Resizing the window by a pixel moves on.
-for (const theme of ["live"]) for (const dark of [false, true]) writeFileSync(join(out, `film-${theme}${dark ? "-dark" : ""}.html`), readFileSync(join(out, "film.tmpl"), "utf8").replace("PAGE", () => js(make({ theme, sim: { dev: "iphone", dark } }))).replaceAll("GROUND", dark ? "#100f0f" : "#fff").replace("BUTTONS", () => buttons(dark)));
+for (const theme of ["live"]) for (const dark of [false, true]) writeFileSync(join(out, `film-${theme}${dark ? "-dark" : ""}.html`), readFileSync(join(out, "film.tmpl"), "utf8").replace("PAGE", () => js(make({ theme, article: "year", sim: { dev: "iphone", dark } }))).replaceAll("GROUND", dark ? "#100f0f" : "#fff").replace("BUTTONS", () => buttons(dark)));
 const docs = checks.map((c) => ({ name: c.name, js: c.js, w: c.w || 390, h: c.h || 760, html: make({ ...c, sim: { dev: "iphone", ...c.sim } }).replace("</head>", c.old ? "<style>body{--reader-measure:41.5625rem !important;--reader-half-measure:20.78125rem !important}</style></head>" : "</head>") }));
 // Pages repeat, so store each once.
 const pool = [...new Set(docs.map((d) => d.html))];
