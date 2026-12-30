@@ -2,6 +2,13 @@
 
 ## 1.5.2 - 2026-12-28
 
+- Pinch in on an article of about four minutes or more and its text fades to a
+  list of its headings. Tap one to go there, or pinch out, or tap the empty
+  page, to go back to where you were. On iPhone, a tap on the reading time opens
+  the same list. On the Mac it's a pinch on the trackpad.
+- On iPhone and iPad, a pinch no longer zooms the words of an article. The text
+  still follows the system text size, and pictures still open on a tap.
+- When the line under the title wraps, the new line no longer starts with a dot.
 - On iPad, article text is larger: 20px at the default system text size,
   up from 17.5px, which was the Mac's size and read small on an iPad. It
   stays that size in portrait, landscape, Split View and a narrow

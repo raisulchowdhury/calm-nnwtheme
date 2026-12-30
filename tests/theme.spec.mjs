@@ -39,7 +39,7 @@ async function loadFixture(page, options = {}) {
 			</nav>
 			<header class="articleHeader" id="readerTop">
 				<div class="articleTitle"><h1><a href="#">${options.title ?? articleTitle}</a></h1></div>
-				<div class="articleMeta"><span class="feedName">Field Notes</span></div>
+				<div class="articleMeta">${options.meta ?? '<span class="feedName">Field Notes</span>'}</div>
 				<div class="externalLink" hidden></div>
 			</header>
 			<article><div id="bodyContainer" class="articleBody mediumText">${fixtureBody(options)}</div></article>
@@ -230,6 +230,106 @@ test("@webkit builds the map when late media turns a short article long", async 
 
 	await expect(page.locator(".readerToc")).toBeVisible();
 	await expect(page.locator(".readerToc button")).toHaveCount(5);
+});
+
+// Fold: the outline behind a pinch, or a tap on the reading time.
+const outlineArticle = ["Context", "Method", "Evidence", "Tradeoffs", "Practice", "Thanks"]
+	.map((name) => `<h2>${name}</h2>${`<p>${paragraph}</p>`.repeat(10)}`)
+	.join("");
+
+// Two fingers moving from one distance apart to another. True if the page
+// blocked any of it.
+const pinchTo = (page, from, to) =>
+	page.evaluate(
+		async ([start, end]) => {
+			const send = (type, gap) => {
+				const touches = gap ? [{ clientX: 195, clientY: 380 - gap / 2 }, { clientX: 195, clientY: 380 + gap / 2 }] : [];
+				const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches });
+				document.body.dispatchEvent(event);
+				return event.defaultPrevented;
+			};
+			let blocked = send("touchstart", start);
+			for (let step = 1; step <= 10; step++) {
+				await new Promise((resolve) => requestAnimationFrame(resolve));
+				blocked = send("touchmove", start + ((end - start) * step) / 10) || blocked;
+			}
+			return send("touchend", 0) || blocked;
+		},
+		[from, to],
+	);
+
+test.describe("the outline, on a phone", () => {
+	test.use({ hasTouch: true });
+
+	test("@webkit opens the outline from the reading time, and a row goes to its section", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 760 });
+		await openPerfPage(page, perfPage(outlineArticle, themeScript));
+		await expect(page.locator(".calmFold"), "nothing is added until it's asked for").toHaveCount(0);
+		await page.locator(".calmOpener").click();
+		const outline = page.getByRole("dialog", { name: "Article outline" });
+		await expect(outline).toBeVisible();
+		await expect(outline.locator(".calmRowName")).toHaveText([articleTitle, "Context", "Method", "Evidence", "Tradeoffs", "Practice", "Thanks"]);
+		await expect(outline.locator("[aria-current]")).toHaveCount(1);
+		await expect.poll(() => page.locator("article").evaluate((node) => node.inert)).toBe(true);
+
+		await outline.getByRole("button", { name: "Tradeoffs" }).click();
+		await expect(page.locator(".calmFold")).toBeHidden();
+		expect(await page.locator("article").evaluate((node) => node.inert)).toBe(false);
+		const top = await page.locator("h2", { hasText: "Tradeoffs" }).evaluate((node) => node.getBoundingClientRect().top);
+		expect(Math.abs(top - 24)).toBeLessThan(3);
+	});
+
+	test("@webkit closes the outline with Escape and leaves the page where it was", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 760 });
+		await openPerfPage(page, perfPage(outlineArticle, themeScript));
+		await page.locator(".calmOpener").click();
+		await expect.poll(() => page.locator("article").evaluate((node) => node.inert)).toBe(true);
+		await page.keyboard.press("Escape");
+		await expect(page.locator(".calmFold")).toBeHidden();
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+		await expect(page.locator(".calmOpener")).toBeFocused();
+	});
+
+	test("@webkit folds on a pinch in, ignores a spread, and never blocks a touch", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 760 });
+		await openPerfPage(page, perfPage(outlineArticle, themeScript));
+		await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
+		expect(await pinchTo(page, 150, 400), "a spread is left alone").toBe(false);
+		await page.waitForTimeout(500);
+		await expect(page.locator(".calmFold:not([hidden])")).toHaveCount(0);
+		expect(await pinchTo(page, 400, 150)).toBe(false);
+		await expect(page.locator(".calmFold")).toBeVisible();
+		await expect(page.locator(".calmFold .isHere")).toHaveCount(1);
+		expect(await page.evaluate(() => window.scrollY)).toBe(900);
+	});
+
+	test("@webkit gives a short article no outline", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 760 });
+		await openPerfPage(page, perfPage(`<h2>One</h2><p>${paragraph}</p><h2>Two</h2><p>${paragraph}</p><h2>Three</h2><p>${paragraph}</p>`, themeScript));
+		await expect(page.locator(".calmOpener")).toHaveCount(0);
+		await pinchTo(page, 400, 150);
+		await page.waitForTimeout(300);
+		await expect(page.locator(".calmFold:not([hidden])")).toHaveCount(0);
+	});
+});
+
+test("@webkit adds nothing to the Mac's page, and a trackpad pinch opens the outline", async ({ page }) => {
+	await page.setViewportSize({ width: 1240, height: 760 });
+	await page.addInitScript(() => { if (!("ongesturestart" in window)) window.ongesturestart = null; });
+	await openPerfPage(page, perfPage(outlineArticle, themeScript));
+	await expect(page.locator(".calmOpener")).toHaveCount(0);
+	await page.evaluate(async () => {
+		const send = (type, scale) => document.body.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { scale, clientY: 380 }));
+		send("gesturestart", 1);
+		for (let step = 1; step <= 12; step++) {
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+			send("gesturechange", 1 - step * 0.05);
+		}
+		send("gestureend", 0.4);
+	});
+	await expect(page.getByRole("dialog", { name: "Article outline" })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.locator(".calmFold")).toBeHidden();
 });
 
 test("@visual matches the canonical compact reading surface", async ({ page }) => {
@@ -2146,4 +2246,83 @@ test.describe("on a touch screen", () => {
 		});
 		expect(result).toEqual({ beforeEnd: true, before: true, m1: true, m2: true, fs: true, substack: true, above: true });
 	});
+});
+
+// The byline's dots sit between items. An item that starts a new line starts flush
+// with the row, and its dot falls past the edge that the row is clipped to.
+const bylines = {
+	short: ["Ana Whitlock", "Dec 28, 2026", "Field Notes"],
+	"long feed name": ["Ana Whitlock", "Dec 28, 2026", "The Quarterly Review of Small Libraries and Reading Rooms"],
+	"long author": ["Ana Whitlock, Tomas Reyes-Lindqvist, and Four Other Volunteers", "Dec 28, 2026", "Field Notes"],
+	"one long word": ["Ana", "Dec 28, 2026", "smalllibrariesandreadingroomsquarterly.example.com"],
+	"no author": ["", "Dec 28, 2026", "The Quarterly Review of Small Libraries"],
+};
+
+test("@webkit never starts a wrapped byline line with a dot", async ({ page }) => {
+	let wrapped = 0;
+	let inline = 0;
+	for (const dir of ["ltr", "rtl"]) {
+		for (const width of [320, 375, 402, 430, 1280]) {
+			await page.setViewportSize({ width, height: 800 });
+			for (const [name, [author, date, feed]] of Object.entries(bylines)) {
+				const meta = `<span class="byline">${author}</span>\n<span class="metaDate"><a href="#">${date}</a></span>\n<span class="feedName"><a href="#">${feed}</a></span>\n<span class="readingTime">4 min</span>`;
+				await loadFixture(page, { paragraphCount: 2, meta });
+				for (const scale of ["100%", "150%"]) {
+					const seen = await page.evaluate(({ dir, scale }) => {
+						document.documentElement.dir = dir;
+						document.documentElement.style.fontSize = scale;
+						const row = document.querySelector(".articleMeta");
+						const edge = row.getBoundingClientRect();
+						const rtl = dir === "rtl";
+						const items = Array.from(row.children).filter((item) => item.getClientRects().length && item.textContent.trim());
+						const text = items.map((item) => {
+							const range = document.createRange();
+							range.selectNodeContents(item);
+							const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+							const lineTop = Math.min(...rects.map((rect) => rect.top));
+							const line = rects.filter((rect) => rect.top < lineTop + 4);
+							const start = rtl ? edge.right - Math.max(...line.map((rect) => rect.right)) : Math.min(...line.map((rect) => rect.left)) - edge.left;
+							return { start, top: lineTop, bottom: Math.max(...rects.map((rect) => rect.bottom)), box: item.getBoundingClientRect() };
+						});
+						const gap = parseFloat(getComputedStyle(row).columnGap);
+						const dateRange = document.createRange();
+						dateRange.selectNodeContents(row.querySelector(".metaDate a"));
+						return {
+							dateLines: new Set(Array.from(dateRange.getClientRects(), (rect) => Math.round(rect.top))).size,
+							tap: innerWidth > 820 ? 44 : parseFloat(getComputedStyle(row.querySelector(".metaDate a"), "::after").height),
+							clip: getComputedStyle(row).clipPath,
+							gap,
+							items: text.map((item, index) => {
+								const before = text[index - 1];
+								const startsLine = !before || item.top > before.top + 8;
+								const end = before && (rtl ? edge.right - before.box.left : before.box.right - edge.left);
+								return { startsLine: Boolean(before) && startsLine, first: !before, start: item.start, space: before && item.start - end, level: before && item.top - before.top, clear: before && item.top - before.bottom };
+							}),
+							overflow: document.documentElement.scrollWidth - innerWidth,
+						};
+					}, { dir, scale });
+					const where = `${name} @${width} ${dir} ${scale}`;
+					expect.soft(seen.clip, where).toMatch(/^inset\(-\d+px -4px\)$/);
+					expect.soft(seen.gap, `${where}: the dot's middle is outside the clip`).toBeGreaterThan(12);
+					expect.soft(seen.dateLines, `${where}: the date stays on one line`).toBe(1);
+					expect.soft(seen.tap, `${where}: tap target`).toBeGreaterThanOrEqual(43.9);
+					expect.soft(seen.overflow, `${where}: fits`).toBeLessThanOrEqual(0);
+					for (const item of seen.items) {
+						if (item.first) continue;
+						if (item.startsLine) {
+							wrapped += 1;
+							expect.soft(item.clear, `${where}: lines don't touch`).toBeGreaterThan(2);
+							expect.soft(Math.abs(item.start), `${where}: wrapped item flush, got ${item.start}`).toBeLessThan(1);
+						} else {
+							inline += 1;
+							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1.5);
+							expect.soft(Math.abs(item.space - seen.gap), `${where}: room for one dot, got ${item.space}`).toBeLessThan(1);
+						}
+					}
+				}
+			}
+		}
+	}
+	expect(wrapped).toBeGreaterThan(20);
+	expect(inline).toBeGreaterThan(20);
 });
