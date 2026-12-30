@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures } from "../map-test/articles.mjs";
+import { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures, numbered } from "../map-test/articles.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = join(root, "map-test");
@@ -25,10 +25,10 @@ const work = mkdtempSync(join(tmpdir(), "calm-map-"));
 const themes = {};
 // NetNewsWire keeps drawing with the old files when a theme in use is overwritten,
 // so every round has a name of its own.
-const name = "CalmPinch5";
+const name = "CalmPinch6";
 themes.try = join(work, name + ".nnwtheme");
 cpSync(live, themes.try, { recursive: true });
-writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch5<").replace("<string>Calm</string>", "<string>Calm Pinch 5 (test)</string>"));
+writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch6<").replace("<string>Calm</string>", "<string>Calm Pinch 6 (test)</string>"));
 execFileSync("zip", ["-qrX", join(work, "out.zip"), name + ".nnwtheme"], { cwd: work });
 cpSync(join(work, "out.zip"), join(out, "CalmFold.nnwtheme.zip"));
 
@@ -71,7 +71,7 @@ const { sheets, checks } = await import("../map-test/checks.mjs");
 const base = process.env.BASE;
 const js = (value) => JSON.stringify(value).replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
 const at = (which) => ({ base, released: process.env.RELEASED, live, ...themes })[which];
-const articles = { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures };
+const articles = { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures, numbered };
 const make = (p) => page(at(p.theme || "live"), articles[p.article || "essay"], { ios: p.sim.dev !== "mac", sim: p.sim });
 // NetNewsWire's floating buttons, measured from a screenshot of an iPhone 402 wide.
 const buttons = (dark) => {

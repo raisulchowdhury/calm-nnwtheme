@@ -1427,15 +1427,13 @@ body: The body of the article.
 	// your fingers to go back to where you were.
 	//
 	//   progress 0      reading; a copy of the page lies exactly over it
-	//   0 to 1          the page moves as one sheet, shrinking a little, until its
-	//                   title (or your heading) is where the list has it
-	//   0.05 to 0.95    the words fade, so fingers have something to show either way
-	//   0 to 0.9        a clearing opens in them, outwards from that name, and the
-	//                   list appears in the clearing, nearest rows first
-	//   progress 1      the title and the list, and nothing else
+	//   0 to 0.5        the page fades, shrinking a little, all of it as one piece
+	//   0.5 to 1        the title and the list fade in, shrinking by as much, until
+	//                   they're the size they stay
 	//
-	// Nothing changes places with anything, so nothing can cross. The list is
-	// drawn at its own size from the start: only the name you're at changes.
+	// Two pieces, and never both at once: no word has to get past another, and
+	// none changes its face, size or lines on the way. An earlier version took the
+	// heading along from one to the other. However even, it looked like a stutter.
 	//
 	// Fingers drive the progress directly. A spring takes over when they lift,
 	// from wherever they left it. The article is measured once and never laid
@@ -1455,13 +1453,13 @@ body: The body of the article.
 		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
 		var TOUCH = 0.13;       // the same, for a page that keeps up with fingers and never passes them
 		var HALFWAY = 0.5;      // past this the spring takes over, fingers down or not
-		var REACH = 0.6;        // screens of real words each way: all a fade can show
+		var REACH = 0.1;        // screens of real words each way: a little more than the shrinking shows
 		var SLACK = 0.022;      // fingers tremble even when they hold still: about two points
-		var SHEET_END = 0.92;   // how small the page gets, when it isn't set by the title
-		var SOFT = 150;         // the soft edge of the clearing
+		var SHRINK = 0.9;       // the page gets this small, and the list comes from as much larger
+		var UNSEEN = 0.003;     // drawn, but too faint to see: ready, so nothing is drawn on the way
 
 		var layer = null;
-		var stage, pieces, inner, list, sheet, veils;
+		var stage, pieces, inner, list, sheet;
 		var items = [];
 		var blocks = [];
 		var textLines = [];
@@ -1470,7 +1468,6 @@ body: The body of the article.
 		var fingers = 0;
 		var away = { x: 0, y: 0 }; // where the layer really is: NetNewsWire's page sits a point to the side
 		var listSize = 17;
-		var viewWidth = 0;
 		var bodyLeft = 0;
 		var viewHeight = 0;
 
@@ -1478,9 +1475,7 @@ body: The body of the article.
 		var speed = 0;
 		var frame = null;
 		var goal = 0;
-		var anchor = null;      // the name that is in both the page and the list
 		var place = null;       // the line you were reading, in page coordinates
-		var meet = 0;           // the height it all opens from, with no name to go by
 		var pinch = null;
 		var held = null;        // fingers still down after the spring took over
 		var last = null;        // when the spring last moved
@@ -1495,11 +1490,6 @@ body: The body of the article.
 
 		function mix(from, to, share) {
 			return from + (to - from) * share;
-		}
-
-		function smooth(value) {
-			value = clamp(value);
-			return value * value * (3 - 2 * value);
 		}
 
 		function make(tag, className, parent) {
@@ -1696,35 +1686,11 @@ body: The body of the article.
 				item.row = make("button", "calmRow", item.li);
 				item.row.type = "button";
 				item.label = make("span", "calmRowName", item.row);
-				item.labelWords = setName(item.label, entry.name, at > 0 && item.isHeading);
+				item.label.textContent = entry.name;
 				item.row.addEventListener("click", function () {
 					choose(item);
 				});
-				// The heading as it looks in the article, for the way there and back.
-				if (at > 0) {
-					item.was = make("span", "calmRowWas", item.row);
-					item.was.setAttribute("aria-hidden", "true");
-					item.wasWords = setName(item.was, entry.name, item.isHeading);
-				}
 				items.push(item);
-			});
-		}
-
-		// Set word by word, so each word can be drawn over itself in the other face.
-		function setName(element, name, isSplit) {
-			if (!isSplit) {
-				element.textContent = name;
-				return [];
-			}
-			// Empty, and sitting on the baseline: the two faces are lined up by it.
-			make("i", "calmBase", element);
-			return name.split(" ").map(function (word, index) {
-				if (index) {
-					element.appendChild(document.createTextNode(" "));
-				}
-				var part = make("span", "", element);
-				part.textContent = word;
-				return { element: part };
 			});
 		}
 
@@ -1733,7 +1699,6 @@ body: The body of the article.
 
 		function measure() {
 			var scroll = pageTop();
-			viewWidth = document.documentElement.clientWidth;
 			viewHeight = window.innerHeight;
 			var box = body.getBoundingClientRect();
 			var frameBox = layer.getBoundingClientRect();
@@ -1766,12 +1731,13 @@ body: The body of the article.
 						weight: from.fontWeight,
 						style: from.fontStyle,
 						caps: from.textTransform,
+						digits: from.fontVariantNumeric,
+						kerning: from.textRendering,
 						wrap: from.textWrap || from.webkitTextWrap || ""
 					};
 				}
 				item.look = look;
 				item.top = rect.top + scroll;
-				item.left = rect.left;
 				item.width = rect.width;
 				// Opening words stand for their paragraph: only its first line is
 				// the name, and the rest is text like any other.
@@ -1784,8 +1750,8 @@ body: The body of the article.
 			listSize = items[1] ? parseFloat(getComputedStyle(items[1].label).fontSize) : 17;
 			items.forEach(function (item, at) {
 				item.end = Math.max(item.top + item.head + 1, at + 1 < items.length ? items[at + 1].top : last);
-				styleName(item);
 			});
+			styleTitle(items[0]);
 		}
 
 		// The page as separate pieces, each of which can be copied on its own.
@@ -1884,23 +1850,24 @@ body: The body of the article.
 			return best;
 		}
 
-		// A copy of the heading in its own face and box, so its lines break in the
-		// same places. The title keeps that face; the others change to the list's.
-		function styleName(item) {
+		// The list's title keeps the article's face, and breaks its lines in the
+		// same places.
+		function styleTitle(item) {
 			var look = item.look;
-			var isTitle = item.at === 0;
-			var style = (item.was || item.label).style;
+			var style = item.label.style;
 			// Never smaller than the list below it, however large that is set.
-			item.small = isTitle ? Math.max(Math.min(0.88, 40 / look.size), 1.2 * listSize / look.size) : 1;
+			var size = Math.max(Math.min(look.size * 0.88, 40), 1.2 * listSize);
 			style.fontFamily = look.family;
-			style.fontSize = (look.size * item.small).toFixed(2) + "px";
+			style.fontSize = size.toFixed(2) + "px";
 			style.fontWeight = look.weight;
 			style.fontStyle = look.style;
 			style.letterSpacing = look.spacing ? look.spacing.toFixed(4) + "em" : "";
 			style.lineHeight = String(look.line.toFixed(3));
 			style.textTransform = look.caps;
+			style.fontVariantNumeric = look.digits;
+			style.textRendering = look.kerning;
 			style.textWrap = item.isHeading ? look.wrap : "";
-			style.width = item.isNew ? "" : Math.ceil(item.width * item.small + 1) + "px";
+			style.width = item.isNew ? "" : Math.ceil(item.width * size / look.size + 1) + "px";
 		}
 
 		// ---- Where everything ends up.
@@ -1945,45 +1912,19 @@ body: The body of the article.
 			layer.scrollTop = Math.min(here.top + here.height / 2 - viewHeight * 0.48, inner.offsetHeight - viewHeight);
 		}
 
-		function readRest() {
-			items.forEach(function (item) {
-				var rect = item.label.getBoundingClientRect();
-				item.restY = rect.top;
-				item.restLeft = rect.left;
-				item.restHead = rect.height;
-				if (item.was) {
-					item.fit = parseFloat(getComputedStyle(item.label).fontSize) / item.look.size;
-					readWords(item.wasWords, item.was);
-					readWords(item.labelWords, item.label);
-				}
-			});
-		}
-
-		function readWords(words, element) {
-			var box = element.getBoundingClientRect();
-			var base = element.firstElementChild ? element.firstElementChild.getBoundingClientRect().bottom - box.top : 0;
-			var first = 0;
-			words.forEach(function (word, index) {
-				var rect = word.element.getBoundingClientRect();
-				first = index ? first : rect.top;
-				word.left = rect.left - box.left;
-				word.width = Math.max(1, rect.width);
-				word.base = base + rect.top - first;
-			});
-		}
-
 		// ---- Copies of the page.
 
-		// Everything around the screen, as it looks on the page. The name that
-		// is also in the list is left out: the list draws it.
+		// Everything around the screen, as it looks on the page. Cut off just
+		// past the screen, so it's one small picture however long the article is.
 		function cutSheet() {
 			var scroll = pageTop();
 			var wraps = {};
+			var spare = Math.ceil(REACH * viewHeight);
 			sheet = make("div", "calmSheet", pieces);
+			sheet.style.top = -away.y - spare + "px";
+			sheet.style.height = viewHeight + 2 * spare + "px";
+			sheet.style.transformOrigin = middleX().toFixed(2) + "px " + (spare + viewHeight / 2) + "px";
 			blocks.forEach(function (block) {
-				if (anchor && block.element === anchor.source) {
-					return;
-				}
 				var wrap = wraps[block.context];
 				if (!wrap) {
 					wrap = block.context === "header" ? make("div", header.className, sheet) : block.context === "body" ? make("div", body.className, make("article", "", sheet)) : make("div", "", sheet);
@@ -2010,66 +1951,50 @@ body: The body of the article.
 					image.loading = "eager";
 					image.decoding = "sync";
 				});
-				copy.style.cssText += ";position:absolute;margin:0;box-sizing:border-box;max-width:none;top:" + (block.top - scroll - away.y).toFixed(2) + "px;left:" + (block.left - away.x).toFixed(2) + "px;width:" + block.width.toFixed(2) + "px;height:" + (block.bottom - block.top).toFixed(2) + "px";
+				copy.style.cssText += ";position:absolute;margin:0;box-sizing:border-box;max-width:none;top:" + (block.top - scroll + spare).toFixed(2) + "px;left:" + (block.left - away.x).toFixed(2) + "px;width:" + block.width.toFixed(2) + "px;height:" + (block.bottom - block.top).toFixed(2) + "px";
 				// The title gets its lettering from the box around it.
 				(block.element === title ? make("div", "articleTitle", wrap) : wrap).appendChild(copy);
 			});
-			sheet.style.transformOrigin = (bodyLeft - away.x).toFixed(2) + "px " + ((anchor ? anchor.top - scroll : meet) - away.y).toFixed(2) + "px";
-			// The clearing: one half below the name and one above, each let out
-			// from behind its own edge.
-			veils = [make("div", "calmVeil", pieces), make("div", "calmVeil isAbove", pieces)].map(function (element) {
-				var edge = make("i", "", element);
-				make("b", "", edge);
-				return { element: element, inner: edge };
-			});
+		}
+
+		// Both pieces shrink towards one point: the middle of the text, halfway
+		// down the screen.
+		function middleX() {
+			return bodyLeft + body.offsetWidth / 2 - away.x;
+		}
+
+		function aimList() {
+			var from = list.style.transform;
+			list.style.transform = "";
+			var box = list.getBoundingClientRect();
+			list.style.transform = from;
+			list.style.transformOrigin = (middleX() + away.x - box.left).toFixed(2) + "px " + (viewHeight / 2 - box.top).toFixed(2) + "px";
 		}
 
 		// ---- One frame.
 
-		// Everything that moves, and where it is this far along. Only places,
-		// sizes and fades of layers that are already drawn, so nothing is drawn
-		// again on the way.
+		// Where the two pieces are this far along. Only sizes and fades of layers
+		// that are already drawn, so nothing is drawn again on the way.
 		function pose(at) {
 			var share = clamp(at);
+			// One is gone before the other begins, and that's also where the spring
+			// takes over, so fingers can't rest on an empty screen.
+			var page = 1 - Math.pow(clamp(share / HALFWAY), 1.3);
+			var rows = 1 - Math.pow(1 - clamp((share - HALFWAY) / 0.4), 1.5);
 			var marks = toc ? [{ element: toc, opacity: 1 - clamp(share * 4) }] : [];
 			if (prefersStill()) {
-				return marks.concat({ element: ground, opacity: share }, { element: list, opacity: share });
+				return marks.concat({ element: ground, opacity: 1 - page }, { element: list, opacity: rows });
 			}
-			// Places follow the spring, which goes a little past either end. Fades
+			// Sizes follow the spring, which goes a little past either end. Fades
 			// only go as far as the ends.
-			var from = anchor ? anchor.top - landing : meet;
-			var to = anchor ? anchor.restY : meet;
-			// A long way there would go a long way past, so that part is kept short.
-			var moved = share + (at - share) * Math.min(1, 160 / Math.max(1, Math.abs(to - from)));
-			var y = mix(from, to, moved);
-			var size = mix(1, anchor && !anchor.was ? anchor.small : SHEET_END, moved);
-			// It reaches the far end of the screen just as it's all the way open, so the
-			// words come in from the edges as soon as fingers spread.
-			var far = Math.max(viewHeight - to - (anchor ? anchor.restHead : 0), to);
-			var opened = mix(-SOFT, far + SOFT, Math.pow(share, 1.15));
-			var foot = y + (anchor ? nameHeight(moved) : 0);
-			// The clearing is out of the way once the words are gone.
-			var clearing = 1 - smooth((share - 0.95) / 0.05);
-			var all = [
-				{ element: list, transform: down(y - to) },
-				{ element: sheet, transform: down(y - from) + " scale(" + size.toFixed(4) + ")", opacity: 1 - clamp((share - 0.05) / 0.9) },
-				{ element: veils[0].element, transform: down(foot - away.y), opacity: clearing },
-				{ element: veils[0].inner, transform: down(opened) },
-				{ element: veils[1].element, transform: down(y - away.y), opacity: clearing },
-				{ element: veils[1].inner, transform: down(-opened) }
-			].concat(marks);
-			items.forEach(function (item) {
-				if (item === anchor) {
-					poseName(all, item, moved, share);
-				} else if (item.isNear) {
-					all.push({ element: item.row, opacity: rowShown(item, opened, to) });
-				}
-			});
-			return all;
+			return marks.concat(
+				{ element: sheet, transform: sized(mix(1, SHRINK, at)), opacity: Math.max(UNSEEN, page) },
+				{ element: list, transform: sized(mix(1 / SHRINK, 1, at)), opacity: Math.max(UNSEEN, rows) }
+			);
 		}
 
-		function down(by) {
-			return "translate3d(0px," + by.toFixed(2) + "px,0px)";
+		function sized(size) {
+			return "translateZ(0) scale(" + size.toFixed(5) + ")";
 		}
 
 		function render() {
@@ -2080,44 +2005,6 @@ body: The body of the article.
 				if (part.opacity !== undefined) {
 					part.element.style.opacity = part.opacity.toFixed(3);
 				}
-			});
-		}
-
-		function nameHeight(moved) {
-			return mix(anchor.head, anchor.restHead, moved);
-		}
-
-		// A row is there once the clearing has reached it, all of it when it's tall.
-		function rowShown(item, opened, from) {
-			var below = item.restY + item.restHead - from - (anchor ? anchor.restHead : 0);
-			var far = Math.max(below, from - item.restY) - listSize * 1.3;
-			return smooth((opened - Math.max(0, far)) / 110);
-		}
-
-		// The name in both places: the one thing that goes from one to the other.
-		function poseName(all, item, moved, share) {
-			var shift = "translate3d(" + ((item.left - item.restLeft) * (1 - moved)).toFixed(2) + "px,0px,0px) scale(";
-			if (!item.was) {
-				all.push({ element: item.label, transform: shift + mix(1 / item.small, 1, moved).toFixed(4) + ")", opacity: item.isNew ? clamp((share - 0.6) / 0.4) : 1 });
-				return;
-			}
-			var size = mix(1, item.fit, moved);
-			all.push({ element: item.was, transform: shift + size.toFixed(4) + ")", opacity: 1 - smooth((share - 0.38) / 0.1) });
-			all.push({ element: item.label, transform: shift + (size / item.fit).toFixed(4) + ")", opacity: smooth((share - 0.35) / 0.1) });
-			poseWords(all, item.wasWords, item, size, moved);
-			poseWords(all, item.labelWords, item, size / item.fit, moved);
-		}
-
-		// Both faces share one place and width for every word, so a name changes
-		// where it stands instead of showing double.
-		function poseWords(all, words, item, size, travel) {
-			words.forEach(function (word, index) {
-				var from = item.wasWords[index];
-				var to = item.labelWords[index];
-				var width = mix(from.width, to.width, travel) / size;
-				var x = mix(from.left, to.left, travel) / size - word.left;
-				var y = mix(from.base, to.base, travel) / size - word.base;
-				all.push({ element: word.element, transform: "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px,0px) scale(" + (width / word.width).toFixed(4) + ",1)" });
 			});
 		}
 
@@ -2139,8 +2026,7 @@ body: The body of the article.
 			place = lineAt(want);
 			markPlace();
 			layRows();
-			readRest();
-			pin(items[place ? place.at : nameNear(want).at]);
+			aimList();
 			cutPieces();
 		}
 
@@ -2162,28 +2048,6 @@ body: The body of the article.
 			}
 		}
 
-		// The title if you can see it, or else your own heading if you can see
-		// that. With neither on the screen nothing has to go anywhere: the list
-		// opens where it is, in the words.
-		function pin(item) {
-			var scroll = pageTop();
-			var isSeen = function (one) {
-				var top = one.top - scroll;
-				// In very large type the list's title is the bigger one, and wraps
-				// differently, so it can't start from the one on the page.
-				return !one.isNew && one.isHeading && one.small <= 1 && top > -4 && top + one.head < viewHeight - 90;
-			};
-			anchor = isSeen(items[0]) && !layer.classList.contains("isChoosing") ? items[0] : isSeen(item) ? item : null;
-			var here = list.querySelector(".isHere");
-			var mine = items.filter(function (one) { return one.li === here; })[0] || item;
-			meet = mine.restY + mine.restHead / 2;
-			items.forEach(function (one) {
-				one.li.classList.toggle("isAnchor", one === anchor);
-				one.isNear = one.restY < viewHeight + 60 && one.restY + one.restHead > -60;
-				one.row.style.opacity = "";
-			});
-		}
-
 		function nameNear(atY) {
 			var best = items[0];
 			items.forEach(function (item) {
@@ -2201,18 +2065,9 @@ body: The body of the article.
 
 		function clearRows() {
 			list.style.transform = "";
+			list.style.opacity = "";
 			items.forEach(function (item) {
-				item.row.style.opacity = "";
-				item.label.style.transform = "";
-				item.label.style.opacity = "";
 				item.li.classList.remove("isChosen");
-				if (item.was) {
-					item.was.style.transform = "";
-					item.was.style.opacity = "";
-					item.wasWords.concat(item.labelWords).forEach(function (word) {
-						word.element.style.transform = "";
-					});
-				}
 			});
 		}
 
@@ -2239,7 +2094,6 @@ body: The body of the article.
 			frame = null;
 			progress = goal;
 			speed = 0;
-			list.style.opacity = "";
 			last = null;
 			var wasWaiting = layer.classList.contains("isWaiting");
 			layer.classList.remove("isWaiting");
@@ -2444,7 +2298,6 @@ body: The body of the article.
 			}
 			if (layer.classList.contains("isResting")) {
 				layer.classList.remove("isResting");
-				readRest();
 			}
 			var isName = at !== null && at !== undefined;
 			layer.classList.toggle("isChoosing", isName);
@@ -2457,7 +2310,7 @@ body: The body of the article.
 			landing = pageTop();
 			coverPage();
 			measure();
-			pin(isName ? items[at] : place ? items[place.at] : nameNear(viewHeight * 0.36));
+			aimList();
 			cutPieces();
 		}
 
@@ -2479,7 +2332,7 @@ body: The body of the article.
 				prepare(midY);
 				progress = speed = goal = 0;
 				layer.classList.add("isWaiting");
-				ground.style.opacity = 0;
+				ground.style.opacity = UNSEEN;
 				render();
 			} else if (unfolding && !isMoving) {
 				// The same for the way back.
@@ -2677,14 +2530,15 @@ body: The body of the article.
 	// reading time opens the list only on a touch screen without a rail.
 	function enableMap() {
 		var fold = enableFold();
+		// A pinch opens the list or does nothing. An iPhone used to shrink the whole
+		// page into a box: in an article with no list, and in any article still
+		// gliding, since the page isn't told about fingers that land then.
+		document.documentElement.style.touchAction = "pan-x pan-y";
+		var viewport = window.matchMedia("(any-pointer: coarse)").matches && document.querySelector("meta[name=viewport]");
+		if (viewport) {
+			viewport.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no";
+		}
 		if (mayHaveOutline()) {
-			document.documentElement.style.touchAction = "pan-x pan-y";
-			// An iPhone doesn't tell the page about fingers that land while it's
-			// still gliding, so that pinch shrank the whole page instead.
-			var viewport = window.matchMedia("(any-pointer: coarse)").matches && document.querySelector("meta[name=viewport]");
-			if (viewport) {
-				viewport.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no";
-			}
 			if (shouldDisableRail() && window.matchMedia("(any-pointer: coarse)").matches) {
 				makeReadingTimeOpen(fold);
 			}

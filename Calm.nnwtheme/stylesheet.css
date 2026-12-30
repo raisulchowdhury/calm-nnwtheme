@@ -1646,7 +1646,7 @@ sub {
 
 /* Laid out while two fingers rest on the page, and not shown until they move. */
 .calmFold.isWaiting {
-	opacity: 0;
+	opacity: 0.003;
 	pointer-events: none;
 }
 
@@ -1667,13 +1667,9 @@ sub {
 	pointer-events: none;
 }
 
-/* Drawn once and then only moved. */
+/* Drawn once, and then only sized and faded, as one piece. */
 .calmFold:not(.isResting) ol,
-.calmFold:not(.isResting) .calmRow,
-.calmFold:not(.isResting) .isAnchor .calmRow span,
-.calmFold.isKept ol,
-.calmFold.isKept .calmRow,
-.calmFold.isKept .isAnchor .calmRow span {
+.calmFold.isKept ol {
 	will-change: transform, opacity;
 }
 
@@ -1734,64 +1730,15 @@ sub {
 	background: color-mix(in srgb, var(--reader-text) 8%, transparent);
 }
 
-.calmSheet,
-.calmVeil {
+.calmSheet {
 	position: absolute;
 	right: 0;
 	left: 0;
 }
 
 .calmStage .calmSheet {
-	top: 0;
-	height: 100vh;
-	will-change: transform, opacity;
-}
-
-/* The clearing in the words. Only a softly edged sheet of the page's own colour,
-   let out from behind a straight edge. */
-.calmStage .calmVeil {
-	top: 0;
-	height: 200vh;
 	overflow: hidden;
 	will-change: transform, opacity;
-}
-
-.calmStage .calmVeil.isAbove {
-	top: -200vh;
-}
-
-.calmVeil i {
-	position: absolute;
-	right: 0;
-	bottom: 100%;
-	left: 0;
-	height: 150px;
-	margin-bottom: -150px;
-	background: linear-gradient(var(--reader-bg), transparent);
-	will-change: transform;
-}
-
-/* One flat colour, on its own, takes no memory however large it is. */
-.calmVeil b {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% - 1px);
-	left: 0;
-	height: 200vh;
-	background: var(--reader-bg);
-	will-change: transform;
-}
-
-.calmVeil.isAbove i {
-	top: 100%;
-	bottom: auto;
-	margin: -150px 0 0;
-	background: linear-gradient(transparent, var(--reader-bg));
-}
-
-.calmVeil.isAbove b {
-	top: calc(100% - 1px);
-	bottom: auto;
 }
 
 /* A title and a list, in the middle of the screen, and nothing else. */
@@ -1838,7 +1785,6 @@ sub {
 	overflow-wrap: anywhere;
 	font: 500 var(--calm-name)/1.28 var(--reader-sans);
 	letter-spacing: -0.005em;
-	transform-origin: 0 0;
 }
 
 /* Touches go to the page underneath. */
@@ -1862,52 +1808,12 @@ sub {
 	font-weight: 600;
 }
 
-/* The heading in the article's own face. Only seen on the way. */
-.calmRowWas {
-	position: absolute;
-	top: var(--calm-gap);
-	left: 0;
-	display: block;
-	overflow-wrap: anywhere;
-	color: var(--reader-heading);
-	transform-origin: 0 0;
-}
-
-.calmFold li:not(.isAnchor) .calmRowWas {
-	visibility: hidden;
-}
-
-/* No height either, or its larger letters would stretch a long list. */
-.isResting:not(.isKept) .calmRowWas {
-	overflow: hidden;
-	height: 0;
-	visibility: hidden;
-}
-
-.calmBase {
-	display: inline-block;
-	width: 0;
-	height: 0;
-}
-
-.calmRowName > span,
-.calmRowWas > span {
-	display: inline-block;
-	max-width: 100%;
-	transform-origin: 0 50%;
-}
-
 /* Opening words, not headings: one line each. */
-.isText .calmRowName,
-.isText .calmRowWas {
+.isText .calmRowName {
 	overflow: hidden;
 	max-width: 100%;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.isText .calmRowWas {
-	color: var(--reader-text);
 }
 
 @media (hover: hover) and (pointer: fine) {

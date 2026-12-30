@@ -61,7 +61,17 @@ tested the combined copy and says so.
   browser froze one frame and leapt the next. And spreading showed nothing of the
   article until halfway, then all of it in about seven frames. Copy 5 fixes all
   three, and `STYLE`, `FOLLOWS` and the numbers are gone. No test article had a
-  picture before; `pictures` in `articles.mjs` does now. Waiting for him to try it.
+  picture before; `pictures` in `articles.mjs` does now.
+- **His recording of copy 5, no words with it.** The motion is even: every frame moves
+  on, with no freeze and leap. Four other things show. In articles with no list the
+  iPhone shrank the whole page into a box. A heading on two lines slid over itself on
+  its way to one. A heading's digits changed shape as the article came back (the copy
+  lost `oldstyle-nums`). And everything shifted up to half a point at the very end.
+  The page can't be zoomed in any article now, on touch screens only: he hasn't been asked in so many words, and it was told to him with copy 6.
+- **Then, the same afternoon: "Still stutters".** So the traveling heading is gone,
+  not repaired again: Calm Pinch 6 has two pieces, the article and the list, and each
+  only fades and shrinks as a whole. The spec says why, under "The pinch". The list
+  itself, the spring, the way fingers are followed and the Mac are as they were.
 - **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it on his iPhone:** a combined test copy on a new branch

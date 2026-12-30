@@ -39,19 +39,27 @@ From its source (27ea384) and WebKit's, both read on 2026-12-28:
 
 ## The pinch
 
-1. The page moves as one sheet, shrinking a little, until its title is where the
-   list has it. If the title is off the screen, your own heading does that; if
-   neither can be seen, nothing has to travel.
-2. The words fade, and a clearing with a soft edge opens in them, outward from
-   that name. The list is already at its own size and in its own place, and each
-   row fades in once the clearing has passed it. So nothing changes places with
-   anything, nothing runs over anything, and the list never gets smaller than it
-   ends.
-3. Only the name you're at goes from the article's serif to the list's sans.
-   Every word of it is drawn at one place, width and baseline in both faces.
+1. The article fades as one piece and shrinks a little (to 95% by the time it's
+   gone, halfway).
+2. Then the title and the list fade in as one piece, already in their final layout,
+   and shrink by as much until they're the size they stay. Both shrink towards the
+   same point, the middle of the screen, so it reads as one step back.
+3. The two never show at once, and no word changes its face, size or lines on the
+   way. The heading you're at is only brighter than the others.
 4. What's left is the title and the list, in the middle of the space between
    NetNewsWire's buttons. Where you were is dark, the rest is grey. No lines,
    numbers, icons or buttons.
+
+**Why nothing travels.** Until copy 5 the heading you're at went from its place in the
+article to its place in the list, word by word, from serif to sans, while a clearing
+opened round it. Raisul liked the idea in a clip. On his iPhone it was "Still
+buggy", "Both still stutter" and "Still stutters", also once every frame was
+even. His recordings show what the eye took for a stutter: two lines sliding over
+each other, a gap that snapped shut, digits changing shape. Don't bring it back.
+
+It's also far less to draw: two layers, both ready before anything moves, instead of
+one for every row, every word and the clearing. Spreading first fades the list under
+your fingers and then brings the article in.
 
 **iOS must not zoom the page as well.** An iPhone answers every pinch by zooming
 the page out past its smallest size, and springs back when you let go. That ran
@@ -107,12 +115,16 @@ from WebKit's source, not from a test on a phone:
   newsletter's boxes, a quote, a list). A copy stood on its own and put that space
   back, so pictures dropped about 30 points as a pinch began and rose again after it
   ended. The copy leaves it out now (`flushWithTop`).
-- *Fingers always have something to show.* The words fade from 0.05 to 0.95 of the
-  way instead of by halfway. Spreading used to move only the list until the spring
-  took over, and then show the whole article in about seven frames.
+- *A pinch opens the list or does nothing.* Page zoom is off in every article on a
+  touch screen, not only in those with a list: without one, the page shrank into a
+  box on black and sprang back. The cost is that words can't be zoomed. NetNewsWire's
+  text size still works, and pictures open on a tap.
+- *It's called there within a tenth of a point*, so nothing pops at either end.
+- *Fingers can't rest on an empty screen.* The spring takes over at halfway, which is
+  exactly where one piece is gone and the other begins.
 - *Hiding a long article draws it all again*, at the start and at the end. It's
   covered now, by a layer with the page's own background (`.calmGround`), and never
-  touched. The copies reach 0.6 screens past each edge, down from 1.5.
+  touched. The copy is cut off a tenth of a screen past each edge, however long the article.
 - *It cuts off anything fixed to the screen* where NetNewsWire's top buttons begin,
   while the article itself goes on behind them. So the cover and the list are placed
   on the page (`position: absolute` at the place it's scrolled to), and the cover
@@ -159,9 +171,6 @@ runs while you read. Reduced Motion gets a short fade.
 **No border round a heading you open** ("Don't like the blue border"). The script
 moves VoiceOver to the heading, and iOS draws a focus border round that. It's kept
 only for a keyboard, on things you can press.
-
-**A heading keeps its own lettering on the way.** Bold lines used to share the
-first one's, so upright headings travelled in italics and changed as they landed.
 
 An article without headings is listed by the first words of a paragraph every
 so often. They are the writer's words, so Calm still never invents a section.
