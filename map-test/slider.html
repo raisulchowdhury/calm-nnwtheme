@@ -1,0 +1,73 @@
+<style>
+/* Room for the slider, so it never covers the title. */
+html::before { content: ""; display: block; height: 60px; }
+.trySlider { position: fixed; z-index: 40; right: 16px; top: calc(10px + env(safe-area-inset-top, 0px)); left: 16px; max-width: 420px; margin: 0 auto; height: 52px; border-radius: 26px; background: var(--reader-popover-bg); box-shadow: var(--reader-popover-shadow); color: var(--reader-muted); font: 500 14px/52px -apple-system, system-ui, sans-serif; text-align: center; touch-action: none; -webkit-user-select: none; user-select: none; }
+.trySlider i { position: absolute; top: 4px; left: 4px; width: 60px; height: 44px; border-radius: 22px; background: var(--reader-heading); }
+.calmFold.isLong .calmFoldInner { padding-top: calc(80px + env(safe-area-inset-top, 0px)); }
+</style>
+<script>
+(function () {
+	var bar = document.createElement("div");
+	var knob = document.createElement("i");
+	var words = document.createElement("span");
+	bar.className = "trySlider";
+	bar.setAttribute("role", "img");
+	bar.setAttribute("aria-label", "Slide to pinch");
+	words.textContent = "Pinch the page, or slide here";
+	bar.appendChild(knob);
+	bar.appendChild(words);
+	document.documentElement.appendChild(bar);
+	var share = 0, from = 0, startX = 0, id = null, middle = 0;
+	var send = function (type, gap) {
+		var touches = gap ? [{ clientX: innerWidth / 2, clientY: middle - gap / 2 }, { clientX: innerWidth / 2, clientY: middle + gap / 2 }] : [];
+		document.body.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches: touches }));
+	};
+	var isFolded = function () {
+		var layer = document.querySelector(".calmFold");
+		return !!layer && !layer.hidden;
+	};
+	var gapAt = function (value) {
+		return from ? 160 * (1 + 0.85 * (1 - value)) : 320 * (1 - 0.5 * value);
+	};
+	var place = function (value, slow) {
+		share = Math.min(1, Math.max(0, value));
+		knob.style.transition = slow ? "transform 330ms cubic-bezier(0.2, 0.75, 0.2, 1)" : "none";
+		knob.style.transform = "translateX(" + share * (bar.clientWidth - 68) + "px)";
+	};
+	var follow = function () {
+		if (id === null) {
+			var folded = isFolded() ? 1 : 0;
+			if (folded !== share) place(folded, true);
+			words.textContent = folded ? "Tap a heading, or slide back" : "Pinch the page, or slide here";
+		}
+	};
+	bar.addEventListener("pointerdown", function (event) {
+		id = event.pointerId;
+		startX = event.clientX;
+		from = isFolded() ? 1 : 0;
+		place(from);
+		var here = from && document.querySelector(".calmFold .isHere .calmRowName");
+		middle = here ? here.getBoundingClientRect().top + 8 : innerHeight * 0.42;
+		try { bar.setPointerCapture(id); } catch (error) {}
+		send("touchstart", gapAt(from));
+	});
+	bar.addEventListener("pointermove", function (event) {
+		if (event.pointerId !== id) return;
+		place(from + (event.clientX - startX) / (bar.clientWidth - 68));
+		send("touchmove", gapAt(share));
+	});
+	var end = function (event) {
+		if (event.pointerId !== id) return;
+		send("touchend", 0);
+		setTimeout(function () { id = null; follow(); }, 420);
+	};
+	bar.addEventListener("pointerup", end);
+	bar.addEventListener("pointercancel", end);
+	setInterval(follow, 250);
+	// A real pinch in, if this browser lets a page have it.
+	document.addEventListener("touchmove", function (event) {
+		if (event.touches.length === 2 && event.cancelable && event.isTrusted) event.preventDefault();
+	}, { passive: false });
+	document.addEventListener("gesturestart", function (event) { event.preventDefault(); }, { passive: false });
+})();
+</script>
