@@ -39,13 +39,13 @@ From its source (27ea384) and WebKit's, both read on 2026-12-28:
 
 ## The pinch
 
-1. The article fades as one piece and shrinks a little (to 95% by the time it's
-   gone, halfway).
-2. Then the title and the list fade in as one piece, already in their final layout,
-   and shrink by as much until they're the size they stay. Both shrink towards the
-   same point, the middle of the screen, so it reads as one step back.
-3. The two never show at once, and no word changes its face, size or lines on the
-   way. The heading you're at is only brighter than the others.
+1. Three layers: the page, a cover in the page's own colour, and the list. The cover
+   fades in over the page and the list fades in on the cover. Going back is the same
+   in reverse.
+2. The list comes from 5% larger and settles with the light spring, round the middle
+   of the screen. The article itself never moves, and nothing copies it.
+3. They pass each other while both are faint, so the screen is never empty. No word
+   changes its face, size or lines. The heading you're at is only brighter.
 4. What's left is the title and the list, in the middle of the space between
    NetNewsWire's buttons. Where you were is dark, the rest is grey. No lines,
    numbers, icons or buttons.
@@ -57,9 +57,20 @@ buggy", "Both still stutter" and "Still stutters", also once every frame was
 even. His recordings show what the eye took for a stutter: two lines sliding over
 each other, a gap that snapped shut, digits changing shape. Don't bring it back.
 
-It's also far less to draw: two layers, both ready before anything moves, instead of
-one for every row, every word and the clearing. Spreading first fades the list under
-your fingers and then brings the article in.
+**A pinch starts it and doesn't drive it.** Raisul, of Calm Pinch 6: "overall ... it
+doesn't feel smooth for some reason". Every copy until then followed the fingers,
+and each felt rough on his iPhone after passing on a desktop. A page can't do that well inside NetNewsWire: WebKit keeps
+scripts near 60 updates a second (`PreferPageRenderingUpdatesNear60FPSEnabled`),
+fingers reach the page a step or two late, and one busy moment is a visible hitch. So
+once two fingers have come 10% closer, one motion is handed over whole, as ready-made
+keys, and iOS runs it without the page. There's no hand-over halfway, which is what
+froze a frame in copies 3 and 4. Turn round by 10% and it turns round from where it is.
+
+**A tap is answered at once.** "There's a lag for when I want to go back and tap on the
+section." In his recording 0.2 seconds pass between the row lighting up and the first
+movement: the page was moved, measured and copied in between. Now the page goes to that
+heading, under the cover, while the finger is still down (50 ms after it lands), and
+lifting only starts the motion. Slide off and the page goes back, unseen.
 
 **iOS must not zoom the page as well.** An iPhone answers every pinch by zooming
 the page out past its smallest size, and springs back when you let go. That ran
@@ -76,22 +87,12 @@ heard of them. So the smallest and largest zoom are now both 1 as well, in the
 same articles. The page glided because two fingers on the list had scrolled it
 from behind, so the list now keeps its touches to itself.
 
-**One spring does all the moving** (Raisul, 2026-12-28: "Seems sluggish", "Would
-prefer some springy maybe"). His recording showed why: the first third of the way
-went by in one frame, then the last of it crept for up to 0.8 seconds, because it
-waited for fingers that had no room left. Now:
+**One spring** (Raisul, 2026-12-28: "Seems sluggish", "Would prefer some springy
+maybe"): there in about 0.2 seconds, a little past, back once (`RESPONSE` 0.4,
+`DAMPING` 0.66). He compared it with a livelier one (0.52) and kept it. A tap uses the
+same one. A new pinch can take over at any moment, with the speed it had.
 
-- The page keeps up with the fingers through a tight spring, so touches that
-  arrive late are caught up with over a few frames instead of in one.
-- Past halfway it goes the rest of the way by itself, fingers down or not. Spread
-  them again without lifting and it comes back.
-- That spring keeps the speed it had, goes a few points past the end and comes
-  back once: about a third of a second (`RESPONSE` 0.4, `DAMPING` 0.66). A tap
-  uses the same one. Raisul compared it with a livelier one (0.52) and kept it.
-- A new pinch can take over at any moment, also on the way to a heading.
-
-A little slack keeps the page still when fingers tremble. Pinching past the end
-changes nothing. The list is laid out as the fingers land, so the first move
+The list is laid out and drawn as two fingers land, too faint to see, so the start
 doesn't wait for it.
 
 **What an iPhone does that a desktop browser doesn't** (Raisul, 2026-12-29: "I
@@ -105,41 +106,24 @@ from WebKit's source, not from a test on a phone:
   held up), and if the page still moves behind the list it's put back at once,
   which also ends the glide. A pinch right after an ordinary flick is still lost
   until the page slows down; a theme can't change that.
-- *It loses a frame when a motion is handed over.* The rest of the way used to go to
-  the browser as ready-made animations once the spring took over. His recording of
-  Dec 29 shows one frozen frame at each hand-over and a leap after it, and the page
-  on time in every other frame. So one script draws all of it, fingers or not, and
-  only layers that are already drawn get moved.
-- *A copy lies exactly where the page has it*, to the last picture. A block's first
-  things often have their space above taken over by the block (a figure in a
-  newsletter's boxes, a quote, a list). A copy stood on its own and put that space
-  back, so pictures dropped about 30 points as a pinch began and rose again after it
-  ended. The copy leaves it out now (`flushWithTop`).
+- *It loses a frame when a motion changes hands.* Fingers first and a ready-made
+  animation after them froze one frame at each change (his recording of Dec 29). The
+  motion is ready-made from its first frame to its last now.
 - *A pinch opens the list or does nothing.* Page zoom is off in every article on a
   touch screen, not only in those with a list: without one, the page shrank into a
   box on black and sprang back. The cost is that words can't be zoomed. NetNewsWire's
   text size still works, and pictures open on a tap.
-- *It's called there within a tenth of a point*, so nothing pops at either end.
-- *Fingers can't rest on an empty screen.* The spring takes over at halfway, which is
-  exactly where one piece is gone and the other begins.
 - *Hiding a long article draws it all again*, at the start and at the end. It's
   covered now, by a layer with the page's own background (`.calmGround`), and never
-  touched. The copy is cut off a tenth of a screen past each edge, however long the article.
+  touched.
 - *It cuts off anything fixed to the screen* where NetNewsWire's top buttons begin,
   while the article itself goes on behind them. So the cover and the list are placed
   on the page (`position: absolute` at the place it's scrolled to), and the cover
   goes on 200 points up. Found on Raisul's iPhone, Dec 29.
-- *Fingers that land on the list have nothing to wait for.* The copies, and every
-  place on the way, stay as they were drawn while the list is open, unseen. Pinching
-  out used to measure and copy the page again just as the fingers began to move. A
-  long list, a turned phone or a heading you choose still does that first.
-- *NetNewsWire's page sits a point to the side* of anything fixed to the screen
-  (`contentInset.left` is -1), so the copies jumped sideways by a point as they came
-  and went. The offset is measured and taken out.
 
 A third finger or a palm no longer ends a pinch. A row lights up after 50 ms, so
-the first finger of a pinch doesn't flash one. From halfway back, one finger can
-already scroll the article.
+the first finger of a pinch doesn't flash one. Soon after it starts
+back, one finger can already scroll the article.
 
 **Clear of NetNewsWire's buttons.** On an iPhone the article runs under the
 floating buttons to the bottom of the screen, and the page is told nothing about

@@ -25,10 +25,10 @@ const work = mkdtempSync(join(tmpdir(), "calm-map-"));
 const themes = {};
 // NetNewsWire keeps drawing with the old files when a theme in use is overwritten,
 // so every round has a name of its own.
-const name = "CalmPinch6";
+const name = "CalmPinch7";
 themes.try = join(work, name + ".nnwtheme");
 cpSync(live, themes.try, { recursive: true });
-writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch6<").replace("<string>Calm</string>", "<string>Calm Pinch 6 (test)</string>"));
+writeFileSync(join(themes.try, "Info.plist"), read(themes.try, "Info.plist").replace("com.raisul.netnewswire.calm<", "com.raisul.netnewswire.calmpinch7<").replace("<string>Calm</string>", "<string>Calm Pinch 7 (test)</string>"));
 execFileSync("zip", ["-qrX", join(work, "out.zip"), name + ".nnwtheme"], { cwd: work });
 cpSync(join(work, "out.zip"), join(out, "CalmFold.nnwtheme.zip"));
 

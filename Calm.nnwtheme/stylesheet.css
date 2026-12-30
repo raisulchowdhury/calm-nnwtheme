@@ -1667,9 +1667,9 @@ sub {
 	pointer-events: none;
 }
 
-/* Drawn once, and then only sized and faded, as one piece. */
-.calmFold:not(.isResting) ol,
-.calmFold.isKept ol {
+/* Two layers that are drawn once, and then only faded and sized. */
+.calmFold ol,
+.calmGround {
 	will-change: transform, opacity;
 }
 
@@ -1694,51 +1694,6 @@ sub {
 	.calmFoldInner {
 		padding-bottom: max(96px, calc(20px + env(safe-area-inset-bottom, 0px)));
 	}
-}
-
-/* Copies of the words. They lie exactly over the page, and fade. */
-.calmStage {
-	position: absolute;
-	top: 200px;
-	right: 0;
-	left: 0;
-	-webkit-user-select: none;
-	user-select: none;
-	color: var(--reader-text);
-	pointer-events: none;
-}
-
-.calmStage > div {
-	position: absolute;
-	right: 0;
-	left: 0;
-}
-
-.calmSheet article,
-.calmSheet .articleBody,
-.calmSheet .articleHeader {
-	position: static;
-	display: block;
-	width: auto;
-	max-width: none;
-	margin: 0;
-	padding: 0;
-}
-
-.calmStand {
-	border-radius: 8px;
-	background: color-mix(in srgb, var(--reader-text) 8%, transparent);
-}
-
-.calmSheet {
-	position: absolute;
-	right: 0;
-	left: 0;
-}
-
-.calmStage .calmSheet {
-	overflow: hidden;
-	will-change: transform, opacity;
 }
 
 /* A title and a list, in the middle of the screen, and nothing else. */

@@ -72,6 +72,12 @@ tested the combined copy and says so.
   not repaired again: Calm Pinch 6 has two pieces, the article and the list, and each
   only fades and shrinks as a whole. The spec says why, under "The pinch". The list
   itself, the spring, the way fingers are followed and the Mac are as they were.
+- **That evening, of Calm Pinch 6:** "Better, not there yet", then "There's a lag for
+  when I want to go back and tap on the section ... Also overall it feels very, I don't
+  know, it doesn't feel smooth for some reason." So Calm Pinch 7 changes the approach:
+  a pinch starts one short motion that iOS runs by itself, and nothing follows the
+  fingers. The page is never copied or measured for it, and a tap has the page in place
+  before the finger lifts. The spec has the reasons and the evidence.
 - **Not run:** the Playwright suite (updated, with five tests for the pinch),
   `check-vs-default.mjs`, the speed budgets, and any real device.
 - **Next, after he tries it on his iPhone:** a combined test copy on a new branch
