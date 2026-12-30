@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.2 - 2026-12-28
+## 1.5.2 - 2026-12-30
 
 - Pinch in on an article of about four minutes or more and its text fades to a
   list of its headings. Tap one to go there, or pinch out, or tap the empty

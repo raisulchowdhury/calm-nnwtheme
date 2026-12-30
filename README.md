@@ -26,7 +26,11 @@ Free for Mac, iPhone and iPad. 4,800+ downloads, and one of the most downloaded 
 The reading map adapts to the article. Structured pieces get a heading map
 while simpler pieces get five quiet depth markers. Tap a marker or scrub the
 rail to move through the article. On iPhone, Split View, and short landscape
-layouts, the map disappears entirely.
+layouts, the rail disappears entirely.
+
+Pinch in on a longer article and its text fades to the title and a list of
+headings, on iPhone, iPad, or a Mac's trackpad. Tap a heading to go there, or
+pinch out to go back to where you were.
 
 <img src="assets/calm-map.gif" width="720" alt="Scrubbing Calm's reading map in NetNewsWire on a Mac: the article jumps from section to section as the pointer moves along the small markers beside the text">
 
@@ -55,7 +59,7 @@ Calm's typography sets the mood. The reading map is the product idea.
   sign-up forms that can't work in a reader become one quiet button, and
   link cards, galleries, captions and code read the same whatever platform
   published them. See
-  [what's new in 1.5](docs/releases/2026-11-29-calm-1.5.1.md).
+  [what's new in 1.5](docs/releases/2026-12-30-calm-1.5.2.md).
 
 ## Screenshots
 
@@ -175,6 +179,8 @@ The theme includes:
 - an intent-revealed active-section label on wide, precise-pointer layouts
 - 44-point marker targets and marker-only feedback on iPad
 - a rail-free compact layout for phone, Split View, and short coarse landscape
+- a pinch that swaps the text for its headings, also behind the reading time on
+  iPhone; page zoom is off in articles on touch screens to make room for it
 - textual source identity and conditional reading time in the opening metadata
 - no persistent statistics footer or visible word count
 - one faint update line after long articles, only in a release's first two weeks

@@ -237,6 +237,10 @@ const outlineArticle = ["Context", "Method", "Evidence", "Tradeoffs", "Practice"
 	.map((name) => `<h2>${name}</h2>${`<p>${paragraph}</p>`.repeat(10)}`)
 	.join("");
 
+// Whether the article is out of a screen reader's reach. With fingers it's only
+// hidden from it, which spares an iPhone from going over the whole article.
+const outOfReach = (page) => page.locator("article").evaluate((node) => node.inert || node.getAttribute("aria-hidden") === "true");
+
 // Two fingers moving from one distance apart to another. True if the page
 // blocked any of it.
 const pinchTo = (page, from, to) =>
@@ -270,11 +274,11 @@ test.describe("the outline, on a phone", () => {
 		await expect(outline).toBeVisible();
 		await expect(outline.locator(".calmRowName")).toHaveText([articleTitle, "Context", "Method", "Evidence", "Tradeoffs", "Practice", "Thanks"]);
 		await expect(outline.locator("[aria-current]")).toHaveCount(1);
-		await expect.poll(() => page.locator("article").evaluate((node) => node.inert)).toBe(true);
+		await expect.poll(() => outOfReach(page)).toBe(true);
 
 		await outline.getByRole("button", { name: "Tradeoffs" }).click();
 		await expect(page.locator(".calmFold")).toBeHidden();
-		expect(await page.locator("article").evaluate((node) => node.inert)).toBe(false);
+		expect(await outOfReach(page)).toBe(false);
 		const top = await page.locator("h2", { hasText: "Tradeoffs" }).evaluate((node) => node.getBoundingClientRect().top);
 		expect(Math.abs(top - 24)).toBeLessThan(3);
 	});
@@ -283,21 +287,31 @@ test.describe("the outline, on a phone", () => {
 		await page.setViewportSize({ width: 390, height: 760 });
 		await openPerfPage(page, perfPage(outlineArticle, themeScript));
 		await page.locator(".calmOpener").click();
-		await expect.poll(() => page.locator("article").evaluate((node) => node.inert)).toBe(true);
+		await expect.poll(() => outOfReach(page)).toBe(true);
 		await page.keyboard.press("Escape");
 		await expect(page.locator(".calmFold")).toBeHidden();
 		expect(await page.evaluate(() => window.scrollY)).toBe(0);
 		await expect(page.locator(".calmOpener")).toBeFocused();
 	});
 
-	test("@webkit folds on a pinch in, ignores a spread, and never blocks a touch", async ({ page }) => {
+	test("@webkit folds on a pinch in, ignores a spread, and never blocks one finger", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 760 });
 		await openPerfPage(page, perfPage(outlineArticle, themeScript));
 		await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
-		expect(await pinchTo(page, 150, 400), "a spread is left alone").toBe(false);
+		const oneFinger = await page.evaluate(() =>
+			["touchstart", "touchmove", "touchend"].map((type) => {
+				const touches = type === "touchend" ? [] : [{ clientX: 195, clientY: 380 }];
+				const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches });
+				document.body.dispatchEvent(event);
+				return event.defaultPrevented;
+			}),
+		);
+		expect(oneFinger, "scrolling stays the browser's").toEqual([false, false, false]);
+		// Two fingers are the page's from the start, or an iPhone scrolls along with them.
+		expect(await pinchTo(page, 150, 400), "two fingers don't scroll").toBe(true);
 		await page.waitForTimeout(500);
 		await expect(page.locator(".calmFold:not([hidden])")).toHaveCount(0);
-		expect(await pinchTo(page, 400, 150)).toBe(false);
+		expect(await pinchTo(page, 400, 150)).toBe(true);
 		await expect(page.locator(".calmFold")).toBeVisible();
 		await expect(page.locator(".calmFold .isHere")).toHaveCount(1);
 		expect(await page.evaluate(() => window.scrollY)).toBe(900);

@@ -1,13 +1,12 @@
 # Reading map, next: the pinch
 
-Not released. Raisul asked on 2026-12-28 for the dots to be more useful and
+In Calm 1.5.2. Raisul asked on 2026-12-28 for the dots to be more useful and
 faster, to reach the iPhone, and to use pinch or another gesture. He was shown
 several designs the same day and picked this pinch step by step (below). A new
 rail for the Mac and iPad was built to match it. He saw it beside the released
 one that evening and kept the released one: "First 3 row current better. Pinch
 add." So the Mac and iPad keep the released rail, names and column exactly, and
-the pinch is the one addition. He plans to release it with 1.5.2. None of that is
-a yes to release.
+the pinch is the one addition.
 
 ## What was true before
 
@@ -211,7 +210,9 @@ and a bar on the way back up.
 
 - The trackpad pinch hasn't run on a real Mac. The checks send the events WebKit
   sends (`gesturestart`, `gesturechange`), in a desktop Chromium.
-- This motion hasn't run on an iPhone, iPad or Mac, or in WebKit. Whether
-  the fixed zoom really holds inside NetNewsWire is the first thing to see there.
-- The Playwright suite is updated, with five tests for the pinch, but hasn't run.
-- `map-test/` and `scripts/map-test.mjs` go before a release.
+- Raisul tried it on Dec 29 and 30, on his iPhone at least: "Both feel right", then
+  "It feels ready". Nobody has said how it does on an iPad or a Mac.
+- The Playwright suite has five tests for the pinch. They pass in a desktop Chromium
+  through a stand-in; Playwright itself, in WebKit, hasn't run.
+- `map-test/` and `scripts/map-test.mjs`, which made the test copies and checks, are
+  in the history of PR #36 at 91014d3.
