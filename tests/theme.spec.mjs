@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { extractInlineScript } from "../scripts/extract-inline-script.mjs";
 import { componentArticle, componentSteps, instrumentScript, stressArticle } from "./stress-fixtures.mjs";
-import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, quoteCases, signupCases, taskCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
+import { blankCases, breakCases, buttonCases, captionCases, codeCases, codeTableCases, creditCases, floatCases, foldCases, footnoteCases, gistCardCases, gistCases, layoutCases, quietBoldCases, lineArtCases, poemCases, quoteCases, repeatedTitleCases, signupCases, taskCases, titleQuoteCases, videoFrameCases, withImages } from "./platform-fixtures.mjs";
 
 const stylesheet = readFileSync("Calm.nnwtheme/stylesheet.css", "utf8");
 const themeScript = extractInlineScript("Calm.nnwtheme/template.html");
@@ -2260,6 +2260,85 @@ test.describe("on a touch screen", () => {
 		});
 		expect(result).toEqual({ beforeEnd: true, before: true, m1: true, m2: true, fs: true, substack: true, above: true });
 	});
+});
+
+// The column is one width at every text size, on every device (Raisul, 2026-12-28).
+test("@webkit keeps one column width at every text size", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await loadFixture(page, { paragraphCount: 24 });
+	for (const size of ["smallText", "mediumText", "largeText", "xLargeText", "xxLargeText"]) {
+		const seen = await page.evaluate((name) => {
+			const body = document.getElementById("bodyContainer");
+			body.className = `articleBody ${name}`;
+			return { text: body.getBoundingClientRect().width, title: document.querySelector(".articleHeader").getBoundingClientRect().width };
+		}, size);
+		expect.soft(Math.abs(seen.text - 665), `${size}: column ${seen.text}`).toBeLessThan(1);
+		expect.soft(seen.title, `${size}: title as wide as the text`).toBe(seen.text);
+	}
+});
+
+test("@webkit curls straight quotes in titles, and leaves what can't be told apart", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const item of titleQuoteCases) {
+		const html = item.english === false ? "<p>Der Text und das Bild, nicht für die Leser und mit dem Ton, ist ein Test von der Redaktion.</p>" : `<p>${paragraph}</p><p>What the room gave me was an hour that nobody had plans for, and that is the point of it.</p>`;
+		await loadFixture(page, { paragraphCount: 0, title: item.title, html });
+		const text = await page.evaluate(() => ({ title: document.querySelector(".articleTitle h1").textContent, body: document.getElementById("bodyContainer").textContent.includes("“") }));
+		expect.soft(text.title, item.platform).toBe(item.curled);
+		expect.soft(text.body, `${item.platform}: article text untouched`).toBe(false);
+	}
+	// With no article text to go by, paired quotes stay and apostrophes still change.
+	await loadFixture(page, { paragraphCount: 0, title: `"Frozen" Isn't Over` });
+	expect(await page.locator(".articleTitle h1").textContent()).toBe(`"Frozen" Isn’t Over`);
+});
+
+test("@webkit sets poems from every platform as article text with their lines, and leaves code alone", async ({ page }) => {
+	for (const width of [390, 1280]) {
+		for (const item of poemCases) {
+			await loadCase(page, item.html, width);
+			const seen = await page.evaluate(() => {
+				const pre = document.getElementById("p");
+				const style = getComputedStyle(pre);
+				const body = getComputedStyle(document.getElementById("bodyContainer"));
+				const range = document.createRange();
+				range.selectNodeContents(pre);
+				return {
+					asText: style.fontFamily === body.fontFamily && style.fontSize === body.fontSize && style.lineHeight === body.lineHeight,
+					plain: style.backgroundColor === "rgba(0, 0, 0, 0)" && style.paddingLeft === "0px",
+					indents: new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size,
+					copy: document.querySelectorAll(".calmCopy").length,
+					overflow: document.documentElement.scrollWidth - innerWidth,
+				};
+			});
+			expect.soft(seen.asText, `${item.platform} @${width}: article text`).toBe(item.poem);
+			expect.soft(seen.plain, `${item.platform} @${width}: no box`).toBe(item.poem);
+			if (item.poem) {
+				expect.soft(seen.indents, `${item.platform} @${width}: four lines`).toBeGreaterThanOrEqual(4);
+				expect.soft(seen.copy, `${item.platform} @${width}: no Copy`).toBe(0);
+			}
+			expect.soft(seen.overflow, `${item.platform} @${width}: fits`).toBeLessThanOrEqual(0);
+		}
+	}
+});
+
+test("@webkit hides an article's repeated title only when it opens with exactly that, and keeps the map right", async ({ page }) => {
+	for (const item of repeatedTitleCases) {
+		await loadFixture(page, { paragraphCount: 0, title: "Don't Rush the Morning", link: "https://blog.example.com/morning", html: withImages(item.html, svg) });
+		const seen = await page.evaluate(() => {
+			const next = document.querySelector("[data-calm-repeat] + *");
+			return { hidden: document.getElementById("t").getClientRects().length === 0, marked: document.querySelectorAll("[data-calm-repeat]").length, gap: next ? getComputedStyle(next).marginTop : "0px" };
+		});
+		expect.soft(seen.hidden, item.platform).toBe(item.hidden);
+		expect.soft(seen.marked, `${item.platform}: blocks hidden`).toBe(item.hidden ? 1 : 0);
+		expect.soft(seen.gap, `${item.platform}: no gap left behind`).toBe("0px");
+	}
+	// No title, nothing to repeat.
+	await loadFixture(page, { title: "", paragraphCount: 1, html: "" });
+	expect(await page.locator("[data-calm-repeat]").count()).toBe(0);
+});
+
+test("@webkit keeps the title steps under 10 ms on a huge article", async ({ page }) => {
+	const { steps } = await passTimes(page, `<div><div><h2>${articleTitle}</h2>${stressArticle()}</div></div>`);
+	expect(steps.hideRepeatedTitle + steps.curlTitleQuotes).toBeLessThan(10);
 });
 
 // The byline's dots sit between items. An item that starts a new line starts flush

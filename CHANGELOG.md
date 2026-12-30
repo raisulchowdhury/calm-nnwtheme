@@ -9,6 +9,11 @@
 - On iPhone and iPad, a pinch no longer zooms the words of an article. The text
   still follows the system text size, and pictures still open on a tap.
 - When the line under the title wraps, the new line no longer starts with a dot.
+- Straight quotes and apostrophes in a title are curled. Feet and inches,
+  code, and marks that could mean two things stay as they came.
+- Poems (WordPress's verse block and others) read as article text with their
+  line breaks, not as code.
+- A heading that repeats the title at the very start of an article is hidden.
 - On iPad, article text is larger: 20px at the default system text size,
   up from 17.5px, which was the Mac's size and read small on an iPad. It
   stays that size in portrait, landscape, Split View and a narrow

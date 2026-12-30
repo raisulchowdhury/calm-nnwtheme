@@ -392,3 +392,69 @@ export const gistCardCases = [
 	{ platform: "Another site's script", html: `<script src="https://example.com/gist.github.com/x.js"></script>`, card: null },
 	{ platform: "Code that mentions a gist", html: `<pre><code>&lt;script src="https://gist.github.com/example/0123456789abcdef.js"&gt;&lt;/script&gt;</code></pre>`, card: null },
 ];
+
+// Titles typed with straight quotes. `english` false is an article in another
+// language. Where `curled` equals the title, the title must not change.
+const same = (title, why, english = true) => ({ platform: `${why} (must not trigger)`, title, curled: title, english });
+export const titleQuoteCases = [
+	{ platform: "Apostrophes in English", title: "If You're So Smart, Why Aren't You Happy?", curled: "If You’re So Smart, Why Aren’t You Happy?" },
+	{ platform: "Double quotes around an apostrophe", title: `"Don't Rush," She Said`, curled: "“Don’t Rush,” She Said" },
+	{ platform: "A quote in single marks (BBC)", title: "Minister says 'no plans' for a tax rise", curled: "Minister says ‘no plans’ for a tax rise" },
+	{ platform: "Dropped century", title: "Best Films of '27", curled: "Best Films of ’27" },
+	{ platform: "Dropped century, plural", title: "The '90s Are Back", curled: "The ’90s Are Back" },
+	{ platform: "Whole decade", title: "The 1990's Web", curled: "The 1990’s Web" },
+	{ platform: "Plural possessive", title: "The Dogs' Dinner", curled: "The Dogs’ Dinner" },
+	{ platform: "Dropped letters", title: "'Tis the Season for Rock 'n' Roll", curled: "’Tis the Season for Rock ’n’ Roll" },
+	{ platform: "A quote that ends in a number", title: `"Blade Runner 2049" at Ten`, curled: "“Blade Runner 2049” at Ten" },
+	{ platform: "A quote beside inches", title: `The "Big" 12" Record`, curled: `The “Big” 12" Record` },
+	{ platform: "Markup inside the title", title: `The <em>Reader's</em> "Quiet" Hour`, curled: "The Reader’s “Quiet” Hour" },
+	{ platform: "French apostrophes", title: "L'homme de l'année", curled: "L’homme de l’année", english: false },
+	{ platform: "French guillemets keep their own marks", title: "« L'été »", curled: "« L’été »", english: false },
+	same(`Das "Wunder" von Bern`, "German uses other quote marks", false),
+	same("Der 'Fall' des Jahres", "Single quotes in German", false),
+	same("日本の'テスト'", "Japanese", false),
+	same(`He Is 5'10"`, "Feet and inches"),
+	same(`A 12" Skillet`, "Inches"),
+	same("5'x7' Rugs", "Feet by feet"),
+	same(`print("hi") Isn't Enough`, "Code"),
+	same("Use `don't` Here", "Code in backticks"),
+	same("Why f'(x) Matters", "A derivative"),
+	same("'Til Dogs' Day", "An opening mark that could be either"),
+	same(`An "Unfinished Quote`, "A quote with one half missing"),
+	same("Aloha From Hawai'i", "The okina"),
+	{ platform: "Code element in the title (must not trigger)", title: "Why <code>'use strict'</code> Isn't Dead", curled: "Why 'use strict' Isn't Dead" },
+];
+
+// Poems sent in a <pre>. Each reads as article text with its lines and indents
+// kept, and gets no Copy button. `poem` false must stay a code block.
+const verse = "The harbour keeps its lamps alight,\n    a row of small beliefs,\nand every boat that sleeps tonight\n    has folded up its griefs.";
+export const poemCases = [
+	{ platform: "WordPress verse block", html: `<pre id="p" class="wp-block-verse">${verse}</pre>`, poem: true },
+	{ platform: "WordPress verse block with line breaks and markup", html: `<pre id="p" class="wp-block-verse has-text-align-left">${verse.replace(/\n/g, "<br>").replace("lamps", "<em>lamps</em>")}</pre>`, poem: true },
+	{ platform: "WordPress verse block through FreshRSS", html: `<pre id="p" data-sanitized-class="wp-block-verse">${verse}</pre>`, poem: true },
+	{ platform: "Asciidoctor verse block", html: `<div class="verseblock"><pre id="p" class="content">${verse}</pre></div>`, poem: true },
+	{ platform: "Hand-marked poem", html: `<pre id="p" class="poem">${verse}</pre>`, poem: true },
+	{ platform: "WordPress code block (must not trigger)", html: `<pre id="p" class="wp-block-code"><code>${verse}</code></pre>`, poem: false },
+	{ platform: "WordPress preformatted block (must not trigger)", html: `<pre id="p" class="wp-block-preformatted">${verse}</pre>`, poem: false },
+	{ platform: "The Verse programming language (must not trigger)", html: `<pre id="p" class="language-verse"><code class="language-verse">${verse}</code></pre>`, poem: false },
+	{ platform: "Code whose class is the bare word verse (must not trigger)", html: `<pre id="p" class="verse"><code>${verse}</code></pre>`, poem: false },
+	{ platform: "Plain pre (must not trigger)", html: `<pre id="p">${verse}</pre>`, poem: false },
+];
+
+// Articles that open with their own title. The title is "Don't Rush the Morning".
+export const repeatedTitleCases = [
+	{ platform: "Medium: h3 first", html: `<h3 id="t">Don't Rush the Morning</h3><p>${line}.</p>`, hidden: true },
+	{ platform: "Curly in the body, straight in the title", html: `<h1 id="t">Don’t Rush the Morning</h1><p>${line}.</p>`, hidden: true },
+	{ platform: "Reader View: inside wrappers, after a blank block", html: `<div><article><p>&nbsp;</p><header><h1 id="t"> Don't Rush\n the Morning </h1></header><p>${line}.</p></article></div>`, hidden: true },
+	{ platform: "Heading linked to the post itself", html: `<h2 id="t"><a href="https://blog.example.com/morning/?utm_source=rss">Don't Rush the Morning</a></h2><p>${line}.</p>`, hidden: true },
+	{ platform: "Heading with an anchor link", html: `<h2 id="t"><a href="#t">Don't Rush the Morning</a></h2><p>${line}.</p>`, hidden: true },
+	{ platform: "Later in the article (must not trigger)", html: `<p>${line}.</p><h2 id="t">Don't Rush the Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "After a picture (must not trigger)", html: `<img src="IMG" width="1200" height="800" alt=""><h2 id="t">Don't Rush the Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "After loose text (must not trigger)", html: `By Ana Whitlock<h2 id="t">Don't Rush the Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Says more than the title (must not trigger)", html: `<h2 id="t">Don't Rush the Morning, Part Two</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Says less than the title (must not trigger)", html: `<h2 id="t">The Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Not a heading (must not trigger)", html: `<p id="t">Don't Rush the Morning</p><p>${line}.</p>`, hidden: false },
+	{ platform: "Heading that links somewhere else, a link post (must not trigger)", html: `<h2 id="t"><a href="https://other.example.net/essay">Don't Rush the Morning</a></h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Heading that holds a picture (must not trigger)", html: `<h1 id="t">Don't Rush the Morning <img src="IMG" width="1200" height="800" alt=""></h1><p>${line}.</p>`, hidden: false },
+	{ platform: "Heading a contents list points to (must not trigger)", html: `<h2 id="t">Don't Rush the Morning</h2><ul><li><a href="#t">Don't Rush the Morning</a></li></ul><p>${line}.</p>`, hidden: false },
+];

@@ -281,6 +281,15 @@ article {
 	display: none !important;
 }
 
+/* The article's own title, sent again as its first heading. */
+.articleBody [data-calm-repeat] {
+	display: none !important;
+}
+
+.articleBody [data-calm-repeat] + * {
+	margin-top: 0;
+}
+
 .articleBody [data-calm-blank="clear"] {
 	display: block !important;
 	height: 0;
@@ -899,6 +908,27 @@ pre code {
 	padding: 0;
 	background: transparent;
 	font-size: inherit;
+}
+
+/*
+ * Poems. A <pre> only so the poet's line breaks and indents hold, so it reads
+ * as the article's own text: no code face, box or side-scrolling. A line too
+ * long for the column wraps. The theme script leaves these out of Copy; keep
+ * its list the same.
+ */
+.articleBody pre:is(.wp-block-verse, [data-sanitized-class~="wp-block-verse"], .verseblock > pre),
+.articleBody pre:is(.verse, .poem, .poetry):not(:has(code)) {
+	margin: calc(1rem + (var(--reader-font-size, var(--reader-base-size)) - var(--reader-base-size)) * 0.9) 0;
+	padding: 0;
+	overflow: visible;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-variant-numeric: inherit;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	text-wrap: wrap;
 }
 
 /*
