@@ -1046,6 +1046,8 @@ test("@webkit adds nothing to the Mac's page, and a trackpad pinch opens the out
 });
 
 test("@visual matches the canonical compact reading surface", async ({ page }) => {
+	// Text is drawn differently on each system, and the one reference is from Linux.
+	test.skip(process.platform !== "linux", "The reference picture is Linux-only");
 	await page.setViewportSize({ width: 390, height: 844 });
 	await loadFixture(page, { paragraphCount: 6, image: true });
 	await expect(page).toHaveScreenshot("calm-compact.png", {
@@ -3068,9 +3070,15 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 						const rtl = dir === "rtl";
 						const items = Array.from(row.children).filter((item) => item.getClientRects().length && item.textContent.trim());
 						const text = items.map((item) => {
-							const range = document.createRange();
-							range.selectNodeContents(item);
-							const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+							// Words only. A range over the whole item also returns the box of a link inside
+							// it, which on a phone is a full line tall and starts above the words.
+							const words = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+							const rects = [];
+							while (words.nextNode()) {
+								const range = document.createRange();
+								range.selectNodeContents(words.currentNode);
+								rects.push(...Array.from(range.getClientRects()).filter((rect) => rect.width > 0));
+							}
 							const lineTop = Math.min(...rects.map((rect) => rect.top));
 							const line = rects.filter((rect) => rect.top < lineTop + 4);
 							const start = rtl ? edge.right - Math.max(...line.map((rect) => rect.right)) : Math.min(...line.map((rect) => rect.left)) - edge.left;
@@ -3107,7 +3115,7 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 							expect.soft(Math.abs(item.start), `${where}: wrapped item flush, got ${item.start}`).toBeLessThan(1);
 						} else {
 							inline += 1;
-							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1.5);
+							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1);
 							expect.soft(Math.abs(item.space - seen.gap), `${where}: room for one dot, got ${item.space}`).toBeLessThan(1);
 						}
 					}
