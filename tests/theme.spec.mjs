@@ -347,6 +347,8 @@ test("@webkit adds nothing to the Mac's page, and a trackpad pinch opens the out
 });
 
 test("@visual matches the canonical compact reading surface", async ({ page }) => {
+	// Text is drawn differently on each system, and the one reference is from Linux.
+	test.skip(process.platform !== "linux", "The reference picture is Linux-only");
 	await page.setViewportSize({ width: 390, height: 844 });
 	await loadFixture(page, { paragraphCount: 6, image: true });
 	await expect(page).toHaveScreenshot("calm-compact.png", {
@@ -731,10 +733,16 @@ test("@webkit quiets NetNewsWire 7.3 podcast captions", async ({ page }) => {
 			<div class="nnw-primary-media"><div class="nnw-enclosure nnw-enclosure-audio" id="untitled"><audio controls preload="none"></audio><div class="nnw-enclosure-caption"><a href="https://example.com/a9606f26acc6870494c29aa0a5007a9d.mp3">a9606f26acc6870494c29aa0a5007a9d.mp3</a> · 53.8 MB</div></div></div>
 			<div id="bodyContainer" class="articleBody mediumText"><p>${paragraph}</p></div>
 			<div class="nnw-enclosures"><div class="nnw-enclosure nnw-enclosure-audio" id="titled"><audio controls preload="none"></audio><div class="nnw-enclosure-caption">Episode 311 · 1:54:09 · 54.9 MB</div></div>
-			<div class="nnw-enclosure nnw-enclosure-audio" id="short"><audio controls preload="none"></audio><div class="nnw-enclosure-caption">42:31</div></div></div>
+			<div class="nnw-enclosure nnw-enclosure-audio" id="short"><audio controls preload="none"></audio><div class="nnw-enclosure-caption">42:31</div></div>
+			<div class="nnw-enclosure nnw-enclosure-audio" id="timed"><audio controls preload="none"></audio><div class="nnw-enclosure-caption"><a href="https://example.com/audio.mp3?a=1&amp;b=2">audio.mp3</a> · 1:12:40 · 69.8 MB</div></div></div>
 		</article>
 		<script>${themeScript}</script></body></html>`);
-	await expect(page.locator("#untitled .nnw-enclosure-caption")).toBeHidden();
+	// With no title, the link to the file is the only way to open, copy or download the episode.
+	await expect(page.locator("#untitled .nnw-enclosure-caption")).toBeVisible();
+	await expect(page.locator("#untitled .nnw-enclosure-caption")).toHaveText("Audio file");
+	await expect(page.locator("#untitled a")).toHaveAttribute("href", "https://example.com/a9606f26acc6870494c29aa0a5007a9d.mp3");
+	await expect(page.locator("#timed .nnw-enclosure-caption")).toHaveText("1 hr 13 min · Audio file");
+	await expect(page.locator("#timed a")).toHaveAttribute("href", "https://example.com/audio.mp3?a=1&b=2");
 	await expect(page.locator("#titled .nnw-enclosure-caption")).toHaveText("Episode 311 · 1 hr 54 min");
 	await expect(page.locator("#short .nnw-enclosure-caption")).toHaveText("43 min");
 });
@@ -792,15 +800,21 @@ test("@webkit shows Substack and Ghost link cards as one quiet box", async ({ pa
 	await page.setViewportSize({ width: 390, height: 844 });
 	await loadFixture(page, {
 		paragraphCount: 1,
-		html: `<div class="embedded-post-wrap"><a class="embedded-post" href="https://example.com/p"><div class="embedded-post-header"><span class="embedded-post-publication-name">SemiAnalysis</span></div><div class="embedded-post-title-wrapper"><div class="embedded-post-title">A post</div></div><div class="embedded-post-body">${paragraph} ${paragraph}</div><div class="embedded-post-cta-wrapper"><span class="embedded-post-cta">Read more</span></div><div class="embedded-post-meta" id="meta">7 days ago · 338 likes · 4 comments</div></a></div>
+		html: `<div class="embedded-post-wrap"><a class="embedded-post" href="https://example.com/p"><div class="embedded-post-header"><span class="embedded-post-publication-name">SemiAnalysis</span></div><div class="embedded-post-title-wrapper"><div class="embedded-post-title">A post</div></div><div class="embedded-post-body">${paragraph} ${paragraph}</div><div class="embedded-post-cta-wrapper"><span class="embedded-post-cta">Read more</span></div><div class="embedded-post-meta" id="meta">7 years ago · 338 likes · 4 comments · Byrne Hobart</div></a></div>
+			<div class="embedded-post-wrap"><a class="embedded-post" href="https://example.com/q"><div class="embedded-post-header"><span class="embedded-post-publication-name">Not Boring by Packy McCormick</span></div><div class="embedded-post-title-wrapper"><div class="embedded-post-title">Another post</div></div><div class="embedded-post-meta" id="named">a month ago · 1 like · Packy McCormick</div></a></div>
+			<div class="embedded-post-wrap"><a class="embedded-post" href="https://example.com/r"><div class="embedded-post-title-wrapper"><div class="embedded-post-title">A third</div></div><div class="embedded-post-meta" id="counts">1.2K likes · 1 comment</div></a></div>
 			<figure class="kg-card kg-bookmark-card"><a class="kg-bookmark-container" id="bookmark" href="https://example.com/b"><div class="kg-bookmark-content"><div class="kg-bookmark-title">A bookmark</div><div class="kg-bookmark-description">${paragraph}</div></div></a></figure>`,
 	});
-	await expect(page.locator("#meta")).toBeHidden();
+	// How old a linked post is stays, and an author the card hasn't named; the counts go.
+	await expect(page.locator("#meta")).toBeVisible();
+	await expect(page.locator("#meta")).toHaveText("7 years ago · Byrne Hobart");
+	await expect(page.locator("#named")).toHaveText("a month ago");
+	await expect(page.locator("#counts")).toBeHidden();
 	await expect(page.locator(".embedded-post-cta")).toBeHidden();
-	await expect(page.locator(".embedded-post")).toHaveCSS("text-decoration-line", "none");
+	await expect(page.locator(".embedded-post").first()).toHaveCSS("text-decoration-line", "none");
 	await expect(page.locator("#bookmark")).toHaveCSS("border-top-style", "solid");
 	// Quiet: the title in the body's weight, not a second headline, and two lines of text.
-	for (const title of [".embedded-post-title", ".kg-bookmark-title"]) await expect(page.locator(title)).toHaveCSS("font-weight", "400");
+	for (const title of [".embedded-post-title", ".kg-bookmark-title"]) await expect(page.locator(title).first()).toHaveCSS("font-weight", "400");
 	for (const text of [".embedded-post-body", ".kg-bookmark-description"]) await expect(page.locator(text)).toHaveCSS("-webkit-line-clamp", "2");
 });
 
@@ -2369,9 +2383,15 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 						const rtl = dir === "rtl";
 						const items = Array.from(row.children).filter((item) => item.getClientRects().length && item.textContent.trim());
 						const text = items.map((item) => {
-							const range = document.createRange();
-							range.selectNodeContents(item);
-							const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+							// Words only. A range over the whole item also returns the box of a link inside
+							// it, which on a phone is a full line tall and starts above the words.
+							const words = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+							const rects = [];
+							while (words.nextNode()) {
+								const range = document.createRange();
+								range.selectNodeContents(words.currentNode);
+								rects.push(...Array.from(range.getClientRects()).filter((rect) => rect.width > 0));
+							}
 							const lineTop = Math.min(...rects.map((rect) => rect.top));
 							const line = rects.filter((rect) => rect.top < lineTop + 4);
 							const start = rtl ? edge.right - Math.max(...line.map((rect) => rect.right)) : Math.min(...line.map((rect) => rect.left)) - edge.left;
@@ -2408,7 +2428,7 @@ test("@webkit never starts a wrapped byline line with a dot", async ({ page }) =
 							expect.soft(Math.abs(item.start), `${where}: wrapped item flush, got ${item.start}`).toBeLessThan(1);
 						} else {
 							inline += 1;
-							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1.5);
+							expect.soft(Math.abs(item.level), `${where}: on one level, give or take pixel rounding`).toBeLessThan(1);
 							expect.soft(Math.abs(item.space - seen.gap), `${where}: room for one dot, got ${item.space}`).toBeLessThan(1);
 						}
 					}

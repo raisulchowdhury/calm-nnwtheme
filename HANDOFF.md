@@ -157,7 +157,7 @@ Start a fresh session here. Read `AGENTS.md` first: its rules bind every change.
 - **Release notes:** `docs/releases/2026-11-29-calm-1.5.1.md` leads with 1.5.1's fixes, then lists everything new in 1.5, so the posts link to `/releases/latest`. Pictures are `assets/releases/1.5.1-*.jpg`.
 - **Branch `calm-dynamic-type`:** the working branch the release was cut from; its tree matches the PR apart from the release bump.
 - **Launch plan:** `docs/launch/2026-11-30-calm-1.5-launch-plan.md`. Posts go out Monday Nov 30 and every post is Raisul's to send. Next steps there: the Monday posts (Raisul sends them), then replies.
-- **Tests:** `npm test`, then `npx playwright test --trace off --reporter=line`. On a Mac one `@visual` failure is expected because the reference image is Linux-only; delete the `*darwin*.png` it leaves.
+- **Tests:** `npm test`, then `npx playwright test --trace off --reporter=line`. The `@visual` test runs on Linux only, where its reference image was made, and is skipped on a Mac.
 - **Live check of 1.5.0:** `docs/verification/2026-11-28-nnw-live/REPORT.md` (local only, untracked).
 - **Mac test install:** `CalmDev.nnwtheme` in NetNewsWire's Themes folder is theme version 15 from 2026-11-26, older than 1.5.0. Calm (1.5.0) is the selected theme.
 - **Branch `preview/calmdev`:** already deleted from GitHub.

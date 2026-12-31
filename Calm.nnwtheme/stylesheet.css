@@ -2039,8 +2039,8 @@ sub {
  * Link cards: a post Substack embeds from another newsletter, and Ghost's
  * bookmark cards. A linked post extends the article rather than starting a
  * second one, so the card is quiet: the title in the body face and weight,
- * two muted lines of its text, and the source. Likes, comment counts, and
- * "Read more" stay on the site.
+ * two muted lines of its text, the source, and how old it is. Likes, comment
+ * counts, and "Read more" stay on the site.
  */
 .articleBody .embedded-post,
 .articleBody .kg-bookmark-container {
@@ -2117,8 +2117,17 @@ sub {
 	font-size: inherit;
 }
 
+/* How old the linked post is (the script drops the counts, see keepCardDates). */
+.articleBody .embedded-post-meta {
+	margin-top: 0.5em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.7em;
+	line-height: 1.3;
+}
+
+.articleBody .embedded-post-meta[hidden],
 .articleBody .embedded-post-cta-wrapper,
-.articleBody .embedded-post-meta,
 .articleBody .kg-bookmark-thumbnail {
 	display: none;
 }
@@ -2421,7 +2430,8 @@ sub {
 
 /*
  * NetNewsWire 7.3 podcast audio: the player, then the episode's title and
- * length in one muted line (the script drops the file name and size).
+ * length in one muted line, with a link to the file when the feed has no title
+ * (the script drops the file name and size).
  */
 .nnw-enclosure-audio .nnw-enclosure-caption {
 	margin-top: 0.5rem;

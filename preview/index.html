@@ -330,13 +330,14 @@
 	// Many WordPress feeds end each post with "The post <title> appeared first
 	// on <site>." (WPBeginner: "first appeared on"), Medium with "<title> was
 	// originally published in <publication> on Medium, where people are
-	// continuing the conversation...", and OMG! Ubuntu with "You're reading
-	// <title>, a blog post from <site>. Do not reproduce elsewhere without
-	// permission." The sites never show these lines. Hide one when it is the
-	// article's last block and holds the two links, to the post and the site.
-	var feedCreditPatterns = [/^(?:The post|Der Beitrag|L['\u2019]article|La entrada|Il post|O post|Het bericht|Inl\u00e4gget|Indl\u00e6gget) [\s\S]{1,300} (?:appeared first on|first appeared on|erschien zuerst auf|est apparu en premier sur|apareci\u00f3 primero en|\u00e8 apparso per primo su|apareceu primeiro em|verscheen eerst op|d\u00f6k upp f\u00f6rst p\u00e5|dukkede op f\u00f8rst p\u00e5) [\s\S]{1,200}$/i,
-		/^[\s\S]{1,300} was originally published in [\s\S]{1,200} on Medium, where people are continuing the conversation by highlighting and responding to this story\.?$/,
-		/^You['\u2019]re reading [\s\S]{1,300}, a blog post from [\s\S]{1,200}\. Do not reproduce elsewhere without permission\.?$/];
+	// continuing the conversation...". The sites never show these lines. Hide one
+	// when it is the article's last block and says nothing else: exactly the
+	// routine words, with a link each (LINK here) to the post and the site. One
+	// extra word, such as "Do not reproduce elsewhere without permission", and
+	// the whole line stays, because the publisher wrote it for readers.
+	var feedCreditPatterns = [/^(?:The post|Der Beitrag|L['\u2019]article|La entrada|Il post|O post|Het bericht|Inl\u00e4gget|Indl\u00e6gget) LINK (?:appeared first on|first appeared on|erschien zuerst auf|est apparu en premier sur|apareci\u00f3 primero en|\u00e8 apparso per primo su|apareceu primeiro em|verscheen eerst op|d\u00f6k upp f\u00f6rst p\u00e5|dukkede op f\u00f8rst p\u00e5) LINK ?\.?$/i,
+		/^LINK was originally published in LINK on Medium, where people are continuing the conversation by highlighting and responding to this story ?\.?$/,
+		/^You['\u2019]re reading LINK ?, a blog post from LINK ?\.?$/];
 
 	function hideFeedCredit() {
 		if (!body) {
@@ -372,10 +373,14 @@
 				container = null;
 			}
 		}
-		if (!last || last.tagName !== "P" || last.querySelectorAll("a").length < 2) {
+		if (!last || last.tagName !== "P" || last.querySelectorAll("a").length !== 2) {
 			return;
 		}
-		var text = (last.textContent || "").replace(/\s+/g, " ").trim();
+		var line = last.cloneNode(true);
+		Array.prototype.forEach.call(line.querySelectorAll("a"), function (link) {
+			link.textContent = " LINK ";
+		});
+		var text = (line.textContent || "").replace(/\s+/g, " ").trim();
 		if (!feedCreditPatterns.some(function (pattern) { return pattern.test(text); })) {
 			return;
 		}
@@ -852,17 +857,24 @@
 	}
 
 	// NetNewsWire captions a podcast player with "title · duration · size",
-	// and with the audio file's name when the feed gives no title. Keep the
-	// title and say the duration in words; drop the file name and size.
+	// and with a link named after the audio file when the feed gives no title.
+	// Keep the title, say the duration in words and drop the size. The link stays,
+	// last and in plain words: it's how a reader opens, copies or downloads the
+	// episode, which the player alone doesn't offer.
 	function quietAudioCaptions() {
 		var captions = document.querySelectorAll ? document.querySelectorAll(".nnw-enclosure-audio .nnw-enclosure-caption") : [];
 		Array.prototype.forEach.call(captions, function (caption) {
 			var parts = caption.innerHTML.split(" · ");
 			var kept = [];
+			var file = "";
 			parts.forEach(function (part) {
 				var text = part.replace(/<[^>]*>/g, "").trim();
 				var time = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(text);
-				if (!text || /^[\d.,]+\s?(?:bytes|KB|MB|GB)$/i.test(text) || (/^<a\b/i.test(part.trim()) && /\.(?:mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|m4v|mov)$/i.test(text))) {
+				if (!text || /^[\d.,]+\s?(?:bytes|KB|MB|GB)$/i.test(text)) {
+					return;
+				}
+				if (/^<a\b/i.test(part.trim()) && /\.(?:mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|m4v|mov)$/i.test(text)) {
+					file = part.trim().replace(/>[\s\S]*$/, ">Audio file</a>");
 					return;
 				}
 				if (time) {
@@ -877,11 +889,35 @@
 				}
 				kept.push(part);
 			});
+			if (file) {
+				kept.push(file);
+			}
 			if (kept.length) {
 				caption.innerHTML = kept.join(" · ");
 			} else {
 				caption.hidden = true;
 			}
+		});
+	}
+
+	// Substack ends a linked post's card with "7 years ago · 12 likes · 3 comments
+	// · Author". The counts stay on the site. The age matters when reading the
+	// article around it, and so does an author the card hasn't named yet.
+	function keepCardDates() {
+		if (!body) {
+			return;
+		}
+		Array.prototype.forEach.call(body.querySelectorAll(".embedded-post-meta"), function (meta) {
+			var card = meta.closest(".embedded-post");
+			var name = card && card.querySelector(".embedded-post-publication-name");
+			var named = name ? name.textContent.toLowerCase() : "";
+			var kept = (meta.textContent || "").split("·").map(function (part) {
+				return part.replace(/\s+/g, " ").trim();
+			}).filter(function (part) {
+				return part && !/^[\d.,]+\s?[KM]?\s(?:likes?|comments?|restacks?|shares?)$/i.test(part) && named.indexOf(part.toLowerCase()) < 0;
+			});
+			meta.textContent = kept.join(" · ");
+			meta.hidden = !kept.length;
 		});
 	}
 
@@ -3147,6 +3183,7 @@
 	safely(layoutGalleries);
 	safely(showVideoThumbnails);
 	safely(quietAudioCaptions);
+	safely(keepCardDates);
 	safely(dropDuplicateLeadImage);
 	safely(matchTweetTheme);
 	hideBlankBlocks();

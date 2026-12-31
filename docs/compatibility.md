@@ -91,6 +91,9 @@ Known limits and why they stay:
 - **Hugo line-number tables.** Chroma puts each column's `<pre>` inside a table, and Calm skips `<pre>` in tables so a table of code samples doesn't sprout buttons. Copying from these blocks still works by selection.
 - **Quarto bare footnote numbers.** With no link to follow, there is nothing to open.
 - **Credit lines followed by more content.** Calm hides a credit only when it is the article's last block, so a sentence in the middle of a post that happens to match is never hidden.
+- **Credit lines with anything else in them.** Calm hides a credit only when the line is the platform's routine wording, word for word, around exactly two links: the post and the site. One more word or link (OMG! Ubuntu's "Do not reproduce elsewhere without permission", a rights notice, a paid-post note) keeps the whole line. When in doubt it stays.
+- **An audio file's link stays.** Under a player Calm swaps a file name for the words "Audio file" and drops the size, but keeps the link, because it's the only way to open, copy or download the episode.
+- **A linked post's age stays.** On a Substack card Calm drops likes, comments and an author the card already names, and keeps the date or age.
 - **Duplicate lead image.** The corpus saves no lead-image URL, so this check is covered by the synthetic tests only.
 - **Classes FreshRSS renames.** FreshRSS moves classes into `data-sanitized-class`. The button, caption and task-list rules go by class, so through FreshRSS those stay at the feed's default look (a sign-up form is still hidden when it has an email field and posts to a mailing address). Calm covers `data-sanitized-class` only for Substack's image buttons so far.
 - **Space a hidden form's wrapper leaves.** MacRumors wraps its form in a `div` with its own `margin-bottom: 2em` and break runs, so a little more space than a paragraph gap stays where the form was.
