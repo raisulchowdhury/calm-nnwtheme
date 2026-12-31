@@ -26,11 +26,19 @@ for (const file of files) {
 	const html = join(work, file.replace(/\.json$/, ".html"));
 	writeFileSync(html, buildPage({ theme: join(root, "Calm.nnwtheme"), article }));
 	const source = article.contentHTML || "";
+	// Some feeds send a script that calls a library only their own site loads. That
+	// error is theirs, and it stops nothing in Calm, so it's listed apart.
+	const feedScripts = Array.from(source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi), (match) => match[1]).join("\n");
+	const isTheirs = (message) => {
+		const missing = message.match(/^Can't find variable: ([\w$]+)$/);
+		return Boolean(missing) && feedScripts.split(/[^\w$]+/).includes(missing[1]);
+	};
 	for (const width of [390, 900]) {
 		const page = await browser.newPage({ viewport: { width, height: 900 } });
 		const errors = [];
+		const feedErrors = [];
 		// main_mac.js (not loaded here) defines postRenderProcessing; feeds' own inline scripts may fail too.
-		page.on("pageerror", (error) => { if (!/postRenderProcessing/.test(error.message)) errors.push(error.message); });
+		page.on("pageerror", (error) => { if (!/postRenderProcessing/.test(error.message)) (isTheirs(error.message) ? feedErrors : errors).push(error.message); });
 		await page.route(/^https?:/, (route) => route.abort());
 		await page.goto("file://" + html, { waitUntil: "load" }).catch((error) => errors.push("load: " + error.message));
 		await page.waitForTimeout(150);
@@ -81,7 +89,7 @@ for (const file of files) {
 			};
 		});
 		report.sourceBrs = (source.match(/<br\b/gi) || []).length;
-		results.push({ file, width, errors, ...report });
+		results.push({ file, width, errors, feedErrors, ...report });
 		await page.close();
 	}
 }
@@ -91,6 +99,7 @@ if (jsonOut) writeFileSync(jsonOut, JSON.stringify(results, null, 1));
 for (const r of results) {
 	const flags = [];
 	if (r.errors.length) flags.push(`ERRORS ${r.errors.join(" | ").slice(0, 160)}`);
+	if (r.feedErrors.length) flags.push(`FEED-SCRIPT ${r.feedErrors.join(" | ").slice(0, 160)}`);
 	if (r.pageOverflow > 0 || r.overflow.length) flags.push(`OVERFLOW ${r.pageOverflow}px ${r.overflow.join(", ")}`);
 	if (r.footnoteMisses.length) flags.push(`FOOTNOTE-MISS ${r.footnoteMisses.join(" ")}`);
 	if (r.credit.length) flags.push(`CREDIT "${r.credit.join(" / ")}"`);

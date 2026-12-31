@@ -137,7 +137,13 @@ export const creditCases = [
 		hidden: ["hidden", "rule"],
 		kept: ["kept"],
 	},
-	{ platform: "OMG! Ubuntu", html: `<p id="kept">${line}.</p><p id="hidden">You’re reading <a href="https://example.com/p">A Title</a>, a blog post from <a href="https://example.com">Example</a>. Do not reproduce elsewhere without permission.</p>`, hidden: ["hidden"], kept: ["kept"] },
+	{ platform: "You're reading, a blog post from", html: `<p id="kept">${line}.</p><p id="hidden">You’re reading <a href="https://example.com/p">A Title</a>, a blog post from <a href="https://example.com">Example</a>.</p>`, hidden: ["hidden"], kept: ["kept"] },
+	// A credit with anything else in it stays whole.
+	{ platform: "OMG! Ubuntu's request not to copy", html: `<p>${line}.</p><p id="kept">You’re reading <a href="https://example.com/p">A Title</a>, a blog post from <a href="https://example.com">Example</a>. Do not reproduce elsewhere without permission.</p>`, hidden: [], kept: ["kept"] },
+	{ platform: "WordPress with a rights notice after it", html: `<p>${line}.</p><p id="kept">The post <a href="https://example.com/p">A Title</a> appeared first on <a href="https://example.com">Example</a>. All rights reserved.</p>`, hidden: [], kept: ["kept"] },
+	{ platform: "WordPress with a word after the title", html: `<p>${line}.</p><p id="kept">The post <a href="https://example.com/p">A Title</a> (sponsored) appeared first on <a href="https://example.com">Example</a>.</p>`, hidden: [], kept: ["kept"] },
+	{ platform: "WordPress with a third link", html: `<p>${line}.</p><p id="kept">The post <a href="https://example.com/p">A Title</a> appeared first on <a href="https://example.com">Example</a>. <a href="https://example.com/fix">Report a correction</a></p>`, hidden: [], kept: ["kept"] },
+	{ platform: "Medium with a disclosure before it", html: `<p>${line}.</p><p id="kept">Paid partnership. <a href="https://example.com/p">A Title</a> was originally published in <a href="https://example.com">Example</a> on Medium, where people are continuing the conversation by highlighting and responding to this story.</p>`, hidden: [], kept: ["kept"] },
 	{ platform: "Not a credit: the phrase mid-article", html: `<p id="early">The post <a href="https://example.com/a">A</a> appeared first on <a href="https://example.com">B</a>.</p><p id="kept">${line}.</p>`, hidden: [], kept: ["early", "kept"] },
 	{ platform: "Not a credit: one link only", html: `<p id="kept">The post about <a href="https://example.com/a">cats</a> appeared first on our old site, years ago.</p>`, hidden: [], kept: ["kept"] },
 	{ platform: "Not a credit: a real ending that mentions Medium", html: `<p id="kept">This essay <a href="https://example.com/a">was originally published</a> in <a href="https://example.com">my newsletter</a> on Medium, and I rewrote it since.</p>`, hidden: [], kept: ["kept"] },
@@ -357,4 +363,111 @@ export const floatCases = [
 	{ platform: "WordPress (Prof G) small inline float", html: `<p>${line}.</p><img id="pic" src="IMG" width="268" height="339" style="width:100%; float:left" alt=""><p>${line}.</p><h2>A heading</h2>`, natural: 268, keeps: true },
 	{ platform: "WordPress alignleft with width 100%", html: `<p>${line}.</p><img id="pic" class="alignleft" src="IMG" width="268" height="339" style="width: 100%" alt=""><p>${line}.</p>`, natural: 268, keeps: true },
 	{ platform: "Not floated: a full-width picture stays full width", html: `<p>${line}.</p><img id="pic" src="IMG" width="268" height="339" style="width:100%" alt=""><p>${line}.</p>`, natural: 268, keeps: false },
+];
+
+// Fold-out sections. `arrow` is whether Calm draws its arrow before the title;
+// `title` is the text the reader should see, spaces included.
+export const foldCases = [
+	{ platform: "WordPress details block", html: `<details class="wp-block-details"><summary>Show the list</summary><p>${line}.</p></details>`, title: "Show the list", arrow: true },
+	{ platform: "Title with code, bold and italic words", html: `<details><summary>Show <code>one</code> thing <b>now</b> <em>please</em></summary><p>${line}.</p></details>`, title: "Show one thing now please", arrow: true },
+	{ platform: "GitHub, heading as the title", html: `<details><summary><h3>Answers</h3></summary><p>${line}.</p></details>`, title: "Answers", arrow: true },
+	{ platform: "Title long enough to wrap", html: `<details><summary>${line}, and then goes on for a good while longer</summary><p>${line}.</p></details>`, title: `${line}, and then goes on for a good while longer`, arrow: true },
+	{ platform: "Ghost toggle (its own control)", html: `<div class="kg-card kg-toggle-card" data-kg-toggle-state="close"><div class="kg-toggle-heading"><h4 class="kg-toggle-heading-text">Question</h4></div><div class="kg-toggle-content"><p>${line}.</p></div></div>`, arrow: false },
+];
+
+// GitHub Gists. NetNewsWire runs the embed's script, which writes this markup,
+// then drops GitHub's stylesheet. `code` files are drawn as a code block.
+const gistMeta = `<div class="gist-meta"><a href="https://gist.github.com/example/0/raw/a" style="float:right">view raw</a><a href="https://gist.github.com/example/0#file-a">a</a> hosted with ❤ by <a href="https://github.com">GitHub</a></div>`;
+const gist = (inner) => `<div id="gist0123456789abcdef" class="gist"><div class="gist-file"><div class="gist-data"><div class="js-gist-file-update-container"><div class="file my-2"><div itemprop="text" class="Box-body p-0 blob-wrapper data">${inner}</div></div></div></div>${gistMeta}</div></div>`;
+export const gistCases = [
+	{ platform: "Gist, a code file", html: gist(`<table class="highlight js-file-line-container"><tr><td id="L1" class="blob-num" data-line-number="1"></td><td id="LC1" class="blob-code blob-code-inner">def a():</td></tr><tr><td id="L2" class="blob-num" data-line-number="2"></td><td id="LC2" class="blob-code blob-code-inner">    return 1</td></tr></table>`), code: true },
+	{ platform: "Gist, a Markdown file", html: gist(`<article class="markdown-body"><p>${line}.</p><table><tr><td>one</td><td>two</td></tr></table></article>`), code: false },
+	{ platform: "Not a gist: a table of code samples", html: `<table><tr><td><code>a</code></td><td>${line}</td></tr></table>`, code: false },
+];
+
+// Gist scripts, with the network blocked so they write nothing. `card` is the
+// link Calm should offer, or null where it must not offer one.
+export const gistCardCases = [
+	{ platform: "Gist with a user", html: `<script src="https://gist.github.com/example/0123456789abcdef.js"></script>`, card: "https://gist.github.com/example/0123456789abcdef", title: "Code on GitHub Gist" },
+	{ platform: "Gist with one file named", html: `<p><script src="https://gist.github.com/example/0123456789abcdef.js?file=count_birds.py"></script></p>`, card: "https://gist.github.com/example/0123456789abcdef#file-count_birds-py", title: "count_birds.py" },
+	{ platform: "Older gist, no user", html: `<script src="//gist.github.com/1234567.js"></script>`, card: "https://gist.github.com/1234567", title: "Code on GitHub Gist" },
+	{ platform: "Gist already on the page", html: `<script src="https://gist.github.com/example/0123456789abcdef.js"></script><div id="gist0123456789abcdef" class="gist">code</div>`, card: null },
+	{ platform: "Older gist on the page under another number", html: `<script src="https://gist.github.com/example/0123456789abcdef.js"></script><div id="gist14873282" class="gist"><div class="gist-meta"><a href="https://gist.github.com/example/0123456789abcdef/raw/a">view raw</a></div></div>`, card: null },
+	{ platform: "Missing gist beside a different one that loaded", html: `<script src="https://gist.github.com/example/0123456789abcdef.js"></script><div id="gist14873282" class="gist"><div class="gist-meta"><a href="https://gist.github.com/example/fedcba9876543210/raw/a">view raw</a></div></div>`, card: "https://gist.github.com/example/0123456789abcdef", title: "Code on GitHub Gist" },
+	{ platform: "A link to a gist", html: `<p><a href="https://gist.github.com/example/0123456789abcdef">my gist</a></p>`, card: null },
+	{ platform: "Another site's script", html: `<script src="https://example.com/gist.github.com/x.js"></script>`, card: null },
+	{ platform: "Code that mentions a gist", html: `<pre><code>&lt;script src="https://gist.github.com/example/0123456789abcdef.js"&gt;&lt;/script&gt;</code></pre>`, card: null },
+];
+
+// Titles typed with straight quotes. `english` false is an article in another
+// language. Where `curled` equals the title, the title must not change.
+const same = (title, why, english = true) => ({ platform: `${why} (must not trigger)`, title, curled: title, english });
+export const titleQuoteCases = [
+	{ platform: "Apostrophes in English", title: "If You're So Smart, Why Aren't You Happy?", curled: "If You’re So Smart, Why Aren’t You Happy?" },
+	{ platform: "Double quotes around an apostrophe", title: `"Don't Rush," She Said`, curled: "“Don’t Rush,” She Said" },
+	{ platform: "A quote in single marks (BBC)", title: "Minister says 'no plans' for a tax rise", curled: "Minister says ‘no plans’ for a tax rise" },
+	{ platform: "Dropped century", title: "Best Films of '27", curled: "Best Films of ’27" },
+	{ platform: "Dropped century, plural", title: "The '90s Are Back", curled: "The ’90s Are Back" },
+	{ platform: "Whole decade", title: "The 1990's Web", curled: "The 1990’s Web" },
+	{ platform: "Plural possessive", title: "The Dogs' Dinner", curled: "The Dogs’ Dinner" },
+	{ platform: "Dropped letters", title: "'Tis the Season for Rock 'n' Roll", curled: "’Tis the Season for Rock ’n’ Roll" },
+	{ platform: "A quote that ends in a number", title: `"Blade Runner 2049" at Ten`, curled: "“Blade Runner 2049” at Ten" },
+	{ platform: "A quote beside inches", title: `The "Big" 12" Record`, curled: `The “Big” 12" Record` },
+	{ platform: "Markup inside the title", title: `The <em>Reader's</em> "Quiet" Hour`, curled: "The Reader’s “Quiet” Hour" },
+	{ platform: "French apostrophes", title: "L'homme de l'année", curled: "L’homme de l’année", english: false },
+	{ platform: "French guillemets keep their own marks", title: "« L'été »", curled: "« L’été »", english: false },
+	same(`Das "Wunder" von Bern`, "German uses other quote marks", false),
+	same("Der 'Fall' des Jahres", "Single quotes in German", false),
+	same("日本の'テスト'", "Japanese", false),
+	same(`He Is 5'10"`, "Feet and inches"),
+	same(`A 12" Skillet`, "Inches"),
+	same("5'x7' Rugs", "Feet by feet"),
+	same(`Acme's 28" Ultra HD Screen for $699`.replace("'", "\u2019"), "Inches before a word"),
+	same(`3.5" and 4" Nib Care`, "Two sizes in inches, not a quote"),
+	{ platform: "A quote beside a size", title: `Why "Real 4K" Needs a 31-Inch Screen`, curled: "Why “Real 4K” Needs a 31-Inch Screen" },
+	{ platform: "Single quotes around a word in a possessive title", title: "Apple Builds 'Thin' Phone, Rivals' Chiefs Say", curled: "Apple Builds ‘Thin’ Phone, Rivals’ Chiefs Say" },
+	{ platform: "Symbols in quotes (left, only the apostrophe changes)", title: `Regex "$" Doesn't Mean "End-of-String"`, curled: `Regex "$" Doesn’t Mean "End-of-String"` },
+	same(`"+=" Applied to Strings`, "An operator in quotes"),
+	same("C++'s Vector", "An apostrophe after a symbol"),
+	same(`print("hi") Isn't Enough`, "Code"),
+	same("Use `don't` Here", "Code in backticks"),
+	same("Why f'(x) Matters", "A derivative"),
+	same("'Til Dogs' Day", "An opening mark that could be either"),
+	same(`An "Unfinished Quote`, "A quote with one half missing"),
+	same("Aloha From Hawai'i", "The okina"),
+	{ platform: "Code element in the title (must not trigger)", title: "Why <code>'use strict'</code> Isn't Dead", curled: "Why 'use strict' Isn't Dead" },
+];
+
+// Poems sent in a <pre>. Each reads as article text with its lines and indents
+// kept, and gets no Copy button. `poem` false must stay a code block.
+const verse = "The harbour keeps its lamps alight,\n    a row of small beliefs,\nand every boat that sleeps tonight\n    has folded up its griefs.";
+export const poemCases = [
+	{ platform: "WordPress verse block", html: `<pre id="p" class="wp-block-verse">${verse}</pre>`, poem: true },
+	{ platform: "WordPress verse block with line breaks and markup", html: `<pre id="p" class="wp-block-verse has-text-align-left">${verse.replace(/\n/g, "<br>").replace("lamps", "<em>lamps</em>")}</pre>`, poem: true },
+	{ platform: "WordPress verse block through FreshRSS", html: `<pre id="p" data-sanitized-class="wp-block-verse">${verse}</pre>`, poem: true },
+	{ platform: "Asciidoctor verse block", html: `<div class="verseblock"><pre id="p" class="content">${verse}</pre></div>`, poem: true },
+	{ platform: "Hand-marked poem", html: `<pre id="p" class="poem">${verse}</pre>`, poem: true },
+	{ platform: "WordPress code block (must not trigger)", html: `<pre id="p" class="wp-block-code"><code>${verse}</code></pre>`, poem: false },
+	{ platform: "WordPress preformatted block (must not trigger)", html: `<pre id="p" class="wp-block-preformatted">${verse}</pre>`, poem: false },
+	{ platform: "The Verse programming language (must not trigger)", html: `<pre id="p" class="language-verse"><code class="language-verse">${verse}</code></pre>`, poem: false },
+	{ platform: "Code whose class is the bare word verse (must not trigger)", html: `<pre id="p" class="verse"><code>${verse}</code></pre>`, poem: false },
+	{ platform: "Plain pre (must not trigger)", html: `<pre id="p">${verse}</pre>`, poem: false },
+];
+
+// Articles that open with their own title. The title is "Don't Rush the Morning".
+export const repeatedTitleCases = [
+	{ platform: "Medium: h3 first", html: `<h3 id="t">Don't Rush the Morning</h3><p>${line}.</p>`, hidden: true },
+	{ platform: "Curly in the body, straight in the title", html: `<h1 id="t">Don’t Rush the Morning</h1><p>${line}.</p>`, hidden: true },
+	{ platform: "Reader View: inside wrappers, after a blank block", html: `<div><article><p>&nbsp;</p><header><h1 id="t"> Don't Rush\n the Morning </h1></header><p>${line}.</p></article></div>`, hidden: true },
+	{ platform: "Heading linked to the post itself", html: `<h2 id="t"><a href="https://blog.example.com/morning/?utm_source=rss">Don't Rush the Morning</a></h2><p>${line}.</p>`, hidden: true },
+	{ platform: "Heading with an anchor link", html: `<h2 id="t"><a href="#t">Don't Rush the Morning</a></h2><p>${line}.</p>`, hidden: true },
+	{ platform: "Later in the article (must not trigger)", html: `<p>${line}.</p><h2 id="t">Don't Rush the Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "After a picture (must not trigger)", html: `<img src="IMG" width="1200" height="800" alt=""><h2 id="t">Don't Rush the Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "After loose text (must not trigger)", html: `By Ana Whitlock<h2 id="t">Don't Rush the Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Says more than the title (must not trigger)", html: `<h2 id="t">Don't Rush the Morning, Part Two</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Says less than the title (must not trigger)", html: `<h2 id="t">The Morning</h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Not a heading (must not trigger)", html: `<p id="t">Don't Rush the Morning</p><p>${line}.</p>`, hidden: false },
+	{ platform: "Heading that links somewhere else, a link post (must not trigger)", html: `<h2 id="t"><a href="https://other.example.net/essay">Don't Rush the Morning</a></h2><p>${line}.</p>`, hidden: false },
+	{ platform: "Heading that holds a picture (must not trigger)", html: `<h1 id="t">Don't Rush the Morning <img src="IMG" width="1200" height="800" alt=""></h1><p>${line}.</p>`, hidden: false },
+	{ platform: "Heading a contents list points to (must not trigger)", html: `<h2 id="t">Don't Rush the Morning</h2><ul><li><a href="#t">Don't Rush the Morning</a></li></ul><p>${line}.</p>`, hidden: false },
 ];

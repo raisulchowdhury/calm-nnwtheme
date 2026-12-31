@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.5.2 - 2026-12-30
+
+- Pinch in on an article of about four minutes or more and its text fades to a
+  list of its headings. Tap one to go there, or pinch out, or tap the empty
+  page, to go back to where you were. On iPhone, a tap on the reading time opens
+  the same list. On the Mac it's a pinch on the trackpad.
+- On iPhone and iPad, a pinch no longer zooms the words of an article. The text
+  still follows the system text size, and pictures still open on a tap.
+- When the line under the title wraps, the new line no longer starts with a dot.
+- Straight quotes and apostrophes in a title are curled. Feet and inches,
+  code, and marks that could mean two things stay as they came.
+- Poems (WordPress's verse block and others) read as article text with their
+  line breaks, not as code.
+- A heading that repeats the title at the very start of an article is hidden.
+- On iPad, article text is larger: 20px at the default system text size,
+  up from 17.5px, which was the Mac's size and read small on an iPad. It
+  stays that size in portrait, landscape, Split View and a narrow
+  NetNewsWire pane, and still follows the system text size. Paragraph gaps
+  and opened footnotes grow with it. iPhone and the Mac are unchanged.
+- In dark mode on iPhone and iPad, the page fades to black at its top and
+  bottom, so NetNewsWire's black behind the bars no longer shows as two bands
+  with a hard edge. The page itself stays charcoal.
+- Fold-out sections show a small arrow that turns when they open. On iPhone
+  and in narrow panes there was no sign they opened. A bold or italic word no
+  longer breaks a fold-out's title into columns there.
+- A GitHub Gist reads as a code block with its indents, instead of a table
+  of serif text. If it can't load, a card links to it.
+- Corrected how often Calm checks for a new version. It was described as at
+  most once a week, but NetNewsWire forgets the last check once you quit it,
+  or sooner, so it can be more often. The check itself hasn't changed.
+- Theme version 18.
+
 ## 1.5.1 - 2026-11-29
 
 Fixes found by the 1.5.0 check in NetNewsWire

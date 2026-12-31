@@ -42,7 +42,7 @@ assertContains(
 	"compact title target",
 );
 assertContains(
-	".articleMeta a {\n\t\tdisplay: inline-flex;\n\t\talign-items: center;\n\t\tmin-height: 44px;\n\t\tmargin-block: -12px;\n\t}",
+	".articleMeta a::after {\n\t\tcontent: \"\";\n\t\tposition: absolute;\n\t\tinset: min(0px, calc((1.35em - 44px) / 2)) 0;\n\t}",
 	"compact metadata target",
 );
 assertContains(
@@ -50,7 +50,7 @@ assertContains(
 	"compact target separation",
 );
 assertContains(
-	".articleBody summary {\n\t\tdisplay: flex;\n\t\talign-items: center;\n\t\tmin-height: 44px;\n\t}",
+	".articleBody summary {\n\t\tmin-height: 44px;\n\t\tpadding-block: calc((44px - 1.48em) / 2);\n\t\tpadding-block: max(0px, calc((44px - 1lh) / 2));\n\t}",
 	"compact disclosure target",
 );
 assertContains(

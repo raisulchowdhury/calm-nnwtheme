@@ -1,6 +1,6 @@
 {
   "name": "calm-nnwtheme",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "scripts": {
     "before-after": "node scripts/before-after.mjs",

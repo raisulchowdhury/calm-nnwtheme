@@ -50,6 +50,14 @@ Buttons, sign-up forms, task lists and captions sent as plain blocks (Calm 1.5).
 | Kit (ConvertKit), Beehiiv and Substack embeds | n.a. | works (synthetic only) | n.a. | n.a. |
 | Buttondown | n.a. | its embed divs arrive empty and are hidden as blank blocks | n.a. | n.a. |
 
+Reading pass of 2026-12-30, in 1.5.2:
+
+- **Curly quotes in titles** (`titleQuoteCases`): the article title only, never the text. Must not trigger: feet and inches, code, German and Japanese quote marks, the okina, an unpaired quote, and an opening mark that could be a quote or a dropped letter.
+- **Poems** (`poemCases`): WordPress's verse block (also through FreshRSS), Asciidoctor's, and a `<pre>` classed verse, poem or poetry. Must not trigger: code blocks, preformatted blocks, and the Verse programming language.
+- **Repeated title** (`repeatedTitleCases`): Medium, blogs and Reader View. Must not trigger: a heading after any text or picture, one that says more or less than the title, one linked to another page, one that holds a picture, and one a contents list points to.
+- **Tried on real posts:** about 950 from public blogs (WordPress.com, Medium, dev.to, TechCrunch, CSS-Tricks, Longreads, The Marginalian, Substack) and 4,900 headlines from Hacker News and dev.to, in desktop Chromium. About 90 poems were set as text, 4 repeated titles were hidden, and nothing was changed that shouldn't be. Some headlines stay straight on purpose, such as `C++'s` and ones with a symbol in quotes. `node scripts/check-platforms.mjs` still has to run on the Mac.
+- **Mac line length:** unchanged, 665px at every text size.
+
 Design pass of 2026-11-27 (CSS only, `quietBoldCases` and `codeTableCases` in `tests/platform-fixtures.mjs`):
 
 - **Line-numbered code** (Jekyll's Rouge `{% highlight linenos %}`, a table inside the code block): one box at the usual code size, numbers in the muted colour. Checked on the corpus's Minimal Mistakes item. Must not trigger: a table of code samples (a `<pre>` in a cell) keeps its boxes. Hugo's `table.lntable` sits outside any `<pre>`, so it is untouched and keeps the limit below.
@@ -71,16 +79,25 @@ Feed readers: the corpus holds only platform feeds read directly, none passed th
 
 Footnotes in links (Calm 1.5): when the line that holds a footnote number ends inside a link, Calm ends the link at the line's end, opens the note, and carries the link on after it; closing joins the link again exactly. Two numbers on such a line are covered too. Tests: "ends inside a link" and "first of two open notes" in `tests/theme.spec.mjs`.
 
+Fold-out sections (Calm 1.5.2): `<details>` gets one arrow before its title on every device, turned down when open. Checked on a plain title, bold, italic and code words in the title, a heading or paragraph as the title (GitHub), a long title that wraps, and a right-to-left title. Ghost toggles and a plain box with no `<summary>` get no arrow. Tests: "fold-out" in `tests/theme.spec.mjs`.
+
+GitHub Gists (Calm 1.5.2): NetNewsWire runs the embed's script, then removes GitHub's stylesheet. Code files are drawn as one code block with their indents; Markdown and CSV files keep the article's look. If the script writes nothing (offline, or the gist is deleted), a card links to it. A service that removes scripts from the feed leaves nothing for Calm to work with. Links to a gist, other scripts and code that mentions a gist are left alone. Tests: `gistCases` and `gistCardCases`.
+
+Dark mode behind the bars (Calm 1.5.2): on iPhone and iPad NetNewsWire paints black behind its top and bottom bars, outside the page. Calm's page fades to that black at its own top and bottom. Light mode and the Mac are unchanged.
+
 Known limits and why they stay:
 
 - **A feed's own stylesheet or script.** A `<link rel=stylesheet>` or a script inside the article (KaTeX feeds) makes WebKit paint before Calm's script runs. Calm can't run earlier, so such a page may show the feed's layout for a frame. Calm hides KaTeX's duplicate text in CSS, so math is correct from the first frame either way.
 - **Hugo line-number tables.** Chroma puts each column's `<pre>` inside a table, and Calm skips `<pre>` in tables so a table of code samples doesn't sprout buttons. Copying from these blocks still works by selection.
 - **Quarto bare footnote numbers.** With no link to follow, there is nothing to open.
 - **Credit lines followed by more content.** Calm hides a credit only when it is the article's last block, so a sentence in the middle of a post that happens to match is never hidden.
+- **Credit lines with anything else in them.** Calm hides a credit only when the line is the platform's routine wording, word for word, around exactly two links: the post and the site. One more word or link (OMG! Ubuntu's "Do not reproduce elsewhere without permission", a rights notice, a paid-post note) keeps the whole line. When in doubt it stays.
+- **An audio file's link stays.** Under a player Calm swaps a file name for the words "Audio file" and drops the size, but keeps the link, because it's the only way to open, copy or download the episode.
+- **A linked post's age stays.** On a Substack card Calm drops likes, comments and an author the card already names, and keeps the date or age.
 - **Duplicate lead image.** The corpus saves no lead-image URL, so this check is covered by the synthetic tests only.
 - **Classes FreshRSS renames.** FreshRSS moves classes into `data-sanitized-class`. The button, caption and task-list rules go by class, so through FreshRSS those stay at the feed's default look (a sign-up form is still hidden when it has an email field and posts to a mailing address). Calm covers `data-sanitized-class` only for Substack's image buttons so far.
 - **Space a hidden form's wrapper leaves.** MacRumors wraps its form in a `div` with its own `margin-bottom: 2em` and break runs, so a little more space than a paragraph gap stays where the form was.
 - **Captions cost a little layout.** Captions in Calm's sans face take about 3 ms more of the first pass on 200 captions (WebKit, `measure-performance.mjs`), the same cost a `<figcaption>` has. A real article holds a handful.
 - **Space in the Mac picture viewer.** NetNewsWire handles Space before the page sees it (it scrolls, or moves to the next unread article), so Space doesn't close the viewer; Escape and a click do. Calm can't take the key first.
 - **Footnote numbers are small tap targets on iPhone.** The number takes a tap about half a line above and below it, but no wider, so a link right before it and the next number keep their own taps. Checked in WebKit with touch on, not yet on a phone.
-- **Content that changes after load.** Calm never swaps content after first paint. One feature still changes things later by design: the update line at the end of a long article appears after a fetch, at most once a week. Embedded X, Bluesky and Mastodon frames keep their first box; until 1.5.0's claims audit they grew when the embed reported its height, which moved the text below.
+- **Content that changes after load.** Calm never swaps content after first paint. One feature still changes things later by design: the update line at the end of a long article appears after a fetch. Calm saves the date to ask once a week, but NetNewsWire keeps it only until it quits, or sooner, so the fetch can happen more often. Embedded X, Bluesky and Mastodon frames keep their first box; until 1.5.0's claims audit they grew when the embed reported its height, which moved the text below.

@@ -21,6 +21,7 @@
 	--reader-progress: rgba(36, 32, 29, 0.18);
 	--reader-selection: rgba(201, 154, 68, 0.22);
 	--reader-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.6 9.6 3.6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	--reader-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4 1.8 8.2 6 4 10.2' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 	--reader-popover-bg: #ffffff;
 	--reader-popover-shadow: 0 10px 30px rgba(36, 32, 29, 0.12), 0 1px 3px rgba(36, 32, 29, 0.1);
 
@@ -156,15 +157,20 @@ article {
 }
 
 .articleMeta {
+	--reader-meta-gap: calc(0.7rem + 0.28em);
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.35rem;
+	align-items: baseline;
+	gap: 0.35rem var(--reader-meta-gap);
 	margin-top: 0.95rem;
 	color: var(--reader-muted);
 	font-family: var(--reader-sans);
 	font-size: 0.96rem;
 	font-weight: 500;
 	line-height: 1.35;
+	/* Each dot hangs in the gap before its item. When an item starts a new line its
+	   dot falls outside the row and is cut off; 4px leaves room for focus rings. */
+	clip-path: inset(-1rem -4px);
 }
 
 /* Posts with no title (Bluesky, Mastodon, micro.blog) start at the source line. */
@@ -176,9 +182,20 @@ article {
 	margin-top: 0;
 }
 
+.articleMeta > span {
+	position: relative;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
 .articleMeta > span:not([hidden]) ~ span:not([hidden])::before {
 	content: "·";
-	margin-right: 0.35rem;
+	position: absolute;
+	inset-inline-end: 100%;
+	top: 50%;
+	width: var(--reader-meta-gap);
+	transform: translateY(-50%);
+	text-align: center;
 	color: var(--reader-faint);
 }
 
@@ -262,6 +279,15 @@ article {
  */
 .articleBody [data-calm-blank] {
 	display: none !important;
+}
+
+/* The article's own title, sent again as its first heading. */
+.articleBody [data-calm-repeat] {
+	display: none !important;
+}
+
+.articleBody [data-calm-repeat] + * {
+	margin-top: 0;
 }
 
 .articleBody [data-calm-blank="clear"] {
@@ -505,12 +531,56 @@ article {
 	border-radius: var(--reader-radius);
 }
 
+/* A small arrow before the title says the box opens, and turns down when it
+   does. It is drawn here on every device: the system's own triangle showed on
+   the Mac and was lost in compact layouts. The title stays ordinary text, not
+   a flex row, so spaces around a bold word or code in it survive, and the
+   arrow sits on the first line of a long title. */
 .articleBody summary {
+	position: relative;
+	display: block;
+	padding-inline-start: 1.15em;
 	color: var(--reader-heading);
 	font-family: var(--reader-sans);
 	font-size: 0.9em;
 	font-weight: 600;
 	cursor: pointer;
+}
+
+.articleBody summary::-webkit-details-marker {
+	display: none;
+}
+
+.articleBody summary::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	width: 0.72em;
+	height: 1.6em;
+	height: 1lh;
+	background: var(--reader-muted);
+	-webkit-mask: var(--reader-chevron) center / 0.72em 0.72em no-repeat;
+	mask: var(--reader-chevron) center / 0.72em 0.72em no-repeat;
+	transition: transform 160ms ease;
+}
+
+.articleBody summary:dir(rtl)::before {
+	transform: scaleX(-1);
+}
+
+.articleBody details[open] > summary::before {
+	transform: rotate(90deg);
+}
+
+/* GitHub and others wrap the title in a heading or a paragraph, whose own
+   margins would push it away from the arrow. */
+.articleBody summary > :is(h1, h2, h3, h4, h5, h6, p) {
+	display: inline;
+	margin: 0;
+	color: inherit;
+	font: inherit;
+	letter-spacing: 0;
+	text-transform: none;
 }
 
 .articleBody details[open] summary {
@@ -841,6 +911,27 @@ pre code {
 }
 
 /*
+ * Poems. A <pre> only so the poet's line breaks and indents hold, so it reads
+ * as the article's own text: no code face, box or side-scrolling. A line too
+ * long for the column wraps. The theme script leaves these out of Copy; keep
+ * its list the same.
+ */
+.articleBody pre:is(.wp-block-verse, [data-sanitized-class~="wp-block-verse"], .verseblock > pre),
+.articleBody pre:is(.verse, .poem, .poetry):not(:has(code)) {
+	margin: calc(1rem + (var(--reader-font-size, var(--reader-base-size)) - var(--reader-base-size)) * 0.9) 0;
+	padding: 0;
+	overflow: visible;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-variant-numeric: inherit;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	text-wrap: wrap;
+}
+
+/*
  * Line-numbered code: Jekyll's Rouge (and any highlighter that lays its
  * lines out as a table inside the code block) puts a table, and a <pre> per
  * column, inside the block. Each took the full block and table styles, so the
@@ -1102,7 +1193,8 @@ sub {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.articleBody a.footnote {
+	.articleBody a.footnote,
+	.articleBody summary::before {
 		transition: none;
 	}
 }
@@ -1407,10 +1499,15 @@ sub {
 	}
 
 	.articleMeta a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		margin-block: -12px;
+		position: relative;
+		display: inline-block;
+	}
+
+	/* 44px tall to tap, without moving the lines of a wrapped name. */
+	.articleMeta a::after {
+		content: "";
+		position: absolute;
+		inset: min(0px, calc((1.35em - 44px) / 2)) 0;
 	}
 
 	.articleBody {
@@ -1434,9 +1531,9 @@ sub {
 	}
 
 	.articleBody summary {
-		display: flex;
-		align-items: center;
 		min-height: 44px;
+		padding-block: calc((44px - 1.48em) / 2);
+		padding-block: max(0px, calc((44px - 1lh) / 2));
 	}
 
 	.articleBody img,
@@ -1460,6 +1557,259 @@ sub {
 @media (prefers-reduced-motion: reduce) {
 	.readerTocContext {
 		transition: none;
+	}
+}
+
+/*
+ * The reading map without a margin to put it in. See enableMap in the template.
+ * The three stacked dashes stand for the list it opens.
+ */
+.calmDashes {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 9px;
+	height: 10px;
+	background:
+		linear-gradient(currentColor, currentColor) 0 0 / 6px 1.5px no-repeat,
+		linear-gradient(currentColor, currentColor) 0 50% / 9px 1.5px no-repeat,
+		linear-gradient(currentColor, currentColor) 0 100% / 6px 1.5px no-repeat;
+	opacity: 0.75;
+}
+
+.calmOpener {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.42em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+
+.calmOpener:active {
+	color: var(--reader-heading);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.calmOpener:hover {
+		color: var(--reader-heading);
+	}
+}
+
+.calmOpener:focus-visible,
+.calmRow:focus-visible,
+.calmClose:focus-visible {
+	outline: 2px solid -webkit-focus-ring-color;
+	outline-offset: 2px;
+}
+
+/* Placed by the script after a touch, not chosen with a keyboard. */
+.calmQuiet.calmQuiet {
+	outline: 0;
+}
+
+.calmFold {
+	position: absolute;
+	z-index: 20;
+	right: 0;
+	left: 0;
+	overflow: hidden;
+	overscroll-behavior: contain;
+	outline: 0;
+	color: var(--reader-heading);
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.calmFold.isLong {
+	overflow: hidden auto;
+	touch-action: pan-y;
+}
+
+/* A list too long for the screen ends softly. */
+.calmFold.isLong.isResting {
+	-webkit-mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent);
+	mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+
+/* Laid out while two fingers rest on the page, and not shown until they move. */
+.calmFold.isWaiting {
+	opacity: 0.003;
+	pointer-events: none;
+}
+
+.calmFold[hidden],
+.calmGround[hidden] {
+	display: none;
+}
+
+/* The page's own background, over the page, and the copies of its words. It goes
+   on 200 points up, behind NetNewsWire's bars. */
+.calmGround {
+	position: absolute;
+	z-index: 19;
+	right: 0;
+	left: -4px;
+	overflow: hidden;
+	background-color: var(--reader-bg);
+	pointer-events: none;
+}
+
+/* Two layers that are drawn once, and then only faded and sized. */
+.calmFold ol,
+.calmGround {
+	will-change: transform, opacity;
+}
+
+.calmFoldInner {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+	box-sizing: border-box;
+	justify-content: center;
+	padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+/* NetNewsWire's buttons float over the bottom 76 pixels of an iPhone, and it
+   doesn't tell the page. */
+@media (any-pointer: coarse) {
+	.calmFold.isLong.isResting {
+		-webkit-mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 94px), transparent calc(100% - 56px));
+		mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 94px), transparent calc(100% - 56px));
+	}
+
+	.calmFoldInner {
+		padding-bottom: max(96px, calc(20px + env(safe-area-inset-bottom, 0px)));
+	}
+}
+
+/* A title and a list, in the middle of the screen, and nothing else. */
+.calmFold ol {
+	--calm-name: min(calc(1.0625rem * var(--calm-scale, 1)), 34px);
+	--calm-gap: calc(var(--calm-name) * 0.36);
+	position: relative;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.calmFold li {
+	position: relative;
+}
+
+.calmRow {
+	appearance: none;
+	-webkit-appearance: none;
+	position: relative;
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	padding: var(--calm-gap) 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--reader-muted);
+	cursor: pointer;
+	text-align: start;
+	touch-action: inherit;
+}
+
+.isTitle .calmRow {
+	padding: 0 0 calc(var(--calm-gap) * 1.6);
+	color: var(--reader-heading);
+}
+
+.calmRowName {
+	display: block;
+	width: fit-content;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	font: 500 var(--calm-name)/1.28 var(--reader-sans);
+	letter-spacing: -0.005em;
+}
+
+/* Touches go to the page underneath. */
+.calmFold.isLeaving {
+	pointer-events: none;
+}
+
+.isHere .calmRow,
+.isChosen .calmRow,
+.isPressed .calmRow {
+	color: var(--reader-heading);
+}
+
+/* One bright heading at a time: the one you're going to. */
+.isPressing .isHere:not(.isPressed):not(.isTitle) .calmRow,
+.isChoosing .isHere:not(.isChosen):not(.isTitle) .calmRow {
+	color: var(--reader-muted);
+}
+
+.isHere:not(.isTitle) .calmRowName {
+	font-weight: 600;
+}
+
+/* Opening words, not headings: one line each. */
+.isText .calmRowName {
+	overflow: hidden;
+	max-width: 100%;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.isResting .calmRow:hover {
+		color: var(--reader-heading);
+	}
+}
+
+/* There to be heard, or reached with a keyboard. */
+.calmClose {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top, 0px));
+	right: 20px;
+	margin: 0;
+	padding: 12px 0;
+	border: 0;
+	background: transparent;
+	color: var(--reader-heading);
+	font: 500 1rem/1.3 var(--reader-sans);
+}
+
+.calmClose:not(:focus-visible) {
+	overflow: hidden;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+	.articleMeta .calmOpener {
+		min-height: 44px;
+		margin-block: -12px;
+	}
+}
+
+@media print {
+	.calmFold,
+	.calmDashes {
+		display: none !important;
 	}
 }
 
@@ -1522,6 +1872,12 @@ sub {
 		--reader-font-size: calc([[font-size]]px * 17.5 / 17);
 	}
 
+	/* The outline follows the system text size too. */
+	.calmFold {
+		--reader-font-size: calc([[font-size]]px * 17.5 / 17);
+		--calm-scale: calc([[font-size]] / 17);
+	}
+
 	.articleBody {
 		font-size: calc([[font-size]]px * 1.03);
 	}
@@ -1529,6 +1885,47 @@ sub {
 	@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
 		.articleBody {
 			font-size: calc([[font-size]]px * 1.09);
+		}
+	}
+
+	/* iPad. The iPad used the Mac's 17.5px, which read small: an iPad is held
+	   further away than a phone and packs fewer CSS pixels per inch, so the
+	   same pixel size looks smaller. At the default setting the text is 20px,
+	   about the size the iPhone's 18.5px looks in the hand.
+	   device-width is the screen's width, not the pane's, so the iPad keeps
+	   this size in Split View and in a narrow NetNewsWire pane, and iPhones
+	   (440px or less, in either orientation) never match. Paragraph gaps
+	   and opened footnotes grow with it, as with Dynamic Type. */
+	@media (min-device-width: 744px) {
+		.articleBody[class],
+		.calmFold {
+			--reader-font-size: calc([[font-size]]px * 20 / 17);
+		}
+
+		.articleBody {
+			font-size: calc([[font-size]]px * 20 / 17);
+		}
+	}
+}
+
+/* In dark mode on iPhone and iPad, NetNewsWire paints pure black behind the
+   bars at the top and bottom of an article, and a theme can't draw there. Over
+   Calm's charcoal page that left two black bands with a hard edge. The page
+   fades from that black at its own top and bottom instead, so the edge is gone
+   and the reading surface stays charcoal. min-height keeps the lower fade at
+   the bottom of the screen on a short article. The Mac has no bands. */
+@supports (-webkit-touch-callout: none) {
+	@media screen and (prefers-color-scheme: dark) {
+		html {
+			min-height: 100%;
+			background:
+				linear-gradient(#000000, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 70%, transparent) top / 100% 96px no-repeat,
+				linear-gradient(transparent, rgba(0, 0, 0, 0.18) 30%, rgba(0, 0, 0, 0.55) 65%, #000000) bottom / 100% 96px no-repeat,
+				var(--reader-bg);
+		}
+
+		body {
+			background: transparent;
 		}
 	}
 }
@@ -1642,8 +2039,8 @@ sub {
  * Link cards: a post Substack embeds from another newsletter, and Ghost's
  * bookmark cards. A linked post extends the article rather than starting a
  * second one, so the card is quiet: the title in the body face and weight,
- * two muted lines of its text, and the source. Likes, comment counts, and
- * "Read more" stay on the site.
+ * two muted lines of its text, the source, and how old it is. Likes, comment
+ * counts, and "Read more" stay on the site.
  */
 .articleBody .embedded-post,
 .articleBody .kg-bookmark-container {
@@ -1720,10 +2117,80 @@ sub {
 	font-size: inherit;
 }
 
+/* How old the linked post is (the script drops the counts, see keepCardDates). */
+.articleBody .embedded-post-meta {
+	margin-top: 0.5em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.7em;
+	line-height: 1.3;
+}
+
+.articleBody .embedded-post-meta[hidden],
 .articleBody .embedded-post-cta-wrapper,
-.articleBody .embedded-post-meta,
 .articleBody .kg-bookmark-thumbnail {
 	display: none;
+}
+
+/*
+ * GitHub Gists. The embed is a script that writes the code into the article
+ * as a table, one row a line, and NetNewsWire then drops GitHub's stylesheet.
+ * The lines came out as a table of serif text with the indents lost. Draw it
+ * as one of Calm's code blocks, with the file name under it like a caption.
+ * A gist's Markdown and CSV files keep the look of the article. When the
+ * script can't load, a link card takes its place (see offerGistLinks).
+ */
+.articleBody .gist {
+	margin: 1.4em 0;
+}
+
+.articleBody .gist .gist-file + .gist-file {
+	margin-top: 1.4em;
+}
+
+.articleBody .gist :is(td.blob-num, .blob-interaction-bar) {
+	display: none;
+}
+
+.articleBody .gist .blob-wrapper:has(td.blob-code) {
+	padding: 1em;
+	overflow: auto;
+	border-radius: var(--reader-radius);
+	background: var(--reader-code-bg);
+	color: var(--body-code-color);
+	font-family: var(--reader-mono);
+	font-size: 0.82em;
+	line-height: 1.5;
+}
+
+.articleBody .gist .nnw-overflow:has(td.blob-code) {
+	overflow: visible;
+}
+
+.articleBody .gist table:has(td.blob-code) {
+	width: auto;
+	margin: 0;
+	border-collapse: collapse;
+	font-size: inherit;
+}
+
+.articleBody .gist td.blob-code {
+	padding: 0;
+	border: 0;
+	font: inherit;
+	text-align: start;
+	white-space: pre;
+	tab-size: 4;
+	-webkit-hyphens: none;
+	hyphens: none;
+}
+
+.articleBody .gist .gist-meta {
+	margin-top: 0.7em;
+	color: var(--reader-muted);
+	font-family: var(--reader-sans);
+	font-size: 0.78em;
+	line-height: 1.35;
 }
 
 /*
@@ -1963,7 +2430,8 @@ sub {
 
 /*
  * NetNewsWire 7.3 podcast audio: the player, then the episode's title and
- * length in one muted line (the script drops the file name and size).
+ * length in one muted line, with a link to the file when the feed has no title
+ * (the script drops the file name and size).
  */
 .nnw-enclosure-audio .nnw-enclosure-caption {
 	margin-top: 0.5rem;
