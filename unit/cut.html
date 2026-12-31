@@ -3158,7 +3158,7 @@ test("REAL", async ({ page }) => {
 	document.body.prepend(Object.assign(document.createElement("div"), { id: "log" }));
 	let N = 0; await page.setViewportSize({ width: 390, height: 844 });
 	for (const u of Q.get("src").split(",")) {
-		let items; try { const j = async (x) => { const r = await fetch("https://public-api.wordpress.com/rest/v1.1/read/" + x, { credentials: "omit" }); if (!r.ok) throw Error(x.slice(0, 40) + " " + r.status + " " + (await r.text()).slice(0, 120)); return r.json(); }; const f = await j("feed/" + encodeURIComponent("https://" + u)); const id = (f.feeds && f.feeds[0] && (f.feeds[0].feed_ID || f.feeds[0].feed_id)) || f.feed_ID; if (!id) throw Error("no id " + JSON.stringify(f).slice(0, 200)); items = (await j("feed/" + id + "/posts?number=40")).posts || []; } catch (e) { say(u + ": could not load, " + e.message); continue; }
+		let items; try { let r; for (let n = 0; n < 4; n++) { r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://" + u), { credentials: "omit" }); if (r.status !== 429) break; await new Promise((q) => setTimeout(q, 12000)); } if (!r.ok) throw Error(r.status); items = (await r.json()).items; } catch (e) { say(u + ": could not load, " + e.message); continue; }
 		let hid = 0, metas = 0; const odd = [];
 		for (const p of items) {
 			await page.setContent(`<html><head><style>${stylesheet}</style></head><body><header class="articleHeader" id="readerTop"><div class="articleTitle"><h1><a href="#">T</a></h1></div><div class="articleMeta"><span class="feedName">Feed</span></div></header><article><div id="bodyContainer" class="articleBody mediumText">${clean(p.content || p.description || "")}</div></article></body></html>`);
@@ -3172,7 +3172,7 @@ test("REAL", async ({ page }) => {
 			before.metas.forEach((m, i) => { metas++; odd.push(`CARD ${before.names[i]}: ${m}  =>  ${r.metas[i]}`); });
 		}
 		say(`${u}: posts ${items.length}, credits hidden ${hid}, cards ${metas}`); if (odd.length) say("   " + odd.slice(0, 14).join("\n   "));
-		document.title = N; await new Promise((r) => setTimeout(r, 1200));
+		document.title = N; await new Promise((r) => setTimeout(r, 4000));
 	}
 	say("FINISHED " + N);
 });
