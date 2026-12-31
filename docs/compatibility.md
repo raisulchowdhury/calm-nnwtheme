@@ -50,6 +50,14 @@ Buttons, sign-up forms, task lists and captions sent as plain blocks (Calm 1.5).
 | Kit (ConvertKit), Beehiiv and Substack embeds | n.a. | works (synthetic only) | n.a. | n.a. |
 | Buttondown | n.a. | its embed divs arrive empty and are hidden as blank blocks | n.a. | n.a. |
 
+Reading pass of 2026-12-30, in 1.5.2:
+
+- **Curly quotes in titles** (`titleQuoteCases`): the article title only, never the text. Must not trigger: feet and inches, code, German and Japanese quote marks, the okina, an unpaired quote, and an opening mark that could be a quote or a dropped letter.
+- **Poems** (`poemCases`): WordPress's verse block (also through FreshRSS), Asciidoctor's, and a `<pre>` classed verse, poem or poetry. Must not trigger: code blocks, preformatted blocks, and the Verse programming language.
+- **Repeated title** (`repeatedTitleCases`): Medium, blogs and Reader View. Must not trigger: a heading after any text or picture, one that says more or less than the title, one linked to another page, one that holds a picture, and one a contents list points to.
+- **Tried on real posts:** about 800 from public blogs (WordPress.com, Medium, dev.to, TechCrunch, CSS-Tricks, The Marginalian, Substack) and 4,900 headlines from Hacker News and dev.to, in desktop Chromium. 38 poems were set as text, 4 repeated titles were hidden, and nothing was changed that shouldn't be. Some headlines stay straight on purpose, such as `C++'s` and ones with a symbol in quotes. `node scripts/check-platforms.mjs` still has to run on the Mac.
+- **Mac line length:** unchanged, 665px at every text size.
+
 Design pass of 2026-11-27 (CSS only, `quietBoldCases` and `codeTableCases` in `tests/platform-fixtures.mjs`):
 
 - **Line-numbered code** (Jekyll's Rouge `{% highlight linenos %}`, a table inside the code block): one box at the usual code size, numbers in the muted colour. Checked on the corpus's Minimal Mistakes item. Must not trigger: a table of code samples (a `<pre>` in a cell) keeps its boxes. Hugo's `table.lntable` sits outside any `<pre>`, so it is untouched and keeps the limit below.

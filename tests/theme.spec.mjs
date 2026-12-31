@@ -38,7 +38,7 @@ async function loadFixture(page, options = {}) {
 				<ol id="readerTocList"></ol>
 			</nav>
 			<header class="articleHeader" id="readerTop">
-				<div class="articleTitle"><h1><a href="#">${options.title ?? articleTitle}</a></h1></div>
+				<div class="articleTitle"><h1><a href="${options.link ?? "#"}">${options.title ?? articleTitle}</a></h1></div>
 				<div class="articleMeta">${options.meta ?? '<span class="feedName">Field Notes</span>'}</div>
 				<div class="externalLink" hidden></div>
 			</header>

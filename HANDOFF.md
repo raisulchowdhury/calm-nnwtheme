@@ -1,13 +1,15 @@
-# Handoff: Calm 1.5.2 with the pinch (2026-12-30), ready for a release
+# Handoff: Calm 1.5.2 with the pinch (2026-12-30), waiting for a last look
 
 Branch `claude/calm-1-5-2-with-pinch`, PR #36: the 1.5.2 draft (PR #34, 2ae97f7)
-plus the pinch from PR #35 (cf6f07d). Raisul tried the test copy on Dec 30: "It
-feels ready". Merging still waits for his yes to the release itself.
+plus the pinch from PR #35 (cf6f07d) and three ideas from
+`claude/calm-next-preview`: curly titles, poems and repeated titles. Raisul tried
+the copy without those three on Dec 30: "It feels ready". Then, about the untested
+checks and the three left out: "test, fix". So they're in, and he gets a new test
+copy. Merging waits for his yes to the release itself.
 
-- **Left out on purpose:** curly titles, poems and repeated titles, from
-  `claude/calm-next-preview`. He was told and hasn't asked for them. Two small
-  things came along because the pinch needs them: `headingKey()`, and no stray dot
-  when the line under the title wraps.
+- **Still out:** the 75-letter column on the Mac. He chose the released width.
+- **Real articles:** the three ideas ran on about 800 real posts and 4,900 real
+  titles from public feeds. See `docs/compatibility.md`.
 - **Merging may not publish.** GitHub Actions has started no run here since
   2026-11-29: three asked for since Dec 11 are still queued with no jobs, and pull
   requests get none. `main` also requires the `validate` check, so an admin has to
@@ -20,7 +22,7 @@ feels ready". Merging still waits for his yes to the release itself.
 - **After it:** raisul.xyz/calm names 1.5.1 in its manual download and release notes
   links; change both. Close PR #34 and PR #35. Delete `claude/calm-1-5-2-9anpgu`.
 - **The test copy and its check pages** (`map-test/`, `scripts/map-test.mjs`) are in
-  this branch's history at 91014d3, not in its files.
+  this branch's history, not in its files.
 - **Checked and not run:** see PR #36.
 
 # Handoff: the pinch (2026-12-28), to ship inside 1.5.2
