@@ -3118,8 +3118,13 @@ const say = (s) => { const p = document.createElement("pre"); p.style.cssText = 
 const plain = (h) => { const t = document.createElement("textarea"); t.innerHTML = String(h || "").replace(/<[^>]+>/g, ""); return t.value.trim(); };
 const get = async (u) => { const c = new AbortController(); const id = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal, credentials: "omit" }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(id); } };
 async function titles() {
-	const pages = +(Q.get("pages") || 12), end = 1.79e9, step = 86400 * 97; let all = new Set();
-	await Promise.all(Array.from({ length: pages }, async (_, i) => { try { const to = Math.floor(end - i * step); const r = await get(`https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=1000&attributesToRetrieve=title&attributesToHighlight=&numericFilters=created_at_i<${to}`); r.hits.forEach((h) => h.title && all.add(h.title)); } catch (e) { say("hn " + i + " " + e.message); } }));
+	const all = new Set(), which = Q.get("titles"), pages = +(Q.get("pages") || 6);
+	const from = {
+		dev: (i) => get(`https://dev.to/api/articles?per_page=1000&page=${i + 1}&top=2000`).then((r) => r.map((a) => a.title)),
+		hn: (i) => get(`https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=1000&query=${encodeURIComponent(["inch", "why", "how", "show", "don't", "the", "new", "what"][i])}`).then((r) => r.hits.map((h) => h.title)),
+	};
+	const se = (site) => (i) => get(`https://api.stackexchange.com/2.3/questions?pagesize=100&page=${i + 1}&order=desc&sort=votes&site=${site}`).then((r) => r.items.map((q) => plain(q.title)));
+	await Promise.all(which.split(",").flatMap((w) => Array.from({ length: pages }, async (_, i) => { try { (await (from[w] || se(w))(i)).forEach((t) => t && all.add(t.trim())); } catch (e) { say(w + " " + i + " " + e.message); } })));
 	const marked = [...all].filter((t) => /['"]/.test(t));
 	const wordy = (t) => t.replace(/([A-Za-z\u00c0-\u024f])'(?=[A-Za-z])/g, "$1’").replace(/\bs'(?=\s)/g, "s’");
 	const easy = marked.filter((t) => curl(t, () => true) === wordy(t) && !/['"]/.test(wordy(t)));
@@ -3157,7 +3162,7 @@ async function posts(page) {
 					const b = document.getElementById("bodyContainer"), m = b.querySelector("[data-calm-repeat]"), font = getComputedStyle(b).fontFamily;
 					const h = b.querySelector("h1,h2,h3,h4,h5,h6");
 					return { title: document.querySelector(".articleTitle h1").textContent, lead: b.textContent.trim().slice(0, 90), hid: m && m.outerHTML.slice(0, 200), hidText: m && m.textContent, first: h && h.textContent.trim(), firstHtml: h && h.outerHTML.slice(0, 260), before: h ? (() => { const g = document.createRange(); g.setStart(b, 0); g.setEndBefore(h); return g.toString().trim().slice(0, 80); })() : "",
-						pre: [...b.querySelectorAll("pre")].filter((e) => !e.closest("pre pre")).map((e) => ({ cls: e.className + "|" + (e.dataset.sanitizedClass || ""), text: getComputedStyle(e).fontFamily === font, code: !!e.querySelector("code"), copy: !!e.closest(".calmCode"), t: e.textContent.slice(0, 160) })), over: document.documentElement.scrollWidth - innerWidth };
+						pre: [...b.querySelectorAll("pre")].filter((e) => !e.closest("pre pre")).map((e) => ({ cls: e.className + "|" + (e.dataset.sanitizedClass || ""), text: getComputedStyle(e).fontFamily === font, code: !!e.querySelector("code"), copy: !!e.closest(".calmCode"), t: e.textContent.slice(0, 160) })), over: document.documentElement.scrollWidth - innerWidth, wide: document.documentElement.scrollWidth > innerWidth ? [...b.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".nnw-overflow *, pre *")).slice(0, 2).map((e) => e.outerHTML.slice(0, 220)).join(" || ") : "" };
 				});
 			} catch (e) { bad.push("ERROR " + p.link + " " + e.message); continue; }
 			N++; line.n++;
@@ -3166,7 +3171,7 @@ async function posts(page) {
 			else if (r.first && !r.before && norm(p.title) && (norm(r.first).includes(norm(p.title)) || norm(p.title).includes(norm(r.first)))) bad.push(`NEAR "${p.title}" / "${r.first.slice(0, 90)}"`);
 			if (r.title !== p.title.replace(/\s+/g, " ") && /['"]/.test(p.title)) bad.push(`TITLE ${p.title}  =>  ${r.title}`); else if (/['"]/.test(p.title)) bad.push(`TITLE LEFT ${p.title}`);
 			for (const e of r.pre) { pres++; line.pre++; if (e.text) { verse++; line.verse++; } if (Q.has("v") || e.text || !e.code) bad.push(`${e.text ? "POEM" : "CODE BOX"} [${e.cls}] copy ${e.copy} ${p.link} :: ${e.t.replace(/\n/g, " ⏎ ")}`); }
-			if (r.over > 0) bad.push("SIDEWAYS " + r.over + " " + p.link);
+			if (r.over > 0) bad.push("SIDEWAYS " + r.over + " " + p.link + " " + r.wide);
 			document.title = N;
 		}
 		say(`${s}: ${JSON.stringify(line)}`);
