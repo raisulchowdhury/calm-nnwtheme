@@ -3158,7 +3158,7 @@ test("REAL", async ({ page }) => {
 	document.body.prepend(Object.assign(document.createElement("div"), { id: "log" }));
 	let N = 0; await page.setViewportSize({ width: 390, height: 844 });
 	for (const u of Q.get("src").split(",")) {
-		let items; try { const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://" + u), { credentials: "omit" }); if (!r.ok) throw Error(r.status); items = (await r.json()).items; } catch (e) { say(u + ": could not load, " + e.message); await new Promise((r) => setTimeout(r, 1500)); continue; }
+		let items; try { const j = async (x) => { const r = await fetch("https://public-api.wordpress.com/rest/v1.2/read/" + x, { credentials: "omit" }); if (!r.ok) throw Error(x.slice(0, 40) + " " + r.status + " " + (await r.text()).slice(0, 120)); return r.json(); }; const f = await j("feed?url=" + encodeURIComponent("https://" + u)); const id = (f.feeds && f.feeds[0] && (f.feeds[0].feed_ID || f.feeds[0].feed_id)) || f.feed_ID; if (!id) throw Error("no id " + JSON.stringify(f).slice(0, 200)); items = (await j("feed/" + id + "/posts?number=40")).posts || []; } catch (e) { say(u + ": could not load, " + e.message); continue; }
 		let hid = 0, metas = 0; const odd = [];
 		for (const p of items) {
 			await page.setContent(`<html><head><style>${stylesheet}</style></head><body><header class="articleHeader" id="readerTop"><div class="articleTitle"><h1><a href="#">T</a></h1></div><div class="articleMeta"><span class="feedName">Feed</span></div></header><article><div id="bodyContainer" class="articleBody mediumText">${clean(p.content || p.description || "")}</div></article></body></html>`);
