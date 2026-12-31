@@ -9,19 +9,20 @@ test.describe.configure=()=>{};
 test.use=o=>uses.push(o); test.skip=()=>{}; test.slow=()=>{}; test.setTimeout=()=>{}; test.beforeEach=f=>hooks.push(f);
 const media=(h,s)=>{const yes="(min-width: 0px)",no="(max-width: 0px)";
  return h.replaceAll("(prefers-color-scheme: dark)",s.scheme==="dark"?yes:no).replaceAll("(prefers-reduced-motion: reduce)",s.motion==="reduce"?yes:no).replaceAll("(prefers-reduced-motion: no-preference)",s.motion==="reduce"?no:yes)
- .replaceAll("(min-device-width: 744px)",s.screenW>=744?yes:no).replaceAll("(any-pointer: coarse)",s.touch?yes:no).replaceAll("(hover: hover) and (pointer: fine)",s.touch?no:yes).replaceAll("(hover: none)",s.touch?yes:no)};
+ .replaceAll("(min-device-width: 744px)",s.screenW>=744?yes:no).replaceAll("(any-pointer: coarse)",s.touch?yes:no).replaceAll("(hover: hover) and (pointer: fine)",s.touch?no:yes).replaceAll("(hover: none)",s.touch?yes:no).replaceAll("(prefers-contrast: more)",s.contrast==="more"?yes:no)};
+const hov=h=>h.replace(/<style>([\s\S]*?)<\/style>/g,(m,c)=>"<style>"+c.replace(/:hover(?![\w-])/g,":is(:hover,[data-hov])")+"</style>");
 const dead=new Set();
 function mkPage(o={}){
  const s={scheme:o.colorScheme||"light",motion:o.reducedMotion||"reduce",touch:!!o.hasTouch,screenW:(o.screen||o.viewport||{width:1920}).width,w:(o.viewport||{width:1280}).width,h:(o.viewport||{height:720}).height};
- let f,last="",inits=[]; const box=document.getElementById("stage");
+ let f,last="",inits=[],raw=[]; const box=document.getElementById("stage");
  const frame=()=>{if(f)f.remove();f=document.createElement("iframe");f.style.cssText="position:absolute;left:0;top:0;border:0;background:#fff;width:"+s.w+"px;height:"+s.h+"px";box.append(f)};
  const write=async h=>{last=h;frame();const w=f.contentWindow;const d=w.document;d.open();let ok;const done=new Promise(r=>ok=r);f.addEventListener("load",ok,{once:true});
   for(const i of inits)w.eval("("+i[0]+")("+JSON.stringify(i[1]===undefined?null:i[1])+")");
-  d.write(media(h,s));d.close();await Promise.race([done,sleep(1500)]);await d.fonts.ready;await new Promise(r=>w.requestAnimationFrame(()=>r()));};
+  const mm=w.matchMedia.bind(w);w.matchMedia=q=>mm(media(q,s));raw=[...hov(h).matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m=>m[1]);d.write(media(hov(h),s));d.close();await Promise.race([done,sleep(1500)]);await d.fonts.ready;await new Promise(r=>w.requestAnimationFrame(()=>r()));};
  const ev=async(fn,arg,el)=>{const w=f.contentWindow;const g=w.eval("("+String(fn)+")");const plain=arg===undefined?undefined:w.JSON.parse(JSON.stringify(arg));const v=await(el!==undefined?g(el,plain):g(plain));return v===undefined?undefined:JSON.parse(JSON.stringify(v))};
  const loc=(find,sel)=>{const L={find,sel,
   async one(t=2000){const e=performance.now()+t;for(;;){const x=find()[0];if(x)return x;if(performance.now()>e)throw Error("no element "+sel);await sleep(20)}},
-  locator:s2=>loc(()=>find().flatMap(e=>[...e.querySelectorAll(s2)]),sel+" "+s2),
+  locator:s2=>loc(()=>s2==="xpath=.."?find().map(e=>e.parentElement):find().flatMap(e=>[...e.querySelectorAll(s2)]),sel+" "+s2),
   first:()=>loc(()=>find().slice(0,1),sel),last:()=>loc(()=>find().slice(-1),sel),nth:n=>loc(()=>find().slice(n,n+1),sel),
   async count(){return find().length},async textContent(){return(await L.one()).textContent},async innerText(){return(await L.one()).innerText},
   async allTextContents(){return find().map(e=>e.textContent)},async allInnerTexts(){return find().map(e=>e.innerText)},async getAttribute(a){return(await L.one()).getAttribute(a)},
@@ -29,22 +30,22 @@ function mkPage(o={}){
   async boundingBox(){const r=(await L.one()).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}},
   async waitFor(){await L.one()},async scrollIntoViewIfNeeded(){(await L.one()).scrollIntoView({block:"center",behavior:"instant"})},
   async focus(){(await L.one()).focus()},async press(k){(await L.one()).focus();await page.keyboard.press(k)},
-  async hover(){const e=await L.one();const r=e.getBoundingClientRect(),w=f.contentWindow;for(const t of["pointerover","pointerenter","mouseover","mouseenter","pointermove","mousemove"])e.dispatchEvent(new w.MouseEvent(t,{bubbles:!/enter/.test(t),clientX:r.x+r.width/2,clientY:r.y+r.height/2,view:w}));await sleep(20)},
+  async hover(){const e=await L.one();for(const x of e.ownerDocument.querySelectorAll("[data-hov]"))x.removeAttribute("data-hov");for(let x=e;x&&x.nodeType===1;x=x.parentElement)x.setAttribute("data-hov","");const r=e.getBoundingClientRect(),w=f.contentWindow;for(const t of["pointerover","pointerenter","mouseover","mouseenter","pointermove","mousemove"])e.dispatchEvent(new w.MouseEvent(t,{bubbles:!/enter/.test(t),clientX:r.x+r.width/2,clientY:r.y+r.height/2,view:w}));await sleep(20)},
   async click(){const e=await L.one();e.scrollIntoView({block:"nearest",behavior:"instant"});const r=e.getBoundingClientRect(),w=f.contentWindow;for(const t of["pointerdown","mousedown","pointerup","mouseup","click"])e.dispatchEvent(new w.MouseEvent(t,{bubbles:true,cancelable:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2,view:w}));await sleep(20)}};L.tap=L.click;return L};
  const named=e=>(e.getAttribute("aria-label")||e.textContent||"").replace(/\s+/g," ").trim();
  const role=(r,o)=>e=>(e.getAttribute("role")===r||(!e.hasAttribute("role")&&e.tagName.toLowerCase()===r))&&e.getClientRects().length>0&&(!o||!o.name||(o.name instanceof RegExp?o.name.test(named(e)):named(e).toLowerCase().includes(String(o.name).toLowerCase())));
  const byRole=(r,o)=>{const L=loc(()=>[...f.contentDocument.querySelectorAll("*")].filter(role(r,o)),"role="+r);L.getByRole=(r2,o2)=>loc(()=>L.find().flatMap(e=>[...e.querySelectorAll("*")]).filter(role(r2,o2)),L.sel+" role="+r2);return L};
  const page={async setViewportSize(v){s.w=v.width;s.h=v.height;if(!o.screen)s.screenW=Math.max(1920,v.width);if(f){f.style.width=v.width+"px";f.style.height=v.height+"px";await new Promise(r=>f.contentWindow.requestAnimationFrame(()=>f.contentWindow.requestAnimationFrame(r)))}},
   viewportSize:()=>({width:s.w,height:s.h}),
-  async emulateMedia(m){if("colorScheme"in m)s.scheme=m.colorScheme||"light";if("reducedMotion"in m)s.motion=m.reducedMotion||"no-preference"},
-  async setContent(h){await write(h)},async route(m,h){s.route=h},async unroute(){s.route=null},async goto(u){if(!s.route)throw Error("STANDIN: page.goto not available");let b;await s.route({request:()=>({url:()=>u}),fulfill:r=>{b=r.body},abort(){}});if(typeof b!=="string")throw Error("STANDIN: page.goto not available");await write(b)},async addInitScript(fn,a){inits.push([typeof fn==="string"?"()=>{"+fn+"}":String(fn),a])},
+  async emulateMedia(m){if("colorScheme"in m)s.scheme=m.colorScheme||"light";if("reducedMotion"in m)s.motion=m.reducedMotion||"no-preference";if("contrast"in m)s.contrast=m.contrast||"";if(f&&f.contentDocument)[...f.contentDocument.querySelectorAll("style")].forEach((e,i)=>{if(raw[i]&&i<raw.length)e.textContent=media(raw[i],s)})},
+  async setContent(h){await write(h)},async route(m,h){s.route=h},async unroute(){s.route=null},async goto(u){if(u==="about:blank"){frame();return}if(!s.route)throw Error("STANDIN: page.goto not available");let b;await s.route({request:()=>({url:()=>u}),fulfill:r=>{b=r.body},abort(){}});if(typeof b!=="string")throw Error("STANDIN: page.goto not available");await write(b)},async addInitScript(fn,a){inits.push([typeof fn==="string"?"()=>{"+fn+"}":String(fn),a])},
   async addStyleTag({content}){const d=f.contentDocument,e=d.createElement("style");e.textContent=media(content,s);d.head.append(e)},
   getByRole:byRole,
   evaluate:(fn,a)=>ev(fn,a),locator:(q,o)=>loc(()=>[...f.contentDocument.querySelectorAll(q)].filter(e=>!o||!o.hasText||e.textContent.includes(o.hasText)),q),
   waitForTimeout:ms=>sleep(ms),async waitForFunction(fn,a){const e=performance.now()+3000;for(;;){if(await ev(fn,a))return;if(performance.now()>e)throw Error("waitForFunction timed out");await sleep(20)}},
   keyboard:{async press(k){const w=f.contentWindow,d=w.document,t=d.activeElement||d.body;const e={key:k,bubbles:true,cancelable:true,view:w};const ok=t.dispatchEvent(new w.KeyboardEvent("keydown",e));if(ok&&(k==="Enter"||k===" ")&&/^(BUTTON|A|SUMMARY)$/.test(t.tagName))t.click();t.dispatchEvent(new w.KeyboardEvent("keyup",e));await sleep(20)}},
   on(){},async close(){f?.remove()}};
- for(const k of["frameLocator","context","screenshot"])page[k]=()=>{throw Error("STANDIN: page."+k+" not available")};
+ page.context=()=>({async grantPermissions(){},newCDPSession(){throw Error("STANDIN: page.context CDP not available")}});for(const k of["frameLocator","screenshot"])page[k]=()=>{throw Error("STANDIN: page."+k+" not available")};
  return page}
 const eq=(a,b)=>{if(Object.is(a,b))return true;if(a&&b&&typeof a==="object"&&typeof b==="object"){if(b instanceof RegExp)return false;const x=Object.keys(a).filter(k=>a[k]!==undefined),y=Object.keys(b).filter(k=>b[k]!==undefined);return x.length===y.length&&x.every(k=>eq(a[k],b[k]))}return false};
 const sub=(a,b)=>b&&typeof b==="object"?a&&Object.keys(b).every(k=>sub(a[k],b[k])):Object.is(a,b);
@@ -61,7 +62,7 @@ const mk=(soft)=>(v,msg)=>{const C=cur;const j=x=>{try{return x instanceof RegEx
 const expect=mk(false);expect.soft=mk(true);
 expect.poll=(fn)=>new Proxy({},{get:(_,k)=>async(...a)=>{const e=performance.now()+3000;for(;;){const v=await fn();if(val[k](v,...a))return;if(performance.now()>e)throw Error("poll "+k+" "+JSON.stringify(a)+" got "+JSON.stringify(v));await sleep(30)}}});
 const runAll=async()=>{const out=document.getElementById("out"),q=new URLSearchParams(location.search).get("only");let P=0,F=0,X=0,N=0;const lines=[];
- const rep=+(new URLSearchParams(location.search).get("rep")||1);for(const t of tests.filter(t=>!q||t.n.includes(q)).flatMap(t=>Array(rep).fill(t))){cur={n:0,soft:[],log:[]};const o=t.use;const page=mkPage(o);const ctxs=[page];const browser={async newContext(c){return{async newPage(){const p=mkPage(c);ctxs.push(p);return p},async close(){}}}};
+ const rep=+(new URLSearchParams(location.search).get("rep")||1);for(const t of tests.filter(t=>!q||q.split("|").some(x=>t.n.includes(x))).flatMap(t=>Array(rep).fill(t))){cur={n:0,soft:[],log:[]};const o=t.use;const page=mkPage(o);const ctxs=[page];const browser={async newContext(c){return{async newPage(){const p=mkPage(c);ctxs.push(p);return p},async close(){}}}};
   let err=null;const t0=performance.now();try{await Promise.race([(async()=>{for(const h of hooks)await h({page,browser});await t.f({page,browser,browserName:"chromium"},{project:{name:"chromium"}})})(),sleep(25000).then(()=>{throw Error("timed out")})])}catch(e){err=String(e.message||e)}
   for(const p of ctxs)try{await p.close()}catch{}
   const bad=[...cur.soft,...(err?[err]:[])];N+=cur.n;const x=err&&/^STANDIN/.test(err);if(!bad.length)P++;else if(x)X++;else F++;
@@ -644,6 +645,13 @@ const titleQuoteCases = [
 	same(`He Is 5'10"`, "Feet and inches"),
 	same(`A 12" Skillet`, "Inches"),
 	same("5'x7' Rugs", "Feet by feet"),
+	same(`Acme's 28" Ultra HD Screen for $699`.replace("'", "\u2019"), "Inches before a word"),
+	same(`3.5" and 4" Nib Care`, "Two sizes in inches, not a quote"),
+	{ platform: "A quote beside a size", title: `Why "Real 4K" Needs a 31-Inch Screen`, curled: "Why “Real 4K” Needs a 31-Inch Screen" },
+	{ platform: "Single quotes around a word in a possessive title", title: "Apple Builds 'Thin' Phone, Rivals' Chiefs Say", curled: "Apple Builds ‘Thin’ Phone, Rivals’ Chiefs Say" },
+	{ platform: "Symbols in quotes (left, only the apostrophe changes)", title: `Regex "$" Doesn't Mean "End-of-String"`, curled: `Regex "$" Doesn’t Mean "End-of-String"` },
+	same(`"+=" Applied to Strings`, "An operator in quotes"),
+	same("C++'s Vector", "An apostrophe after a symbol"),
 	same(`print("hi") Isn't Enough`, "Code"),
 	same("Use `don't` Here", "Code in backticks"),
 	same("Why f'(x) Matters", "A derivative"),
@@ -729,7 +737,7 @@ async function loadFixture(page, options = {}) {
 				<ol id="readerTocList"></ol>
 			</nav>
 			<header class="articleHeader" id="readerTop">
-				<div class="articleTitle"><h1><a href="#">${options.title ?? articleTitle}</a></h1></div>
+				<div class="articleTitle"><h1><a href="${options.link ?? "#"}">${options.title ?? articleTitle}</a></h1></div>
 				<div class="articleMeta">${options.meta ?? '<span class="feedName">Field Notes</span>'}</div>
 				<div class="externalLink" hidden></div>
 			</header>
