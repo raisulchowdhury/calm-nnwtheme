@@ -3116,12 +3116,12 @@ const curl = new Function("return " + curlSrc)();
 const Q = new URLSearchParams(location.search);
 const say = (s) => { const p = document.createElement("pre"); p.style.cssText = "white-space:pre-wrap;margin:0;font:12px monospace"; p.textContent = s; document.getElementById("log").append(p); };
 const plain = (h) => { const t = document.createElement("textarea"); t.innerHTML = String(h || "").replace(/<[^>]+>/g, ""); return t.value.trim(); };
-const get = async (u) => { const c = new AbortController(); const id = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal, credentials: "omit" }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(id); } };
+const get = async (u) => { const c = new AbortController(); const id = setTimeout(() => c.abort(), 30000); try { const r = await fetch(u, { signal: c.signal, credentials: "omit" }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(id); } };
 async function titles() {
 	const all = new Set(), which = Q.get("titles"), pages = +(Q.get("pages") || 6);
 	const from = {
 		dev: (i) => get(`https://dev.to/api/articles?per_page=1000&page=${i + 1}&top=2000`).then((r) => r.map((a) => a.title)),
-		hn: (i) => get(`https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=1000&query=${encodeURIComponent(["inch", "why", "how", "show", "don't", "the", "new", "what"][i])}`).then((r) => r.hits.map((h) => h.title)),
+		hn: (i) => get(`https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=1000&query=${encodeURIComponent((Q.get("q") || "inch").split("|")[i] || "")}`).then((r) => r.hits.map((h) => h.title)),
 	};
 	const se = (site) => (i) => get(`https://api.stackexchange.com/2.3/questions?pagesize=100&page=${i + 1}&order=desc&sort=votes&site=${site}`).then((r) => r.items.map((q) => plain(q.title)));
 	await Promise.all(which.split(",").flatMap((w) => Array.from({ length: pages }, async (_, i) => { try { (await (from[w] || se(w))(i)).forEach((t) => t && all.add(t.trim())); } catch (e) { say(w + " " + i + " " + e.message); } })));
