@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures, numbered, extras } from "../map-test/articles.mjs";
+import { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures, numbered, extras, verse, twice } from "../map-test/articles.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = join(root, "map-test");
@@ -71,7 +71,7 @@ const { sheets, checks } = await import("../map-test/checks.mjs");
 const base = process.env.BASE;
 const js = (value) => JSON.stringify(value).replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
 const at = (which) => ({ base, released: process.env.RELEASED, live, ...themes })[which];
-const articles = { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures, numbered, extras };
+const articles = { essay, news, long, plain, links, levels, depth, three, wordy, year, short, pictures, numbered, extras, verse, twice };
 const make = (p) => page(at(p.theme || "live"), articles[p.article || "essay"], { ios: p.sim.dev !== "mac", sim: p.sim });
 // NetNewsWire's floating buttons, measured from a screenshot of an iPhone 402 wide.
 const buttons = (dark) => {

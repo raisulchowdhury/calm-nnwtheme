@@ -172,6 +172,7 @@ const folded = (y) => `await go(${y});await pinch({from:300,to:120});document.ac
 const both = ["live"];
 const mac = { w: 1240, h: 760, sim: { dev: "mac" } };
 export const sheets = [
+	...[false, true].map((dark) => ({ id: dark ? "release-titles-dark" : "release-titles", zoom: 0.82, base: { w: 402, h: 700, article: "verse", sim: { dev: "iphone", dark } }, panes: [{ label: "Before", theme: "released" }, { label: "After" }, { label: "Before", theme: "released", article: "twice" }, { label: "After", article: "twice" }] })),
 	...both.flatMap((theme) => [
 		...[false, true].map((dark) => ({ id: `rest-${theme}${dark ? "-dark" : ""}`, zoom: 0.72, base: { ...iphone, theme, sim: { dev: "iphone", dark } }, panes: [{ label: "Eight parts", js: folded(1650) }, { label: "Three", article: "three", js: folded(1650) }, { label: "Long names", article: "wordy", js: folded(1650) }, { label: "Thirty", article: "long", js: folded(20000) }, { label: "No headings", article: "plain", js: folded(1500) }] })),
 		{ id: `more-${theme}`, zoom: 0.72, base: { ...iphone, theme }, panes: [{ label: "Largest text", sim: { size: 53 }, js: folded(1500) }, { label: "Small iPhone", w: 320, h: 568, js: folded(1650) }, { label: "At the top", js: folded(0) }, { label: "At the end", js: folded(99999) }, { label: "A picture and code", article: "links", js: folded(2600) }] },
