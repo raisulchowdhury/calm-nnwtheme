@@ -172,6 +172,7 @@ const folded = (y) => `await go(${y});await pinch({from:300,to:120});document.ac
 const both = ["live"];
 const mac = { w: 1240, h: 760, sim: { dev: "mac" } };
 export const sheets = [
+	{ id: "loop", base: { w: 402, h: 768, bars: true, article: "essay", sim: { dev: "iphone" } }, panes: [{ label: "", js: `await go(1650)` }, { label: "", js: `await go(1650)` }] },
 	...[false, true].map((dark) => ({ id: dark ? "release-titles-dark" : "release-titles", zoom: 0.82, base: { w: 402, h: 700, article: "verse", sim: { dev: "iphone", dark } }, panes: [{ label: "Before", theme: "released" }, { label: "After" }, { label: "Before", theme: "released", article: "twice" }, { label: "After", article: "twice" }] })),
 	...both.flatMap((theme) => [
 		...[false, true].map((dark) => ({ id: `rest-${theme}${dark ? "-dark" : ""}`, zoom: 0.72, base: { ...iphone, theme, sim: { dev: "iphone", dark } }, panes: [{ label: "Eight parts", js: folded(1650) }, { label: "Three", article: "three", js: folded(1650) }, { label: "Long names", article: "wordy", js: folded(1650) }, { label: "Thirty", article: "long", js: folded(20000) }, { label: "No headings", article: "plain", js: folded(1500) }] })),
