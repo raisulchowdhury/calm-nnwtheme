@@ -8,7 +8,7 @@ checks and the three left out: "test, fix". So they're in, and he gets a new tes
 copy. Merging waits for his yes to the release itself.
 
 - **Still out:** the 75-letter column on the Mac. He chose the released width.
-- **Real articles:** the three ideas ran on about 800 real posts and 4,900 real
+- **Real articles:** the three ideas ran on about 950 real posts and 4,900 real
   titles from public feeds. See `docs/compatibility.md`.
 - **Merging may not publish.** GitHub Actions has started no run here since
   2026-11-29: three asked for since Dec 11 are still queued with no jobs, and pull
