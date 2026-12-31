@@ -2,10 +2,10 @@
 // Steps through the motion: any key moves on by two frames.
 const T=[];for(let f=0;f<=24;f++)T.push(f/60);for(let f=26;f<=34;f+=2)T.push(f/60);if(T.length%2)T.push(34/60);
 const W=()=>[...document.querySelectorAll("iframe")].map(f=>f.contentWindow);
-const PICK=4;let step=-1,mode="";
+const ROW='[...document.querySelectorAll(".calmFold li")].find(l=>/tried to close/.test(l.textContent))';let step=-1,mode="";
 const hold=(w,t)=>w.document.getAnimations().forEach(a=>{a.pause();a.currentTime=Math.min(t*1000,559.9)});
 const steps=[["read"]];
-for(let i=0;i<T.length;i+=2)steps.push(["open",T[i],T[i+1]]);
+steps.push(["open",T[0],T[1]]);
 steps.push(["list"]);steps.push(["press"]);
 for(let i=0;i<T.length;i+=2)steps.push(["close",T[i],T[i+1]]);
 steps.push(["land"]);
@@ -15,8 +15,8 @@ addEventListener("keydown",async()=>{
  if(busy||step>=steps.length-1)return;busy=true;step++;const s=steps[step],w=W();
  if(s[0]==="open")for(const [i,x] of w.entries()){if(mode!=="open")x.eval('fire("touchstart",two(400,300));fire("touchmove",two(400,240));fire("touchmove",two(400,150))');hold(x,s[1+i])}
  if(s[0]==="list"){for(const x of w){x.document.getAnimations().forEach(a=>a.finish());x.eval('fire("touchmove",two(400,110));fire("touchend",two(400,110))')}await sleep(500)}
- if(s[0]==="press")for(const x of w)x.eval('$$(".calmFold li")['+PICK+'].classList.add("isPressed");$(".calmFold").classList.add("isPressing")');
- if(s[0]==="close")for(const [i,x] of w.entries()){if(mode!=="close")x.eval('$$(".calmFold li")['+PICK+'].querySelector("button").click();document.activeElement.blur()');hold(x,s[1+i])}
+ if(s[0]==="press")for(const x of w)x.eval(ROW+'.classList.add("isPressed");document.querySelector(".calmFold").classList.add("isPressing")');
+ if(s[0]==="close")for(const [i,x] of w.entries()){if(mode!=="close")x.eval(ROW+'.querySelector("button").click();document.activeElement.blur()');hold(x,s[1+i])}
  if(s[0]==="land"){for(const x of w)x.document.getAnimations().forEach(a=>a.finish());await sleep(400)}
  mode=s[0];await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  document.title="step "+step+" "+s.join(" ")+" y"+Math.round(w[0].scrollY)+" of "+(steps.length-1);busy=false});
