@@ -11,7 +11,9 @@ for(let i=0;i<T.length;i+=2)steps.push(["close",T[i],T[i+1]]);
 steps.push(["land"]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let busy=false;
-addEventListener("keydown",async()=>{
+let heard=false;
+const next=async()=>{
+ if(!heard){heard=true;W().forEach(x=>x.addEventListener("keydown",next,true))}
  if(busy||step>=steps.length-1)return;busy=true;step++;const s=steps[step],w=W();
  if(s[0]==="open")for(const [i,x] of w.entries()){if(mode!=="open")x.eval('fire("touchstart",two(400,300));fire("touchmove",two(400,240));fire("touchmove",two(400,150))');hold(x,s[1+i])}
  if(s[0]==="list"){for(const x of w){x.document.getAnimations().forEach(a=>a.finish());x.eval('fire("touchmove",two(400,110));fire("touchend",two(400,110))')}await sleep(500)}
@@ -19,5 +21,6 @@ addEventListener("keydown",async()=>{
  if(s[0]==="close")for(const [i,x] of w.entries()){if(mode!=="close")x.eval(ROW+'.querySelector("button").click();document.activeElement.blur()');hold(x,s[1+i])}
  if(s[0]==="land"){for(const x of w)x.document.getAnimations().forEach(a=>a.finish());await sleep(400)}
  mode=s[0];await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
- document.title="step "+step+" "+s.join(" ")+" y"+Math.round(w[0].scrollY)+" of "+(steps.length-1);busy=false});
+ document.title="step "+step+" "+s.join(" ")+" y"+Math.round(w[0].scrollY)+" of "+(steps.length-1);busy=false};
+addEventListener("keydown",next);
 </script>
