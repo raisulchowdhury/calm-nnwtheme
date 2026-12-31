@@ -7,7 +7,7 @@ let uses=[];
 test.describe=(n,f)=>{const p=prefix,u=uses;prefix+=n+" > ";uses=[...uses];f();prefix=p;uses=u};
 test.describe.configure=()=>{};
 test.use=o=>uses.push(o); test.skip=()=>{}; test.slow=()=>{}; test.setTimeout=()=>{}; test.beforeEach=f=>hooks.push(f);
-const media=(h,s)=>{const yes="(min-width: 0px)",no="(max-width: 0px)";
+const media=(h,s)=>{const yes="(min-width: 0px)",no="(min-width: 99999px)";
  return h.replaceAll("(prefers-color-scheme: dark)",s.scheme==="dark"?yes:no).replaceAll("(prefers-reduced-motion: reduce)",s.motion==="reduce"?yes:no).replaceAll("(prefers-reduced-motion: no-preference)",s.motion==="reduce"?no:yes)
  .replaceAll("(min-device-width: 744px)",s.screenW>=744?yes:no).replaceAll("(any-pointer: coarse)",s.touch?yes:no).replaceAll("(hover: hover) and (pointer: fine)",s.touch?no:yes).replaceAll("(hover: none)",s.touch?yes:no).replaceAll("(prefers-contrast: more)",s.contrast==="more"?yes:no)};
 const hov=h=>h.replace(/<style>([\s\S]*?)<\/style>/g,(m,c)=>"<style>"+c.replace(/:hover(?![\w-])/g,":is(:hover,[data-hov])")+"</style>");
