@@ -1,16 +1,105 @@
+# Handoff: the pinch (2026-12-28), to ship inside 1.5.2
+
+On `claude/calm-map-next-a1y2dm` only, on top of `claude/calm-next-preview`.
+Raisul picked the design on 2026-12-28: the text fades, the headings close up,
+and the page ends as a serif title over a sans list, in the middle of the screen
+(his Dec 29 change), with nothing else on it. He plans to release it with 1.5.2, but only after he has
+tested the combined copy and says so.
+
+- **What and why:** `docs/specs/2026-12-28-reading-map-next.md`.
+- **To try it:** `map-test/try.html` opens in Safari, with a slider in case
+  Safari keeps the real pinch. `map-test/index.html` also installs "Calm Pinch
+  (test)" beside Calm.
+- **Rebuild:** `scripts/map-test.mjs` (its header says how). It also writes the
+  pictures and `checks.html`, which git ignores.
+- **Checked:** in a desktop Chromium with NetNewsWire's scripts and made-up
+  touches, and the repo's Node checks. The commit says what ran.
+- **Dec 29:** Raisul tried it on his iPhone: "The end screen feels off". The list
+  ran under NetNewsWire's bottom buttons and no heading was marked at the start of
+  an article. Both fixed; `map-test` has sheets with the buttons drawn in
+  (`phone-dark`, `phone`, `phone-one`).
+- **Dec 29, later:** centered, tighter rows, new motion, and a press that follows
+  the finger, so close rows are hard to mis-tap. He tried it: "Not smooth at all".
+- **Dec 29, last:** the motion is rebuilt as one movement, iOS's own page zoom is
+  turned off in articles that fold, and bold lines count as headings when there
+  are no others. He said "Yes, build it" to a clip. Waiting for him to try it on
+  his iPhone. `film-live.html#audit` measures every frame of the clip's pinches.
+- **Dec 29, on the Mac:** he saw the new rail beside the released one:
+  "First 3 row current better. Pinch add." The Mac and iPad have the released rail,
+  names, reading time and 665px column again, and only the pinch is new.
+  `checks.html#released` compares the two; it needs `RELEASED=` pointing at the
+  1.5.1 theme when you build.
+- **On his iPhone, that evening:** "Better, but not there": a blue border on the
+  opened heading, "Seems sluggish", "Would prefer some springy maybe", "slight
+  weight to the sans". The motion is one spring now, and the page can't zoom in
+  articles that fold.
+- **Dec 29, morning:** he picked the light spring (`DAMPING` 0.66, now the only
+  one), but: "still very buggy", "I have to wait until i can pinch back again",
+  "the animation stutters". The page no longer glides behind the list, the motion
+  is handed to the browser as ready-made animations, and the article is covered
+  instead of hidden. The spec says why, under "What an iPhone does that a desktop
+  browser doesn't".
+- **The same morning:** "Still buggy", "Pinch out stutters", a minute after that
+  copy went out. He may have been on the old one: NetNewsWire's iOS app rereads a
+  theme that's in use only when told of the change, and nothing in its import code
+  tells it. So each test copy now has its own name (`Calm Pinch 3 (test)`). The way
+  back is kept ready while the list is open, and the test copy measures itself on
+  the phone: `Out 12 | 17/34/2 of 14 | 17/18/0 of 20 | 0` is how long the page was
+  held up as the fingers landed (ms), then the usual gap between pictures, the
+  longest, and how many were late, with fingers down and after, then page scrolls.
+  It also had a second way to pinch, "Plays by itself" (`FOLLOWS` false).
+- **"Both still stutter",** with a picture of the numbers: pinching out, the script
+  was on time for every frame (longest gap 28 ms), so following the fingers isn't the
+  cause and the drawing is suspect. The picture also showed article text above the
+  list: iOS cuts anything `position: fixed` off below NetNewsWire's top buttons, so
+  the cover ended there. The list and the cover are placed on the page now. Copy 4
+  offered three amounts of motion (`STYLE`) to find what costs too much.
+- **Dec 29, afternoon: his recording of copy 4 shows the causes.** The drawing isn't
+  one of them. A copied block with a margin deep inside it (a newsletter's picture,
+  a quote, a list) put that margin back, so pictures dropped about 30 points on the
+  first frame of a pinch and rose again after it ended. Handing the motion to the
+  browser froze one frame and leapt the next. And spreading showed nothing of the
+  article until halfway, then all of it in about seven frames. Copy 5 fixes all
+  three, and `STYLE`, `FOLLOWS` and the numbers are gone. No test article had a
+  picture before; `pictures` in `articles.mjs` does now.
+- **His recording of copy 5, no words with it.** The motion is even: every frame moves
+  on, with no freeze and leap. Four other things show. In articles with no list the
+  iPhone shrank the whole page into a box. A heading on two lines slid over itself on
+  its way to one. A heading's digits changed shape as the article came back (the copy
+  lost `oldstyle-nums`). And everything shifted up to half a point at the very end.
+  The page can't be zoomed in any article now, on touch screens only: he hasn't been asked in so many words, and it was told to him with copy 6.
+- **Then, the same afternoon: "Still stutters".** So the traveling heading is gone,
+  not repaired again: Calm Pinch 6 has two pieces, the article and the list, and each
+  only fades and shrinks as a whole. The spec says why, under "The pinch". The list
+  itself, the spring, the way fingers are followed and the Mac are as they were.
+- **That evening, of Calm Pinch 6:** "Better, not there yet", then "There's a lag for
+  when I want to go back and tap on the section ... Also overall it feels very, I don't
+  know, it doesn't feel smooth for some reason." So Calm Pinch 7 changes the approach:
+  a pinch starts one short motion that iOS runs by itself, and nothing follows the
+  fingers. The page is never copied or measured for it, and a tap has the page in place
+  before the finger lifts. The spec has the reasons and the evidence.
+- **Not run:** the Playwright suite (updated, with five tests for the pinch),
+  `check-vs-default.mjs`, the speed budgets, and any real device.
+- **Next, after he tries it on his iPhone:** a combined test copy on a new branch
+  from the latest 1.5.2 draft (`calm-1.5.2-ipad-text`, 2ae97f7 or later, for its
+  Gist fix). If the preview's curly titles, poems and repeated titles stay out,
+  `headingKey` comes from them: add a small stand-in.
+- **Before a release:** drop `map-test/`, `scripts/map-test.mjs` and their
+  `.gitignore` lines, run the suites on a Mac, write the changelog, and rebuild
+  `Calm.nnwtheme.zip`.
+
 # Handoff: Calm 1.5.2 (2026-12-28): iPad text, dark bands, fold-outs, Gists
 
-Not released. PR #34 is a draft and waits for Raisul's yes and his pick below.
+Not released. PR #34 is a draft and waits for Raisul's yes to release.
 
 - **iPad text:** 20px at the default system size (`[[font-size]]px * 20 / 17`),
   up from the Mac's 17.5px. The rule is `@media (min-device-width: 744px)`
   inside the iOS `@supports` block, so it holds in Split View and narrow panes
   and never matches an iPhone. Larger text makes articles longer, so the
   section marks appear on a few more of them on iPad.
-- **Dark bands (his pick is open):** NetNewsWire paints black behind its bars
-  and a theme can't draw there. The branch has charcoal with a fade to black
-  at both ends. The other option is a pure black page: replace that rule's
-  `html` and `body` with a black `--reader-bg`.
+- **Dark bands:** NetNewsWire paints black behind its bars and a theme can't
+  draw there. The page stays charcoal and fades to black at both ends. Raisul
+  picked this on 2026-12-28 over a pure black page.
 - **Fold-outs** have one arrow on every device; **Gists** are drawn as code,
   with a link card when the script writes nothing.
 - **Checked** in a Chromium browser through NetNewsWire's page and scripts
@@ -18,6 +107,9 @@ Not released. PR #34 is a draft and waits for Raisul's yes and his pick below.
   (WebKit), `check-vs-default.mjs`, the speed budgets, and anything on a real
   iPhone, iPad or Mac. Run them before merging. Pictures use Charis SIL in
   place of Iowan Old Style, and the bars in the dark pictures are drawn in.
+- **Test copy for a phone:** `CalmTest.nnwtheme` ("Calm Test"), the same files
+  under their own name so it installs beside Calm. It's on the temporary branch
+  `claude/calm-1-5-2-9anpgu`; delete that branch after the release.
 - **GitHub Actions isn't running** on this repo: a run from Dec 11 is still
   queued. Until it does, merging won't publish the release. Check Settings,
   Actions, or publish the release by hand.

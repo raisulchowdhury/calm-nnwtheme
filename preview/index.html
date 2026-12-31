@@ -1270,6 +1270,1001 @@
 		readingTime.hidden = false;
 	}
 
+	// The article's sections, in order, for the outline. One heading level is used,
+	// plus the next one when the first has too few to be useful.
+	var sectionHeadings = null;
+	function headingLevel(heading) {
+		return heading.tagName === "P" ? 6 : Number(heading.tagName.slice(1));
+	}
+
+	function findSectionHeadings() {
+		if (sectionHeadings) {
+			return sectionHeadings;
+		}
+		var noisy = /^(advertisement|sponsored|related(?: posts|stories)?|share(?: this)?|comments?|more(?: stories)?|newsletter|subscribe)$/i;
+		var clean = function (text) {
+			return text.replace(/\s+/g, " ").trim();
+		};
+		var hasLetters = /[\p{L}\p{N}]/u;
+		var titleKey = title ? headingKey(title.textContent) : "";
+		var seen = {};
+		var found = Array.prototype.filter.call(body.querySelectorAll("h1, h2, h3, h4, h5, h6"), function (heading) {
+			var text = clean(heading.textContent);
+			var key = headingKey(text);
+			// A Ghost toggle card's heading is a question in an FAQ, not a section,
+			// and "***" only divides the text.
+			if (!key || !hasLetters.test(text) || key === titleKey || text.length > 100 || noisy.test(text) || seen[key] || (heading.closest && heading.closest(".kg-toggle-card"))) {
+				return false;
+			}
+			seen[key] = true;
+			return true;
+		});
+		// Some newsletters set their headings as short bold lines. They count
+		// where there are no real ones.
+		if (found.length < 3) {
+			var bold = Array.prototype.filter.call(body.querySelectorAll("p"), function (line) {
+				var mark = line.querySelector("strong, b");
+				var text = mark ? clean(line.textContent) : "";
+				var key = headingKey(text);
+				if (!key || !hasLetters.test(text) || text.length > 64 || /[.,;:]$/.test(text) || clean(mark.textContent).length < text.length * 0.6 || seen[key] || key === titleKey || noisy.test(text) || line.closest("li, blockquote, figure, table, aside, details") || line.querySelector("img")) {
+					return false;
+				}
+				var isAllBold = !Array.prototype.some.call(line.childNodes, function (node) {
+					return node.nodeType === 3 && node.data.trim().length > 3;
+				});
+				seen[key] = isAllBold;
+				return isAllBold;
+			});
+			found = bold.length >= 3 ? bold : found;
+		}
+		var levelOf = headingLevel;
+		var primary = found.reduce(function (level, heading) {
+			return Math.min(level, levelOf(heading));
+		}, 6);
+		var main = found.filter(function (heading) {
+			return levelOf(heading) === primary;
+		});
+		sectionHeadings = main.length >= 5 ? main : found.filter(function (heading) {
+			return levelOf(heading) <= primary + 1;
+		});
+		return sectionHeadings;
+	}
+
+	function countWords(text) {
+		var words = text.match(/\S+/g);
+		return words ? words.length : 0;
+	}
+
+	function pageTop() {
+		return window.pageYOffset || document.documentElement.scrollTop || 0;
+	}
+
+	// "instant" also overrides the page's own smooth scrolling.
+	function jumpTo(top) {
+		window.scrollTo({ top: Math.max(0, top), left: 0, behavior: "instant" });
+	}
+
+	function prefersStill() {
+		return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+	}
+
+	// Everything the outline needs: a name, where it starts and how many words
+	// it holds. An article without headings is listed by the first words of a
+	// paragraph every so often. They are the writer's own words, so Calm still
+	// never makes up a section. Built the first time it's needed, not at load.
+	var outline = null;
+	function getOutline() {
+		if (outline) {
+			return outline;
+		}
+		var headings = findSectionHeadings();
+		var byHeading = headings.length >= 3;
+		var starts = headings;
+		if (!byHeading) {
+			var total = countWords(body.textContent || "");
+			var stride = Math.max(225, total / 10);
+			var since = 0;
+			var passed = 0;
+			starts = [];
+			Array.prototype.forEach.call(body.querySelectorAll("p"), function (paragraph) {
+				var words = countWords(paragraph.textContent || "");
+				if (since >= stride && words >= 8 && total - passed >= stride / 2 && !paragraph.closest("blockquote, figure, li, table, details, aside, .footnotes, .calmNote")) {
+					starts.push(paragraph);
+					since = 0;
+				}
+				since += words;
+				passed += words;
+			});
+		}
+		var entries = [{ name: title && title.textContent.trim() || "Beginning", element: null, words: 0, depth: 0 }];
+		var topLevel = byHeading ? Math.min.apply(null, starts.map(headingLevel)) : 0;
+		starts.forEach(function (element) {
+			var name = element.textContent.replace(/\s+/g, " ").trim();
+			entries.push({
+				name: byHeading ? name : name.slice(0, 90),
+				element: element,
+				words: 0,
+				depth: byHeading ? headingLevel(element) - topLevel : 0
+			});
+		});
+		var index = 0;
+		var walker = document.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null, false);
+		var node;
+		while ((node = walker.nextNode())) {
+			if (node.nodeType === 1) {
+				if (index + 1 < entries.length && node === entries[index + 1].element) {
+					index++;
+				}
+			} else if (!/^(?:SCRIPT|STYLE)$/.test(node.parentNode.tagName)) {
+				entries[index].words += countWords(node.data);
+			}
+		}
+		outline = { entries: entries, byHeading: byHeading };
+		return outline;
+	}
+
+	function minutesLabel(words) {
+		return words < 170 ? "½ min" : Math.round(words / 225) + " min";
+	}
+
+	// Long enough for a map to help: the same four minutes that show the
+	// reading time. This much is checked at load, and it doesn't count words.
+	function mayHaveOutline() {
+		return Boolean(body && readingTime && !readingTime.hidden && (findSectionHeadings().length >= 3 || body.getElementsByTagName("p").length >= 6));
+	}
+
+	function hasOutline() {
+		return Boolean(mayHaveOutline() && getOutline().entries.length >= 3);
+	}
+
+	// The reading time becomes the visible way in on a phone, with three small
+	// dashes beside it. Nothing new is added to the page.
+	function makeReadingTimeOpen(open) {
+		if (!readingTime || readingTime.hidden) {
+			return;
+		}
+		var button = document.createElement("button");
+		var mark = document.createElement("span");
+		button.type = "button";
+		button.className = "calmOpener";
+		button.setAttribute("aria-label", (readingTime.getAttribute("aria-label") || readingTime.textContent) + ". Show the outline");
+		button.textContent = readingTime.textContent;
+		mark.className = "calmDashes";
+		mark.setAttribute("aria-hidden", "true");
+		button.appendChild(mark);
+		readingTime.textContent = "";
+		readingTime.removeAttribute("aria-label");
+		readingTime.appendChild(button);
+		button.addEventListener("click", function () {
+			open(button);
+		});
+	}
+
+	// Fold. Pinch in and the article gives way to its title and headings, in the
+	// middle of the screen. Tap a heading to open the article there, or spread
+	// your fingers to go back to where you were.
+	//
+	// Three layers and nothing else: the page, a cover in its own colour, and the
+	// list. The cover fades in over the page and the list fades in on the cover, or
+	// the other way round. The page is never copied, measured or drawn again for it.
+	//
+	// A pinch starts this; it doesn't drive it. A page hears about fingers a moment
+	// late and draws about 60 times a second, so whatever follows them trails
+	// and shows every hitch. Five versions that did felt rough on an iPhone. So once
+	// two fingers clearly mean it, one short motion is handed over whole, and the
+	// phone runs it by itself. Turn round on the way and it turns round too.
+	//
+	// The touch listeners are passive: they watch and can't block scrolling,
+	// selecting or the swipe between articles. An iPhone answers every pinch by
+	// zooming the page itself, even past its smallest size, where it springs
+	// back. That ran on top of this and made it shake, so the page asks for
+	// scrolling only (touch-action). No script can allow one direction of a pinch.
+	function enableFold() {
+		var CLOSE_AT = 0.9;     // finger distance, as a share of where it began, that starts it
+		var OPEN_AT = 1.12;
+		var TURN = 0.1;         // and how far back they go to turn it round
+		var RESPONSE = 0.4;     // the spring's own time, in seconds: there in about half of one
+		var DAMPING = 0.66;     // 1 stops dead. This goes a few points past, and comes back once
+		var LARGER = 1.05;      // the list comes from this much larger, and leaves that way
+		var UNSEEN = 0.003;     // drawn, but too faint to see: ready, so nothing is drawn on the way
+
+		var layer = null;
+		var inner, list;
+		var items = [];
+		var ground = null;      // the page's own background, over the page
+		var fingers = 0;
+		var listSize = 17;
+		var viewHeight = 0;
+
+		var goal = 0;           // 1 is the list, 0 is the page
+		var motion = null;      // the one that's running
+		var place = null;       // the heading you were under
+		var pinch = null;
+		var held = null;        // fingers still down after the spring took over
+		var origin = 0;
+		var landing = 0;        // where the page is, or will be, under all this
+		var opener = null;
+		var settled = null;
+
+		function clamp(value) {
+			return Math.min(1, Math.max(0, value));
+		}
+
+		function mix(from, to, share) {
+			return from + (to - from) * share;
+		}
+
+		function make(tag, className, parent) {
+			var element = document.createElement(tag);
+			if (className) {
+				element.className = className;
+			}
+			if (parent) {
+				parent.appendChild(element);
+			}
+			return element;
+		}
+
+		function makeButton(text, parent, onClick) {
+			var button = make("button", "", parent);
+			button.type = "button";
+			button.textContent = text;
+			button.addEventListener("click", onClick);
+			return button;
+		}
+
+		// ---- The folded page.
+
+		function build() {
+			if (layer) {
+				return;
+			}
+			layer = make("div", "calmFold");
+			layer.hidden = true;
+			layer.setAttribute("role", "dialog");
+			layer.setAttribute("aria-modal", "true");
+			layer.setAttribute("aria-label", "Article outline");
+			layer.setAttribute("tabindex", "-1");
+			inner = make("div", "calmFoldInner", layer);
+			// Covering the page is far cheaper than hiding it: a long article would
+			// be drawn again from top to bottom, at the start and at the end. Both
+			// this and the list are placed on the page, not fixed to the screen: an
+			// iPhone cuts anything fixed off below NetNewsWire's top buttons.
+			ground = make("div", "calmGround", document.body);
+			ground.setAttribute("aria-hidden", "true");
+			ground.hidden = true;
+			list = make("ol", "", inner);
+			// For VoiceOver and the keyboard. Everyone else taps the empty page.
+			makeButton("Keep reading", inner, close).className = "calmClose";
+			makeRows();
+			layer.addEventListener("click", function (event) {
+				if (!event.target.closest("button")) {
+					close();
+				}
+			});
+			watchPresses();
+			document.addEventListener("keydown", function (event) {
+				if (event.key === "Escape" && !layer.hidden) {
+					event.preventDefault();
+					close();
+				}
+			});
+			// The page underneath must not scroll along with two fingers on the list:
+			// it kept going after the article was back, and an iPhone doesn't tell a
+			// moving page about new fingers, so the next pinch was missed.
+			["touchstart", "touchmove"].forEach(function (type) {
+				layer.addEventListener(type, function (event) {
+					var isOneFinger = event.touches.length < 2;
+					if (event.cancelable && !(isOneFinger && (type === "touchstart" || layer.classList.contains("isLong")))) {
+						event.preventDefault();
+					}
+				}, { passive: false });
+			});
+			layer.addEventListener("wheel", function (event) {
+				if (!layer.classList.contains("isLong")) {
+					event.preventDefault();
+				}
+			}, { passive: false });
+			document.body.appendChild(layer);
+			// Fingers can leave the page gliding, out of sight. An iPhone ignores
+			// new fingers until that stops, so it's stopped at once.
+			window.addEventListener("scroll", function () {
+				if (!layer.hidden && !layer.classList.contains("isWaiting") && !layer.classList.contains("isLeaving") && !fingers && Math.abs(pageTop() - landing) > 1) {
+					jumpTo(landing);
+				}
+			}, { passive: true });
+			window.addEventListener("resize", function () {
+				if (!layer.hidden && !pinch && layer.classList.contains("isResting")) {
+					goal = 1;
+					prepare(null);
+					finish();
+				}
+			});
+		}
+
+		function close() {
+			openAt(origin, null);
+		}
+
+		// The rows are close together, so a finger can fix a near miss: the heading
+		// under it lights up, sliding moves the light, and lifting opens it. Slide
+		// off the list, or flick, and nothing opens. Clicks still work, for
+		// VoiceOver, the keyboard and a mouse.
+		function watchPresses() {
+			var press = null;
+			var handled = -1000;
+			var waiting = null;
+
+			function light(item) {
+				if (!item && !press && layer.classList.contains("isResting")) {
+					goTo(origin);
+				}
+				layer.classList.toggle("isPressing", Boolean(item));
+				items.forEach(function (other) {
+					other.li.classList.toggle("isPressed", other === item);
+				});
+			}
+
+			// The nearest row, or none away from the list.
+			function under(event) {
+				var best = null;
+				var bounds = list.getBoundingClientRect();
+				if (event.clientX < bounds.left - 24 || event.clientX > bounds.right + 24) {
+					return null;
+				}
+				items.forEach(function (item) {
+					var rect = item.row.getBoundingClientRect();
+					var far = Math.max(0, rect.top - event.clientY, event.clientY - rect.bottom);
+					best = far <= 12 && (!best || far < best.far) ? { far: far, item: item } : best;
+				});
+				return best && best.item;
+			}
+
+			function drop() {
+				window.clearTimeout(waiting);
+				press = null;
+				light(null);
+			}
+			putBack = drop;
+
+			layer.addEventListener("pointerdown", function (event) {
+				drop();
+				if (event.pointerType === "mouse" || !event.isPrimary || event.target.closest(".calmClose")) {
+					return;
+				}
+				var item = under(event);
+				press = { item: item, isEmpty: !item, x: event.clientX, y: event.clientY, lastY: event.clientY, at: event.timeStamp, speed: 0, slid: false };
+				if (!item) {
+					return;
+				}
+				// A long list may be about to scroll.
+				// So may a pinch: its first finger isn't a press.
+				waiting = window.setTimeout(function () {
+					light(item);
+					// The page is already on its way there, under the cover: by the time the
+					// finger lifts there's nothing left to do but show it.
+					goTo(targetFor(item.at));
+					press.ready = performance.now();
+				}, layer.classList.contains("isLong") ? 90 : 50);
+			});
+			layer.addEventListener("pointermove", function (event) {
+				// Just after the page has moved, a finger can still be placed by where the
+				// page was, far from where it is.
+				if (!press || !event.isPrimary || performance.now() - (press.ready || -1000) < 50) {
+					return;
+				}
+				press.speed = Math.abs(event.clientY - press.lastY) / Math.max(4, event.timeStamp - press.at);
+				press.lastY = event.clientY;
+				press.at = event.timeStamp;
+				press.slid = press.slid || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10;
+				if (press.slid && !press.isEmpty) {
+					window.clearTimeout(waiting);
+					press.item = under(event);
+					light(press.item);
+				}
+			});
+			layer.addEventListener("pointercancel", drop);
+			layer.addEventListener("pointerup", function (event) {
+				var ended = press;
+				if (!ended || !event.isPrimary) {
+					return;
+				}
+				handled = event.timeStamp;
+				var isFlick = ended.slid && event.timeStamp - ended.at < 60 && ended.speed > 0.6;
+				if (ended.isEmpty) {
+					// Not left to the click: an iPhone sends that later.
+					press = null;
+					if (!ended.slid) {
+						close();
+					}
+				} else if (ended.item && !isFlick) {
+					window.clearTimeout(waiting);
+					press = null;
+					choose(ended.item);
+				} else {
+					drop();
+				}
+			});
+			// The click that follows a press has already been answered.
+			layer.addEventListener("click", function (event) {
+				if (event.timeStamp - handled < 500) {
+					event.stopImmediatePropagation();
+					event.preventDefault();
+				}
+			}, true);
+		}
+
+		function choose(item) {
+			openAt(targetFor(item.at), item.at);
+		}
+
+		function makeRows() {
+			var outline = getOutline();
+			outline.entries.forEach(function (entry, at) {
+				var item = { entry: entry, at: at, source: entry.element || title };
+				item.li = make("li", at === 0 ? "isTitle" : outline.byHeading ? "isHeading" : "isText", list);
+				item.row = make("button", "calmRow", item.li);
+				item.row.type = "button";
+				item.label = make("span", "calmRowName", item.row);
+				item.label.textContent = entry.name;
+				item.row.addEventListener("click", function () {
+					choose(item);
+				});
+				items.push(item);
+			});
+		}
+
+		// ---- Reading the page: where its headings are, and how its title is set.
+
+		function measure() {
+			var scroll = pageTop();
+			viewHeight = window.innerHeight;
+			var box = body.getBoundingClientRect();
+			var frameBox = layer.getBoundingClientRect();
+			// The outline keeps the article's own two edges.
+			inner.style.paddingLeft = (box.left - frameBox.left).toFixed(2) + "px";
+			inner.style.paddingRight = Math.max(0, frameBox.right - box.right).toFixed(2) + "px";
+			items.forEach(function (item) {
+				item.top = item.source.getBoundingClientRect().top + scroll;
+			});
+			items.forEach(function (item, at) {
+				item.end = at + 1 < items.length ? items[at + 1].top : box.bottom + scroll;
+			});
+			listSize = items[1] ? parseFloat(getComputedStyle(items[1].label).fontSize) : 17;
+			styleTitle();
+		}
+
+		// The list's title keeps the article's face, and breaks its lines in the
+		// same places.
+		function styleTitle() {
+			var holder = items[0].source;
+			while (holder.children.length === 1 && holder.firstElementChild.textContent.trim() === holder.textContent.trim()) {
+				holder = holder.firstElementChild;
+			}
+			var from = getComputedStyle(holder);
+			var was = parseFloat(from.fontSize);
+			var width = items[0].source.getBoundingClientRect().width;
+			var style = items[0].label.style;
+			// Never smaller than the list below it, however large that is set.
+			var size = Math.max(Math.min(was * 0.88, 40), 1.2 * listSize);
+			["fontFamily", "fontWeight", "fontStyle", "textTransform", "fontVariantNumeric", "textRendering"].forEach(function (name) {
+				style[name] = from[name];
+			});
+			style.fontSize = size.toFixed(2) + "px";
+			style.letterSpacing = parseFloat(from.letterSpacing) ? (parseFloat(from.letterSpacing) / was).toFixed(4) + "em" : "";
+			style.lineHeight = (parseFloat(from.lineHeight) / was || 1.2).toFixed(3);
+			style.textWrap = from.textWrap || from.webkitTextWrap || "";
+			// An article without a title still gets a first line here.
+			style.width = width < 40 ? "" : Math.ceil(width * size / was + 1) + "px";
+		}
+
+		// ---- Where everything ends up.
+
+		function markerOffset() {
+			return shouldDisableRail() ? 24 : Math.max(72, Math.min(128, window.innerHeight * 0.12));
+		}
+
+		function targetFor(at) {
+			var top = at === 0 ? 0 : items[at].source.getBoundingClientRect().top + pageTop() - markerOffset();
+			return Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, top));
+		}
+
+		function markPlace() {
+			var here = place.at;
+			items.forEach(function (item, at) {
+				var isHere = at === here;
+				var share = isHere ? clamp((landing + viewHeight * 0.36 - item.top) / (item.end - item.top)) : 0;
+				var length = minutesLabel(item.entry.words * (1 - share)).replace(" min", "");
+				var spoken = length === "½" ? "less than a minute" : length === "1" ? "1 minute" : length + " minutes";
+				// Above the first heading, the one you're about to reach is marked.
+				item.li.classList.toggle("isHere", at === (here || Math.min(1, items.length - 1)));
+				if (isHere) {
+					item.row.setAttribute("aria-current", "location");
+				} else {
+					item.row.removeAttribute("aria-current");
+				}
+				item.row.setAttribute("aria-label", item.entry.name + ", " + spoken + (isHere ? " left, you are here" : ""));
+			});
+		}
+
+		// The list sits in the middle. One too long for the screen scrolls, and
+		// starts with your place in view.
+		function layRows() {
+			layer.classList.remove("isLong");
+			layer.scrollTop = 0;
+			if (inner.offsetHeight <= viewHeight + 1) {
+				return;
+			}
+			layer.classList.add("isLong");
+			var here = list.querySelector(".isHere").getBoundingClientRect();
+			layer.scrollTop = Math.min(here.top + here.height / 2 - viewHeight * 0.48, inner.offsetHeight - viewHeight);
+		}
+
+		// ---- The motion.
+
+		// How much of each layer shows, this far along. The one that's leaving starts
+		// at once, so a tap is answered in the very next picture. They pass each other
+		// while both are faint, and the screen is never empty.
+		function coverShown(at) {
+			return prefersStill() ? clamp(at) : 1 - Math.pow(1 - clamp(at), 1.6);
+		}
+
+		function listShown(at) {
+			return prefersStill() ? clamp(at) : Math.pow(clamp((at - 0.4) / 0.6), 1.2);
+		}
+
+		function sizeOf(at) {
+			return "scale(" + (prefersStill() ? 1 : mix(LARGER, 1, at)).toFixed(5) + ")";
+		}
+
+		function show(at) {
+			ground.style.opacity = Math.max(UNSEEN, coverShown(at)).toFixed(3);
+			list.style.opacity = Math.max(UNSEEN, listShown(at)).toFixed(3);
+			list.style.transform = sizeOf(at);
+			if (toc) {
+				toc.style.opacity = (1 - clamp(at * 4)).toFixed(3);
+			}
+		}
+
+		// Where a spring is after some time: worked out, not stepped through.
+		function springAt(from, speed, to, time) {
+			var pull = 2 * Math.PI / RESPONSE;
+			var swing = pull * Math.sqrt(1 - DAMPING * DAMPING);
+			var off = from - to;
+			return to + Math.exp(-DAMPING * pull * time) * (off * Math.cos(swing * time) + (speed + DAMPING * pull * off) / swing * Math.sin(swing * time));
+		}
+
+		// Where it all is right now, and how fast it's going.
+		function now() {
+			if (!motion) {
+				return { at: goal, speed: 0 };
+			}
+			var time = Math.min(motion.length, (motion.runs[0].currentTime || 0) / 1000);
+			return { at: motion.where(time), speed: (motion.where(time + 0.004) - motion.where(time)) / 0.004 };
+		}
+
+		// The whole way at once, as ready-made keys, for the browser to run: no script
+		// is needed until it's over. It goes on from wherever the last one was.
+		function settle(to, then) {
+			var from = now();
+			stop();
+			goal = to;
+			settled = then || null;
+			var isStill = prefersStill();
+			var length = isStill ? 0.14 : 0.56;
+			var where = isStill ? function (time) {
+				return mix(from.at, to, clamp(time / length));
+			} : function (time) {
+				return time >= length ? to : springAt(from.at, Math.max(-8, Math.min(8, from.speed)), to, time);
+			};
+			var steps = [];
+			for (var step = 0, count = Math.round(length * 60); step <= count; step++) {
+				steps.push(where(step / count * length));
+			}
+			var how = { duration: length * 1000, easing: "linear" };
+			var runs = [
+				ground.animate(steps.map(function (at) { return { opacity: Math.max(UNSEEN, coverShown(at)) }; }), how),
+				list.animate(steps.map(function (at) { return { opacity: Math.max(UNSEEN, listShown(at)) }; }), how),
+				list.animate(steps.map(function (at) { return { transform: sizeOf(at) }; }), how)
+			];
+			if (toc && !shouldDisableRail()) {
+				runs.push(toc.animate(steps.map(function (at) { return { opacity: 1 - clamp(at * 4) }; }), how));
+			}
+			motion = { runs: runs, where: where, length: length };
+			// What it ends on, underneath, so there's nothing to swap when it's over.
+			show(to);
+			runs[2].onfinish = finish;
+			if (to === 0) {
+				// Nearly back: the page is yours again. Not at once, or the end of the tap
+				// that chose a heading could land on a link under it.
+				var mine = motion;
+				window.setTimeout(function () {
+					if (motion === mine) {
+						layer.classList.add("isLeaving");
+					}
+				}, 130);
+			}
+		}
+
+		function stop() {
+			var ended = motion;
+			motion = null;
+			settled = null;
+			if (ended) {
+				ended.runs.forEach(function (run) {
+					run.onfinish = null;
+					run.cancel();
+				});
+			}
+			if (layer) {
+				layer.classList.remove("isLeaving");
+			}
+		}
+
+		// ---- Moving between the two.
+
+		// Lays out the list for where you are.
+		function prepare(atY) {
+			build();
+			layer.classList.remove("isResting");
+			layer.hidden = false;
+			list.style.transform = "";
+			origin = landing = pageTop();
+			coverPage();
+			measure();
+			// With no fingers to go by, a line a third of the way down, or the
+			// one the rail goes by.
+			place = nameNear(atY !== null ? atY : shouldDisableRail() ? viewHeight * 0.36 : markerOffset() + 14);
+			markPlace();
+			layRows();
+			// It grows and shrinks round the middle of the screen, however long it is.
+			var box = list.getBoundingClientRect();
+			list.style.transformOrigin = "50% " + (viewHeight / 2 - box.top).toFixed(2) + "px";
+		}
+
+		// Moves the page, unseen, and the cover and the list along with it.
+		function goTo(top) {
+			if (Math.abs(top - pageTop()) > 1) {
+				jumpTo(Math.round(top));
+			}
+			if (Math.abs(landing - pageTop()) > 0.5) {
+				landing = pageTop();
+				coverPage();
+			}
+		}
+
+		function nameNear(atY) {
+			var best = items[0];
+			items.forEach(function (item) {
+				best = item.top - pageTop() <= atY ? item : best;
+			});
+			return best;
+		}
+
+		// The page's own background, wherever the page is. In dark mode on an
+		// iPhone it fades to black at the article's two ends.
+		function coverPage() {
+			var look = getComputedStyle(document.documentElement);
+			ground.style.backgroundImage = look.backgroundImage;
+			ground.style.backgroundSize = look.backgroundSize;
+			ground.style.backgroundRepeat = "no-repeat";
+			ground.style.backgroundPosition = "0 " + (200 - landing) + "px, 0 " + (200 + document.documentElement.scrollHeight - landing - 96) + "px";
+			ground.style.top = landing - 200 + "px";
+			ground.style.height = window.innerHeight + 200 + "px";
+			layer.style.top = landing + "px";
+			layer.style.height = window.innerHeight + "px";
+			ground.hidden = false;
+			if (toc) {
+				toc.style.zIndex = 21;
+			}
+		}
+
+		function finish() {
+			var then = settled;
+			var wasWaiting = layer.classList.contains("isWaiting");
+			stop();
+			layer.classList.remove("isWaiting");
+			show(goal);
+			if (goal === 0) {
+				// Never shown, so the page was free to go on.
+				if (!wasWaiting && Math.abs(pageTop() - landing) > 1) {
+					jumpTo(landing);
+				}
+				layer.hidden = true;
+				ground.hidden = true;
+				ground.style.opacity = "";
+				if (toc) {
+					toc.style.opacity = toc.style.zIndex = "";
+				}
+			}
+			layer.classList.toggle("isResting", goal === 1);
+			layer.classList.remove("isChoosing");
+			items.forEach(function (item) {
+				item.li.classList.remove("isChosen", "isPressed");
+			});
+			layer.classList.remove("isPressing");
+			setInert(goal === 1);
+			if (then) {
+				then();
+			}
+		}
+
+		function setInert(isInert) {
+			Array.prototype.forEach.call(document.body.children, function (element) {
+				if (element !== layer && element !== ground && element.tagName !== "SCRIPT") {
+					// With fingers there's nothing to tab to, and leaving the article as it
+					// is spares an iPhone from going over all of it.
+					if (!isInert) {
+						element.inert = false;
+						element.removeAttribute("aria-hidden");
+					} else if (byKeys || !window.matchMedia("(any-pointer: coarse)").matches) {
+						element.inert = true;
+					} else {
+						element.setAttribute("aria-hidden", "true");
+					}
+				}
+			});
+		}
+
+		// Where VoiceOver and the keyboard go on from. iPhones draw a blue border round
+		// anything a script focuses, so it's kept for people using a keyboard, and
+		// never drawn round a heading, which isn't a control.
+		var byKeys = false;
+		document.addEventListener("keydown", function () { byKeys = true; }, true);
+		document.addEventListener("pointerdown", function () { byKeys = false; }, true);
+		function goOnFrom(element, isText) {
+			element.classList.toggle("calmQuiet", Boolean(isText) || !byKeys);
+			if (isText) {
+				element.setAttribute("tabindex", "-1");
+			}
+			element.focus({ preventScroll: true });
+			element.addEventListener("blur", function moved() {
+				// Leaving the app blurs it too, but it's still the place to go on from.
+				if (document.activeElement === element) {
+					return;
+				}
+				element.removeEventListener("blur", moved);
+				element.classList.remove("calmQuiet");
+				if (isText) {
+					element.removeAttribute("tabindex");
+				}
+			});
+		}
+
+		function foldFrom(button) {
+			opener = button || null;
+			stop();
+			goal = 0;
+			prepare(null);
+			show(0);
+			settle(1, function () {
+				goOnFrom(list.querySelector("[aria-current]") || layer);
+			});
+		}
+
+		// The article can't be seen here, so it can be moved under the outline.
+		function openAt(top, at) {
+			if (!layer || layer.hidden) {
+				return;
+			}
+			var isName = at !== null && at !== undefined;
+			// Asked now: some browsers drop the focus as soon as the list is hidden.
+			var isInside = layer.contains(document.activeElement);
+			layer.classList.remove("isResting");
+			layer.classList.toggle("isChoosing", isName);
+			items.forEach(function (item) {
+				item.li.classList.toggle("isChosen", isName && item.at === at);
+			});
+			goTo(top);
+			settle(0, function () {
+				var element = at ? items[at].source : null;
+				if (element && isInside) {
+					goOnFrom(element, true);
+				} else if (!isName && opener && opener.isConnected) {
+					goOnFrom(opener);
+				}
+				opener = null;
+			});
+		}
+
+		function isZoomed() {
+			return Boolean(window.visualViewport && window.visualViewport.scale > 1.02);
+		}
+
+		// Two fingers are down. Everything is laid out and drawn now, too faint to
+		// see, so there's nothing left to do when they move.
+		function begin(midY) {
+			var isOpen = layer !== null && !layer.hidden;
+			// On its way somewhere counts as being there, so a pinch can turn it back.
+			var toOutline = !(isOpen && goal === 1);
+			if (toOutline && (isZoomed() || !hasOutline())) {
+				return;
+			}
+			if (!isOpen) {
+				prepare(midY);
+				goal = 0;
+				show(0);
+				layer.classList.add("isWaiting");
+			}
+			if (!toOutline && putBack) {
+				putBack();
+			}
+			pinch = { toOutline: toOutline, midY: midY };
+		}
+
+		function start() {
+			var toOutline = pinch.toOutline;
+			if (toOutline && layer.classList.contains("isWaiting")) {
+				if (Math.abs(pageTop() - landing) > 1) {
+					// The page went on while the fingers rested on it.
+					prepare(pinch.midY);
+				}
+				layer.classList.remove("isWaiting");
+				origin = landing;
+			}
+			pinch = null;
+			if (!toOutline) {
+				openAt(origin, null);
+				return;
+			}
+			var wasChoosing = layer.classList.contains("isChoosing");
+			layer.classList.remove("isChoosing");
+			items.forEach(function (item) {
+				item.li.classList.remove("isChosen", "isPressed");
+			});
+			layer.classList.remove("isPressing");
+			if (wasChoosing) {
+				// Turned back on the way to another heading: that's your place now.
+				origin = landing;
+				place = nameNear(markerOffset() + 14);
+				markPlace();
+			}
+			settle(1, function () {
+				layer.focus({ preventScroll: true });
+			});
+		}
+
+		function release() {
+			held = null;
+			if (pinch) {
+				pinch = null;
+				// Got ready for nothing: back to how it was.
+				if (layer.classList.contains("isWaiting")) {
+					finish();
+				}
+			}
+		}
+
+		// Fingers, or a trackpad: how far apart they are, in points.
+		function land(apart, midY) {
+			held = null;
+			span = apart;
+			begin(midY);
+		}
+
+		function move(apart, midY) {
+			if (held) {
+				// Still down after it started. Going back the other way is a new pinch,
+				// counted from where they turned.
+				held.edge = held.toOutline ? Math.min(held.edge, apart) : Math.max(held.edge, apart);
+				var turned = (apart - held.edge) / Math.max(held.edge, 220);
+				if (held.toOutline ? turned > TURN : turned < -TURN) {
+					land(apart, midY);
+					go(apart);
+				}
+				return;
+			}
+			if (pinch && (pinch.toOutline ? ratioOf(apart) < CLOSE_AT : ratioOf(apart) > OPEN_AT)) {
+				go(apart);
+			}
+		}
+
+		function go(apart) {
+			if (pinch) {
+				held = { toOutline: pinch.toOutline, edge: apart };
+				start();
+			}
+		}
+
+		function spanOf(touches) {
+			return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+		}
+
+		// How far the fingers have gone, as a share of where they began. Fingers
+		// that begin close together count as further apart, or they'd race.
+		function ratioOf(now) {
+			return 1 + (now - span) / Math.max(span, 220);
+		}
+
+		function middleOf(touches) {
+			return (touches[0].clientY + touches[1].clientY) / 2;
+		}
+
+		// Already reading on: the rest of the way back is skipped.
+		function readOn() {
+			if (layer && layer.classList.contains("isLeaving")) {
+				landing = pageTop();
+				finish();
+			}
+		}
+
+		var putBack = null;
+		var span = 0;
+		document.addEventListener("touchstart", function (event) {
+			fingers = event.touches.length;
+			// A third finger, or a palm, doesn't end a pinch.
+			if (fingers > 2 && (pinch || held)) {
+				return;
+			}
+			if (fingers !== 2) {
+				release();
+				return;
+			}
+			var apart = spanOf(event.touches);
+			// Two fingers this close together are resting, not pinching.
+			if (apart > 70 || (layer && !layer.hidden)) {
+				land(apart, middleOf(event.touches));
+			}
+			// Two fingers are a pinch and nothing else. Otherwise an iPhone scrolls
+			// the page along with them, and it glides on when they lift.
+			if (pinch && event.cancelable) {
+				event.preventDefault();
+			}
+		}, { passive: !mayHaveOutline() });
+		document.addEventListener("touchmove", function (event) {
+			if (event.touches.length > 1) {
+				move(spanOf(event.touches), middleOf(event.touches));
+			} else {
+				readOn();
+			}
+		}, { passive: true });
+		document.addEventListener("wheel", readOn, { passive: true });
+		["touchend", "touchcancel"].forEach(function (type) {
+			document.addEventListener(type, function (event) {
+				fingers = event.touches.length;
+				release();
+				if (fingers === 2) {
+					land(spanOf(event.touches), middleOf(event.touches));
+				}
+			}, { passive: true });
+		});
+
+		// A trackpad pinch on the Mac. NetNewsWire doesn't zoom articles there.
+		if ("ongesturestart" in window && !("ontouchstart" in window)) {
+			window.addEventListener("gesturestart", function (event) {
+				event.preventDefault();
+				land(400, event.clientY);
+			});
+			window.addEventListener("gesturechange", function (event) {
+				event.preventDefault();
+				move(400 * event.scale, event.clientY);
+			});
+			window.addEventListener("gestureend", release);
+		}
+
+		return foldFrom;
+	}
+
+	// Fold also works on the iPad and, with a trackpad pinch, on the Mac. The rail
+	// already names the sections there, so the page looks as it always has. The
+	// reading time opens the list only on a touch screen without a rail.
+	function enableMap() {
+		var fold = enableFold();
+		// A pinch opens the list or does nothing. An iPhone used to shrink the whole
+		// page into a box: in an article with no list, and in any article still
+		// gliding, since the page isn't told about fingers that land then.
+		document.documentElement.style.touchAction = "pan-x pan-y";
+		var viewport = window.matchMedia("(any-pointer: coarse)").matches && document.querySelector("meta[name=viewport]");
+		if (viewport) {
+			viewport.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no";
+		}
+		if (mayHaveOutline()) {
+			if (shouldDisableRail() && window.matchMedia("(any-pointer: coarse)").matches) {
+				makeReadingTimeOpen(fold);
+			}
+		}
+	}
+
 	function initToc() {
 		if (!body || !toc || !tocList || shouldDisableRail()) {
 			if (toc) {
@@ -2163,6 +3158,7 @@
 	safely(enableFootnoteNotes);
 	observeCompactRail();
 	syncTocMode();
+	safely(enableMap);
 })();
 (function () {
 	// Update line. In the two weeks after a Calm release, a long article can

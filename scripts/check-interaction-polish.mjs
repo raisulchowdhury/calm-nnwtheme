@@ -34,7 +34,7 @@ assertContains(
 	"paired reader measure tokens",
 );
 assertContains(
-	"right: calc(min(50% + var(--reader-half-measure), 100% - var(--reader-page-pad-x)) + 0.75rem);\n\tleft: auto;",
+	"right: calc(50% + var(--reader-half-measure) + 0.75rem);\n\tleft: auto;",
 	"article-relative rail position",
 );
 assertContains(
